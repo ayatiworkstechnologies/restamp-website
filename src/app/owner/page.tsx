@@ -4,7 +4,7 @@ import Footer from '@/components/layout/Footer';
 import OwnerScreen from '@/components/owner/OwnerScreen';
 
 export const metadata = {
-  title: 'Restamp Owner Portal | Post Property Free with 0% Brokerage',
+  title: 'Restamp Owner Portal | List Your Property',
   description:
     'Dedicated Owner Screen inspired by 99acres. Sell or rent residential and commercial properties with direct buyer leads, number privacy, and zero brokerage.',
 };

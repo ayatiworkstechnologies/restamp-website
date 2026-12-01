@@ -104,9 +104,6 @@ export default function OwnerAssistancePlans({
                       <span className="text-4xl sm:text-5xl font-black text-slate-900 tracking-tight whitespace-nowrap">
                         {p.price === 0 ? 'Free' : `₹${p.price.toLocaleString('en-IN')}`}
                       </span>
-                      {!!p.mrp && p.mrp > p.price && (
-                        <span className="text-base font-semibold text-slate-400 line-through whitespace-nowrap">₹{p.mrp.toLocaleString('en-IN')}</span>
-                      )}
                     </div>
                     <p className={`mt-2 text-xs font-bold ${isFeatured ? 'text-slate-900' : 'text-slate-700'}`}>{p.priceSub1}</p>
                     <p className="text-xs font-medium text-slate-400">{p.priceSub2}</p>

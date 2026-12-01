@@ -23,7 +23,7 @@ const groups = [
     icon: Building2,
     title: 'For owners',
     faqs: [
-      { q: 'How do I post my property?', a: 'Choose "Post Property Free", log in with your mobile number, pick a plan and follow the step-by-step form. Your listing goes live after a quick review.' },
+      { q: 'How do I post my property?', a: 'Choose "List Your Property", log in with your mobile number, pick a plan and follow the step-by-step form. Your listing goes live after a quick review.' },
       { q: 'Where do I see enquiries and site visits?', a: 'Open your Owner Dashboard. The Leads and Site Visits pages list every enquiry and visit request for your properties.' },
     ],
   },

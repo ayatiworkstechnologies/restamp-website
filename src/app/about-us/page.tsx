@@ -7,14 +7,14 @@ import { LEGAL } from '@/lib/legal-entity';
 
 export const metadata: Metadata = {
   title: 'About Us | Restamp',
-  description: 'RESTAMP is a real estate marketplace connecting property Owners, Buyers and Brokers across India.',
+  description: 'RESTAMP provides property information, property listing and lead-generation services across India.',
 };
 
 const values = [
   { icon: Search, title: 'Easy discovery', text: 'Search verified homes, plots and commercial spaces to buy or rent, with clear prices and details.' },
   { icon: Home, title: 'Built for Owners', text: 'List your property in minutes and get enquiries and visit requests directly from serious buyers.' },
   { icon: Users, title: 'Tools for Brokers', text: 'Manage listings, leads and clients from one dashboard with plans that grow with your business.' },
-  { icon: ShieldCheck, title: 'Trust and safety', text: 'OTP-verified accounts, listing review and secure payments keep the marketplace reliable.' },
+  { icon: ShieldCheck, title: 'Trust and safety', text: 'OTP-verified accounts, listing review and secure payments for platform services keep the marketplace reliable.' },
 ];
 
 export default function AboutUsPage() {
@@ -29,6 +29,9 @@ export default function AboutUsPage() {
             <p className="mt-4 max-w-2xl text-slate-600">
               RESTAMP is a real estate marketplace that connects property Owners, Buyers and Brokers through our website and mobile app.
               We help people find the right property, and help owners and brokers reach the right people, with less hassle.
+            </p>
+            <p className="mt-3 max-w-2xl text-slate-600">
+              Our platform provides property information, property listing and lead-generation services. We help users discover properties and connect with relevant property owners and advertisers. We do not directly engage in buying, selling, renting or leasing properties.
             </p>
           </div>
         </section>
@@ -47,8 +50,8 @@ export default function AboutUsPage() {
           <div className="mt-10 rounded-2xl border border-slate-100 bg-white p-6 sm:p-10 text-[15px] leading-7 text-slate-600">
             <h2 className="text-lg font-semibold text-slate-900">Our mission</h2>
             <p className="mt-2">
-              To bring transparency and speed to buying, selling and renting property in India, so every deal starts with accurate
-              information and a direct connection.
+              To bring transparency and speed to property discovery in India, so every enquiry starts with accurate information and a
+              direct connection between users and property owners or advertisers.
             </p>
             <h2 className="mt-6 text-lg font-semibold text-slate-900">Company</h2>
             <p className="mt-2">
@@ -58,7 +61,7 @@ export default function AboutUsPage() {
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/buy" className="rounded-full bg-[#087ed9] px-5 py-2.5 text-sm font-semibold text-white">Find a property</Link>
-              <Link href="/post-property" className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700">Post a property</Link>
+              <Link href="/post-property" className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700">List Your Property</Link>
               <Link href="/pricing" className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700">See pricing</Link>
             </div>
           </div>

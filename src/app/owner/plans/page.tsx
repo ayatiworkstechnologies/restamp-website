@@ -157,7 +157,6 @@ export default function OwnerPlansPage() {
                       </h2>
                       <p className="mt-4 flex items-baseline gap-2">
                         <span className="text-3xl font-extrabold tracking-tight text-slate-900">₹{p.price.toLocaleString('en-IN')}</span>
-                        {!!p.mrp && p.mrp > p.price && <span className="text-sm font-semibold text-slate-400 line-through">₹{p.mrp.toLocaleString('en-IN')}</span>}
                       </p>
                       <p className="mt-1 text-sm text-slate-600">{p.priceSub1}</p>
                       <p className="text-xs text-slate-400">{p.priceSub2}</p>

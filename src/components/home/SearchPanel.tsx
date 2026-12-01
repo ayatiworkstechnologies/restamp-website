@@ -92,8 +92,7 @@ export default function SearchPanel() {
           href="/sell"
           className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-800 hover:border-slate-300 hover:shadow-sm transition shrink-0 whitespace-nowrap ml-auto mb-1.5"
         >
-          <span>Post property</span>
-          <span className="rounded bg-green-600 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold uppercase text-white">Free</span>
+          <span>List Your Property</span>
         </Link>
       </div>
 
@@ -282,10 +281,7 @@ export default function SearchPanel() {
           href="/sell"
           className="inline-flex items-center gap-1.5 font-bold text-[#0077e6] hover:underline"
         >
-          <span>Post property for free</span>
-          <span className="bg-green-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded tracking-wide">
-            FREE
-          </span>
+          <span>List Your Property</span>
         </Link>
       </div>
     </div>

@@ -3,6 +3,8 @@ import path from 'path';
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.resolve(__dirname),
+  // 75 is the Next.js default; 85 is used by the homepage hero banners.
+  images: { qualities: [75, 85] },
   // Dev only: proxy API calls so the site works from any host (localhost, LAN IP,
   // phone) without depending on the backend's CORS allow-list. See src/lib/api/client.ts.
   async rewrites() {

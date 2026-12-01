@@ -28,6 +28,7 @@ export default function RefundPolicyPage() {
             <>
               <p>Owners and dealers can buy plans that unlock features for a fixed validity period, for example a number of listings, premium placement or locality leads. Each plan&apos;s price, benefits and validity are shown on the plan page and at checkout, including applicable GST.</p>
               <p>A plan starts as soon as the payment is confirmed by our payment partner.</p>
+              <p>All payments collected by Restamp are for applicable platform services (property listing, visibility and lead generation) and not for any property transaction. Restamp does not directly engage in buying, selling, renting or leasing properties.</p>
             </>
           ),
         },

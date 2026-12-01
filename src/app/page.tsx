@@ -19,7 +19,7 @@ import HomeAnimations from '@/components/home/HomeAnimations';
 import RecentlyAddedSection, { VerifiedPropertiesSection } from '@/components/home/RecentlyAddedSection';
 
 const HERO_ALT =
-  'Your property journey starts here. Easy-ah vithudunga. Buy and resale, rent and lease, explore new projects, post property for free, search by location, owner and dealer portal.';
+  'Your property journey starts here. Easy-ah vithudunga. Buy and resale, rent and lease, explore new projects, list your property, search by location, owner and dealer portal.';
 /** Above 1440px: 2048x600 artwork. */
 const { props: { srcSet: heroWideSrcSet } } = getImageProps({ src: '/images/restamp-web-banner-12.png', alt: '', width: 2048, height: 600, sizes: '100vw', quality: 85 });
 /** 1440px and below: 1440x600 artwork. */
@@ -135,16 +135,13 @@ export default function HomePage() {
               className="absolute inset-0 w-full h-full bg-no-repeat bg-cover bg-bottom sm:bg-right pointer-events-none group-hover:scale-[1.01] transition-transform duration-500 ease-out bg-[url('/images/your-home-journey-mob.png')] sm:bg-[url('/images/your-home-journey@2x.png')]"
             />
 
-            {/* Top Right Floating Pill: Post property FREE */}
+            {/* Top Right Floating Pill: List Your Property */}
             <Link
               href="/sell"
-              aria-label="Post property for free"
+              aria-label="List Your Property"
               className="absolute top-4 sm:top-6 lg:top-7 left-6 sm:left-auto sm:right-7 lg:right-9 z-20 inline-flex items-center gap-1.5 sm:gap-2 bg-white hover:bg-slate-50 text-slate-900 text-xs sm:text-sm font-semibold px-3 sm:px-4 py-1.5 sm:py-2.5 rounded-[100px] shadow-md hover:shadow-xl hover:scale-105 active:scale-[0.97] transition duration-200"
             >
-              <span>Post property</span>
-              <span className="bg-[#00a862] text-white text-[10px] sm:text-xs font-bold px-1.5 py-0.5 rounded-full tracking-wide animate-pulse">
-                FREE
-              </span>
+              <span>List Your Property</span>
             </Link>
 
             {/* Left Content Area */}
@@ -444,6 +441,16 @@ export default function HomePage() {
 
         {/* Explore Links */}
         <ExploreLinksSection />
+
+        {/* What we do (business description) */}
+        <section className="container-site pb-12">
+          <div className="rounded-2xl border border-slate-100 bg-white p-6 sm:p-8">
+            <h2 className="text-lg font-semibold text-slate-900 sm:text-xl">What Restamp does</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600 sm:text-[15px] sm:leading-7">
+              Our platform provides property information, property listing and lead-generation services. We help users discover properties and connect with relevant property owners and advertisers. We do not directly engage in buying, selling, renting or leasing properties.
+            </p>
+          </div>
+        </section>
 
         {/* Bottom Banner */}
         <section className="container-site pb-20">

@@ -77,7 +77,7 @@ export default function Footer() {
           </strong>
           <div className="flex flex-col gap-2.5 text-xs">
             <Link href="/sell" className="hover:text-white transition">
-              Post property (Property Studio)
+              List Your Property (Property Studio)
             </Link>
             <Link href="/owner" className="hover:text-white transition">
               Owner portal
@@ -125,6 +125,13 @@ export default function Footer() {
       {/* Horizontal Divider Line */}
       <div className="container-site">
         <div className="border-t border-slate-800/80 w-full" />
+      </div>
+
+      {/* Platform disclaimer */}
+      <div className="container-site pt-8 text-center text-xs leading-relaxed text-slate-400">
+        <p className="mx-auto max-w-4xl">
+          This platform exclusively provides property information and lead-generation services. We do not directly engage in buying, selling, renting or leasing properties. All payments collected are for applicable platform services and not for property transactions.
+        </p>
       </div>
 
       {/* Bottom Copyright Strip */}

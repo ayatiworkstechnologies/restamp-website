@@ -206,33 +206,33 @@ export default function TermsPage() {
           id: 'owners',
           title: '6. Responsibilities of Owners',
           body: (
-            <>
-              <p>
+            <ul>
+              <li>
                 The Owner must be the lawful owner or hold current, valid and sufficient written authority from every
                 person whose consent or authority is legally required to advertise the property.
-              </p>
-              <p>
+              </li>
+              <li>
                 The Owner warrants that the Listing, documents, photographs, price, area, location, approvals,
                 availability and statements are true, complete, current and not misleading.
-              </p>
-              <p>
+              </li>
+              <li>
                 The Owner must disclose co-ownership, succession issues, powers of attorney, tenancy, possession
                 disputes, mortgages, charges, litigation, acquisition notices, restrictions, approvals and other material
                 facts affecting the property.
-              </p>
-              <p>
+              </li>
+              <li>
                 The Owner must have the right to upload all documents, photographs and personal information and must
                 obtain all necessary consents.
-              </p>
-              <p>
+              </li>
+              <li>
                 The Owner must promptly update, pause or remove a Listing once the property is sold, leased, withdrawn,
                 unavailable or materially changed.
-              </p>
-              <p>
+              </li>
+              <li>
                 The Owner shall deal directly and lawfully with prospective Buyers and shall not use the Platform to
                 advertise illegal, prohibited or unauthorized transactions.
-              </p>
-            </>
+              </li>
+            </ul>
           ),
         },
         {
@@ -380,6 +380,10 @@ export default function TermsPage() {
           title: '12. Subscriptions, Fees, Taxes and Payments',
           body: (
             <>
+              <p>
+                All payments collected by RESTAMP are for applicable platform services (property information, listing
+                and lead-generation services) and not for any property Transaction.
+              </p>
               <p>
                 Subscription features, prices, validity periods, usage limits, taxes and renewal terms shall be
                 displayed before purchase. A Subscription is activated after successful payment confirmation. Unless

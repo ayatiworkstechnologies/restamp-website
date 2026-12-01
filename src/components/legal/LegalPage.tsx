@@ -28,7 +28,7 @@ export default function LegalPage({
             <p className="eyebrow">{eyebrow}</p>
             <h1 className="section-title mt-2">{title}</h1>
             <p className="mt-3 text-sm text-slate-500">
-              {effectiveDate ? `Effective Date: ${effectiveDate} · Last Updated: ${updated}` : `Last updated: ${updated}`}
+              {effectiveDate ? `Effective Date: ${effectiveDate}` : `Last updated: ${updated}`}
             </p>
           </div>
         </section>

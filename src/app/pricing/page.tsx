@@ -75,7 +75,7 @@ export default function PricingPage() {
             <p className="eyebrow">Pricing</p>
             <h1 className="section-title mt-2">Simple plans for every user</h1>
             <p className="mt-3 max-w-2xl text-slate-600">
-              Choose a plan for buying, listing your property or growing your business. Applicable GST is added at checkout. See our{' '}
+              Choose a plan for buying, listing your property or growing your business. Applicable GST is added at checkout. All payments are for Restamp platform services (property listing, visibility and lead generation), not for any property transaction. See our{' '}
               <Link className="text-[#087ed9]" href="/refund-policy">Refund &amp; Cancellation Policy</Link>.
             </p>
           </div>
@@ -122,7 +122,6 @@ export default function PricingPage() {
                   <h2 className="text-lg font-semibold text-slate-900">{p.name}</h2>
                   <p className="mt-4 flex items-baseline gap-2">
                     <span className="text-3xl font-bold text-slate-900">{inr(p.offer)}</span>
-                    <span className="text-sm text-slate-400 line-through">{inr(p.price)}</span>
                   </p>
                   <p className="text-xs text-slate-500">Valid for {p.validity}</p>
                   <ul className="mt-5 flex-1 space-y-2 text-sm text-slate-600">

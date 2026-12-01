@@ -16,7 +16,7 @@ export const LEGAL = {
   website: 'www.restamp.in',
   websiteUrl: 'https://restamp.in',
   supportEmail: 'support@restamp.in',
-  effectiveDate: '24 November 2026',
+  effectiveDate: '23 November 2026',
   liabilityCapInr: 'INR 5,000',
   /** Grievance Officer (IT Rules 2021, Rule 3(2)) and DPDP Act contact. Add the officer's name. */
   grievanceOfficer: {

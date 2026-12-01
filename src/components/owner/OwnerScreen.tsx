@@ -299,8 +299,8 @@ export default function OwnerScreen() {
 
   const faqs = [
     {
-      q: 'Is listing a property completely free on Restamp?',
-      a: 'Yes. Individual property owners can list residential or commercial properties completely free of cost with 0% brokerage. Your listing stays active for 30–60 days with direct inquiries from verified home seekers.',
+      q: 'How much does it cost to list a property on Restamp?',
+      a: 'Owner listing plans start at ₹999 + applicable GST (Super Plan: 3 property posts, valid for 45 days). See the Pricing page for all plans. Restamp charges no commission on property deals; payments are only for platform services.',
     },
     {
       q: 'How does Restamp protect my phone number from spam?',
@@ -376,7 +376,7 @@ export default function OwnerScreen() {
 
               <div className="flex items-center gap-2 text-xs sm:text-sm text-white/75 bg-slate-950/40 backdrop-blur-md px-4 py-2.5 rounded-full border border-white/10">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>0% Platform Commission · 100% Free Listing</span>
+                <span>0% Commission on Property Deals · Listing Plans from ₹999 + GST</span>
               </div>
             </div>
           </div>
@@ -651,7 +651,7 @@ export default function OwnerScreen() {
               <div>
                 <h3 className="text-lg font-bold text-slate-900 tracking-tight">Paylater option</h3>
                 <p className="mt-2 text-xs sm:text-[13px] text-slate-500 leading-relaxed">
-                  Shop now, pay later! Enjoy flexible listing validity: 0% free active ad, or assisted closing options for hassle-free convenience.
+                  Choose a listing plan with the validity and number of property posts you need. All prices are shown with applicable GST before checkout.
                 </p>
               </div>
             </div>

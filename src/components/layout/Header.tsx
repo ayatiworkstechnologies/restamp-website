@@ -129,11 +129,11 @@ const projectsMegaData = {
 /* 4. Large For Property Owners Mega Menu Data */
 const ownerMegaData = {
   postServices: [
-    { label: 'Post Property to Sell', sub: 'Free listing with 0% brokerage', href: '/sell?purpose=Sell', badge: 'FREE' },
-    { label: 'Post Property for Rent', sub: 'Direct tenant leads without dealers', href: '/sell?purpose=Rent', badge: 'FREE' },
+    { label: 'Post Property to Sell', sub: 'Paid listing plans from ₹999 + GST', href: '/sell?purpose=Sell' },
+    { label: 'Post Property for Rent', sub: 'Direct tenant leads without dealers', href: '/sell?purpose=Rent' },
     { label: 'Commercial Unit Sale / Lease', sub: 'Connect with retail & corporate seekers', href: '/sell?purpose=Commercial' },
     { label: 'Dedicated Owner Portal Hub', sub: 'Explore why 18,000+ owners trust us', href: '/owner' },
-  ],
+  ] as { label: string; sub: string; href: string; badge?: string }[],
   management: [
     { label: 'Owner Dashboard', sub: 'Live view counters & WhatsApp inquiries', href: '/owner/dashboard' },
     { label: 'My Listed Properties', sub: 'Manage, edit & renew your listings', href: '/owner/dashboard/properties' },
@@ -141,9 +141,9 @@ const ownerMegaData = {
     { label: 'Invoices & Billing History', sub: 'GST receipts & payment records', href: '/owner/dashboard/payments' },
   ],
   plans: [
-    { label: 'Basic Listing Plan (₹0)', sub: '100% Free forever with 30-60d validity', href: '/owner/plans' },
-    { label: 'Gold Assist Package (₹1,999)', sub: 'Top search placement & verified badge', href: '/owner/plans' },
-    { label: 'Titanium VIP Mandate (₹4,999)', sub: 'Dedicated RM until deal is closed', href: '/owner/plans' },
+    { label: 'Super Plan (₹999 + GST)', sub: '3 property posts · 45 days validity', href: '/owner/plans' },
+    { label: 'Elite Plan (₹2,499 + GST)', sub: '20 property posts · 90 days validity', href: '/owner/plans' },
+    { label: 'Unlimited Business Plan (₹99,999 + GST)', sub: 'Unlimited property posts · 180 days validity', href: '/owner/plans' },
   ],
 };
 
@@ -271,7 +271,7 @@ export default function Header() {
     {
       label: 'Owner',
       links: [
-        { label: 'Owner Portal / Post Free', href: '/owner' },
+        { label: 'Owner Portal / List Your Property', href: '/owner' },
         { label: 'Post Property to Sell', href: '/sell?purpose=Sell' },
         { label: 'Owner Dashboard', href: '/owner/dashboard' },
         { label: 'Owner Plans & Pricing', href: '/owner/plans' },
@@ -446,10 +446,7 @@ export default function Header() {
             href="/sell"
             className="hidden sm:flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:border-slate-300 hover:shadow-xs transition"
           >
-            Post property
-            <span className="rounded bg-[#087ed9] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
-              Free
-            </span>
+            List Your Property
           </Link>
 
           {/* Wishlist */}
@@ -698,7 +695,7 @@ export default function Header() {
                         onClick={() => setActiveDropdown(null)}
                         className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
                       >
-                        Selling your property? List Free →
+                        Selling your property? List Your Property →
                       </Link>
                     </div>
                   </div>
@@ -807,7 +804,7 @@ export default function Header() {
                         onClick={() => setActiveDropdown(null)}
                         className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
                       >
-                        Owner? List for Rent Free →
+                        Owner? List Your Property →
                       </Link>
                     </div>
                   </div>
@@ -1127,7 +1124,7 @@ export default function Header() {
                         onClick={() => setActiveDropdown(null)}
                         className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#087ed9] h-11 text-xs font-bold text-white hover:bg-[#0070c9] shadow-sm transition"
                       >
-                        Post Free Property <ArrowRight size={13} />
+                        List Your Property <ArrowRight size={13} />
                       </Link>
                       <Link
                         href="/owner"
@@ -1308,10 +1305,7 @@ export default function Header() {
               >
                 <span className="flex items-center gap-2">
                   <Home size={16} />
-                  Post Property Free
-                </span>
-                <span className="rounded bg-white/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase">
-                  0% Brokerage
+                  List Your Property
                 </span>
               </Link>
             </div>

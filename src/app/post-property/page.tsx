@@ -4,7 +4,7 @@ import Footer from '@/components/layout/Footer';
 import PostPropertyScreen from '@/components/property/PostPropertyScreen';
 
 export const metadata = {
-  title: 'Post Property for Free | Property Studio | Restamp',
+  title: 'List Your Property | Property Studio | Restamp',
   description:
     'Complete your property listing with accurate location, specifications, and pricing to publish your listing with 0% brokerage on Restamp.',
 };
