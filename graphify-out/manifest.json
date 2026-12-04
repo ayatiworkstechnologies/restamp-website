@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "next.config.ts": {
-    "mtime": 1795500414.3858883,
-    "seen": 1796123599.837875,
-    "ast_hash": "fb390c19a293bb05c333b021ce415cda",
+    "mtime": 1796124577.8942072,
+    "seen": 1796274909.362863,
+    "ast_hash": "bdb7fd2160b0414054088eeae7cd04e7",
     "semantic_hash": ""
   },
   "package.json": {
@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "src/app/about-us/page.tsx": {
-    "mtime": 1796123354.355797,
-    "seen": 1796123599.8378859,
-    "ast_hash": "68d1886d59b1e555847e0a09b63b023d",
+    "mtime": 1796290807.382434,
+    "seen": 1796290844.164178,
+    "ast_hash": "340db7dfb38882c529b18db80700900d",
     "semantic_hash": ""
   },
   "src/app/account-deletion/page.tsx": {
@@ -215,28 +215,16 @@
     "ast_hash": "b2a9b07230009fb16dcabca7121f1098",
     "semantic_hash": ""
   },
-  "src/app/dealer/dashboard/add-property/page.tsx": {
-    "mtime": 1795071177.4050083,
-    "seen": 1796123599.837945,
-    "ast_hash": "557d2927bc32569cff7f832a8e46b028",
-    "semantic_hash": ""
-  },
   "src/app/dealer/dashboard/contact/page.tsx": {
     "mtime": 1795235206.008863,
     "seen": 1796123599.837947,
     "ast_hash": "212419e09798195588bdc67c003f8a42",
     "semantic_hash": ""
   },
-  "src/app/dealer/dashboard/earnings/page.tsx": {
-    "mtime": 1795235206.0092752,
-    "seen": 1796123599.837949,
-    "ast_hash": "00ca3304283a3c76e2b8e564c2548d2f",
-    "semantic_hash": ""
-  },
   "src/app/dealer/dashboard/layout.tsx": {
-    "mtime": 1795235955.6043098,
-    "seen": 1796123599.837951,
-    "ast_hash": "07d469b719579270cdb0b241338f25fc",
+    "mtime": 1796276278.100945,
+    "seen": 1796276335.645877,
+    "ast_hash": "710440fcd649539b26e7e1df22b73e48",
     "semantic_hash": ""
   },
   "src/app/dealer/dashboard/leads/[id]/page.tsx": {
@@ -245,22 +233,16 @@
     "ast_hash": "7371936e6b90b1d3ccba85b8b10a7bb0",
     "semantic_hash": ""
   },
-  "src/app/dealer/dashboard/leads/listing/[id]/page.tsx": {
-    "mtime": 1795085589.2367845,
-    "seen": 1796123599.837955,
-    "ast_hash": "5e8b2806a3ab4d8aed9bab85e10e51c0",
-    "semantic_hash": ""
-  },
   "src/app/dealer/dashboard/leads/page.tsx": {
-    "mtime": 1795070344.7559083,
-    "seen": 1796123599.8379571,
-    "ast_hash": "b5c329d59578360912cea1fd8f3a61f1",
+    "mtime": 1796276085.6358378,
+    "seen": 1796276122.200706,
+    "ast_hash": "9f1d17abb273377b12e3cc8dc0d29a4f",
     "semantic_hash": ""
   },
   "src/app/dealer/dashboard/page.tsx": {
-    "mtime": 1795070344.728977,
-    "seen": 1796123599.8379588,
-    "ast_hash": "2654216b5771e64d67a289677792ac96",
+    "mtime": 1796276085.6326902,
+    "seen": 1796276122.2007082,
+    "ast_hash": "d79ba4f80d9447781d28263e8a344cf4",
     "semantic_hash": ""
   },
   "src/app/dealer/dashboard/payments/page.tsx": {
@@ -276,21 +258,15 @@
     "semantic_hash": ""
   },
   "src/app/dealer/dashboard/properties/page.tsx": {
-    "mtime": 1795070344.7390532,
-    "seen": 1796123599.837965,
-    "ast_hash": "464b2482e9e7a648bb122549b8e4b9e7",
+    "mtime": 1796276085.640212,
+    "seen": 1796276122.200716,
+    "ast_hash": "01a33117ac9f0a52a79b95fda798b451",
     "semantic_hash": ""
   },
   "src/app/dealer/dashboard/ui.ts": {
     "mtime": 1795235206.0107102,
     "seen": 1796123599.8379679,
     "ast_hash": "0981167e08392dc68b88128e4dec5f52",
-    "semantic_hash": ""
-  },
-  "src/app/dealer/dashboard/visits/page.tsx": {
-    "mtime": 1795089312.8988252,
-    "seen": 1796123599.83797,
-    "ast_hash": "9f30a67686e3eea08b722420de3ae0ea",
     "semantic_hash": ""
   },
   "src/app/dealer/login/page.tsx": {
@@ -312,9 +288,9 @@
     "semantic_hash": ""
   },
   "src/app/dealer/payment/page.tsx": {
-    "mtime": 1795497738.9550145,
-    "seen": 1796123599.8379781,
-    "ast_hash": "0dab228594e853f10b69cbc62bbae021",
+    "mtime": 1796275655.2412727,
+    "seen": 1796275686.81285,
+    "ast_hash": "f839e1998eec0821099131199a26b54e",
     "semantic_hash": ""
   },
   "src/app/dealer/plans/page.tsx": {
@@ -342,9 +318,9 @@
     "semantic_hash": ""
   },
   "src/app/login/page.tsx": {
-    "mtime": 1795235956.6493056,
-    "seen": 1796123599.8379881,
-    "ast_hash": "89ac68c3d465d22e5c4fb8da8b46441b",
+    "mtime": 1796288461.8242006,
+    "seen": 1796288515.495258,
+    "ast_hash": "850b0cdc8b6f3fa12ccffa2869c77de3",
     "semantic_hash": ""
   },
   "src/app/not-found.tsx": {
@@ -372,9 +348,9 @@
     "semantic_hash": ""
   },
   "src/app/owner/dashboard/leads/page.tsx": {
-    "mtime": 1795235206.016513,
-    "seen": 1796123599.8379982,
-    "ast_hash": "426d34b9bdc1e37170a0f11ed6e95f35",
+    "mtime": 1796289114.712841,
+    "seen": 1796289137.468826,
+    "ast_hash": "a7149f5b5b00c3106a3c5f54e17c208e",
     "semantic_hash": ""
   },
   "src/app/owner/dashboard/page.tsx": {
@@ -420,9 +396,9 @@
     "semantic_hash": ""
   },
   "src/app/owner/plans/page.tsx": {
-    "mtime": 1795498046.9315512,
-    "seen": 1796123599.838014,
-    "ast_hash": "b7472978fa31827db9d28801e9e70242",
+    "mtime": 1796275655.240081,
+    "seen": 1796275686.8129249,
+    "ast_hash": "20121c8851291cef45ed9202be480cbc",
     "semantic_hash": ""
   },
   "src/app/page.tsx": {
@@ -444,9 +420,9 @@
     "semantic_hash": ""
   },
   "src/app/pricing/page.tsx": {
-    "mtime": 1796123354.3572974,
-    "seen": 1796123599.838022,
-    "ast_hash": "fbfbf89bae9c41ba498c4cd913092475",
+    "mtime": 1796291638.2483623,
+    "seen": 1796291728.8107038,
+    "ast_hash": "9dc921b1a7ab47970f3c8185da46aa7c",
     "semantic_hash": ""
   },
   "src/app/privacy-policy/page.tsx": {
@@ -504,9 +480,9 @@
     "semantic_hash": ""
   },
   "src/app/terms/page.tsx": {
-    "mtime": 1796123364.5848207,
-    "seen": 1796123599.838042,
-    "ast_hash": "17a0a5fbce7bdc79bd38e5315694b93e",
+    "mtime": 1796123815.0385137,
+    "seen": 1796274909.363468,
+    "ast_hash": "284469a2e440b15bf1fc5f30c82c0623",
     "semantic_hash": ""
   },
   "src/components/IconExample.tsx": {
@@ -599,12 +575,6 @@
     "ast_hash": "440bf62ef8f87b1c861254fd0d9af837",
     "semantic_hash": ""
   },
-  "src/components/dealer/DealerSpaceTabs.tsx": {
-    "mtime": 1795070344.7146497,
-    "seen": 1796123599.8380759,
-    "ast_hash": "7f4fd8385af2962c9e47395df7d8b186",
-    "semantic_hash": ""
-  },
   "src/components/dealer/MatchModal.tsx": {
     "mtime": 1795235206.0251722,
     "seen": 1796123599.838078,
@@ -624,33 +594,15 @@
     "semantic_hash": ""
   },
   "src/components/dealer/views/SalesLeads.tsx": {
-    "mtime": 1795235206.0258844,
-    "seen": 1796123599.838084,
-    "ast_hash": "70ce85a9e100314a4e0bb9adc6283425",
+    "mtime": 1796289114.7134862,
+    "seen": 1796289137.469033,
+    "ast_hash": "b2757df6301aec9679944fc10a4b65b3",
     "semantic_hash": ""
   },
   "src/components/dealer/views/SalesProperties.tsx": {
-    "mtime": 1795235206.0261788,
-    "seen": 1796123599.838101,
-    "ast_hash": "484035c11f9669aefa781487e1b3fb47",
-    "semantic_hash": ""
-  },
-  "src/components/dealer/views/SpaceDashboard.tsx": {
-    "mtime": 1795153224.0534503,
-    "seen": 1796123599.838103,
-    "ast_hash": "c0ebf36e38e7f17db288734b30d236d9",
-    "semantic_hash": ""
-  },
-  "src/components/dealer/views/SpaceLeads.tsx": {
-    "mtime": 1795085535.6232884,
-    "seen": 1796123599.8381052,
-    "ast_hash": "f7d848d9b6c0e94051bd32d6f353651a",
-    "semantic_hash": ""
-  },
-  "src/components/dealer/views/SpaceProperties.tsx": {
-    "mtime": 1795235895.0270748,
-    "seen": 1796123599.8381069,
-    "ast_hash": "160c5bb24c0d8081a90234d42ee95fc2",
+    "mtime": 1796290259.4445624,
+    "seen": 1796290329.4773571,
+    "ast_hash": "79d95f4104835470be339d9671f2fb96",
     "semantic_hash": ""
   },
   "src/components/enquiries/enquiry-add-modal.tsx": {
@@ -720,27 +672,27 @@
     "semantic_hash": ""
   },
   "src/components/layout/Footer.tsx": {
-    "mtime": 1796123354.3554258,
-    "seen": 1796123599.838144,
-    "ast_hash": "f683d2332384fe2c3f7a009e93603305",
+    "mtime": 1796290807.3803957,
+    "seen": 1796290844.164438,
+    "ast_hash": "ee4e45bc63ac686f5183d3f83b04d0bc",
     "semantic_hash": ""
   },
   "src/components/layout/Header.tsx": {
-    "mtime": 1796123487.7295003,
-    "seen": 1796123599.838146,
-    "ast_hash": "7610fe51c12b5190dd8a887a9a1cb987",
+    "mtime": 1796290577.6297183,
+    "seen": 1796290646.818517,
+    "ast_hash": "f470f8adb72b9a5b6e973e10e41a4fa3",
     "semantic_hash": ""
   },
   "src/components/legal/LegalPage.tsx": {
-    "mtime": 1795600243.0170777,
-    "seen": 1796123599.838148,
-    "ast_hash": "e70a3110449e46dd8be955e7c205fd5a",
+    "mtime": 1796124785.1590416,
+    "seen": 1796274909.3637388,
+    "ast_hash": "e2f820fd705e6b5b3316ff3d00f979fc",
     "semantic_hash": ""
   },
   "src/components/owner/OwnerAssistancePlans.tsx": {
-    "mtime": 1795498114.4636295,
-    "seen": 1796123599.8381498,
-    "ast_hash": "7a3661ef9b23e0a24d57afcee210a31a",
+    "mtime": 1796126858.5669248,
+    "seen": 1796274909.3637419,
+    "ast_hash": "e6f502dbd9526d6d7e0ec7111aa0082e",
     "semantic_hash": ""
   },
   "src/components/owner/OwnerScreen.tsx": {
@@ -816,9 +768,9 @@
     "semantic_hash": ""
   },
   "src/components/property/PostPropertyScreen.tsx": {
-    "mtime": 1795235206.0341425,
-    "seen": 1796123599.8382049,
-    "ast_hash": "29eb8300bb54d8ece59af80e24ef00e5",
+    "mtime": 1796276278.1012168,
+    "seen": 1796276335.646121,
+    "ast_hash": "9f018fc7f854afe8b5a4b0341ca05be1",
     "semantic_hash": ""
   },
   "src/components/property/PropertyCard.tsx": {
@@ -1098,9 +1050,9 @@
     "semantic_hash": ""
   },
   "src/lib/dealerPlan.ts": {
-    "mtime": 1795521674.1045506,
-    "seen": 1796123599.83831,
-    "ast_hash": "97869c00292890b8a4230347cd698be8",
+    "mtime": 1796288707.9180262,
+    "seen": 1796288804.490695,
+    "ast_hash": "de149a2195a16046b4ea4d930b10c8f3",
     "semantic_hash": ""
   },
   "src/lib/enquiries-data.ts": {
@@ -1122,9 +1074,9 @@
     "semantic_hash": ""
   },
   "src/lib/legal-entity.ts": {
-    "mtime": 1795600240.4360864,
-    "seen": 1796123599.8383172,
-    "ast_hash": "42324094df2be2b95b9a9c1f11fc0713",
+    "mtime": 1796124785.1547337,
+    "seen": 1796274909.3639328,
+    "ast_hash": "4cf669d71ef72db9901f5d391636cdfd",
     "semantic_hash": ""
   },
   "src/lib/locations.ts": {
@@ -1164,9 +1116,9 @@
     "semantic_hash": ""
   },
   "src/lib/ownerPlan.ts": {
-    "mtime": 1795497954.9242845,
-    "seen": 1796123599.838331,
-    "ast_hash": "d2bac061dd1801181324ef451e227283",
+    "mtime": 1796288707.9169476,
+    "seen": 1796288804.490724,
+    "ast_hash": "71867cb5f65e932f2eb4016d094b4a13",
     "semantic_hash": ""
   },
   "src/lib/ownerPublish.ts": {

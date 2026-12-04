@@ -74,7 +74,7 @@ export default function SalesDashboard() {
             <p className="text-sm font-semibold text-red-800">Your Dealer Plan has expired.</p>
             <p className="text-xs text-red-700">Renew to unlock new property listings and fresh customer enquiries.</p>
           </div>
-          <Link href="/dealer/packages" className="inline-flex h-11 items-center rounded-[16px] bg-red-600 px-5 text-sm font-semibold text-white hover:bg-red-700">
+          <Link href="/pricing" className="inline-flex h-11 items-center rounded-[16px] bg-red-600 px-5 text-sm font-semibold text-white hover:bg-red-700">
             Renew Plan
           </Link>
         </div>

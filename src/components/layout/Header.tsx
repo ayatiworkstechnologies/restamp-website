@@ -127,51 +127,14 @@ const projectsMegaData = {
 };
 
 /* 4. Large For Property Owners Mega Menu Data */
-const ownerMegaData = {
-  postServices: [
-    { label: 'Post Property to Sell', sub: 'Paid listing plans from ₹999 + GST', href: '/sell?purpose=Sell' },
-    { label: 'Post Property for Rent', sub: 'Direct tenant leads without dealers', href: '/sell?purpose=Rent' },
-    { label: 'Commercial Unit Sale / Lease', sub: 'Connect with retail & corporate seekers', href: '/sell?purpose=Commercial' },
-    { label: 'Dedicated Owner Portal Hub', sub: 'Explore why 18,000+ owners trust us', href: '/owner' },
-  ] as { label: string; sub: string; href: string; badge?: string }[],
-  management: [
-    { label: 'Owner Dashboard', sub: 'Live view counters & WhatsApp inquiries', href: '/owner/dashboard' },
-    { label: 'My Listed Properties', sub: 'Manage, edit & renew your listings', href: '/owner/dashboard/properties' },
-    { label: 'Owner Profile & Contacts', sub: 'Update phone, email & verification', href: '/owner/dashboard/profile' },
-    { label: 'Invoices & Billing History', sub: 'GST receipts & payment records', href: '/owner/dashboard/payments' },
-  ],
-  plans: [
-    { label: 'Super Plan (₹999 + GST)', sub: '3 property posts · 45 days validity', href: '/owner/plans' },
-    { label: 'Elite Plan (₹2,499 + GST)', sub: '20 property posts · 90 days validity', href: '/owner/plans' },
-    { label: 'Unlimited Business Plan (₹99,999 + GST)', sub: 'Unlimited property posts · 180 days validity', href: '/owner/plans' },
-  ],
-};
 
 /* 5. Large For Dealers Mega Menu Data */
-const dealerMegaData = {
-  portal: [
-    { label: 'Dealer Portal', sub: 'Dedicated dealer screen & onboarding', href: '/dealer', badge: 'NEW' },
-    { label: 'Dealer Deal Console', sub: 'Real-time leads & owner properties', href: '/dealer/dashboard', badge: 'CRM' },
-  ],
-  services: [
-    { label: 'RERA Verification Desk', sub: 'Verify your dealer certificate', href: '/dealer' },
-    { label: 'Buyer Inquiry Pipeline', sub: 'Pre-approved mortgage buyer alerts', href: '/dealer/dashboard#leads' },
-    { label: 'Owner Properties', sub: 'Verified owner-posted listings', href: '/dealer/dashboard/properties' },
-    { label: 'Dealer Login / Register', sub: 'Dedicated dealer authentication', href: '/login?role=dealer' },
-  ],
-  plans: [
-    { label: '5 Locations Hub (₹2,999)', sub: 'Coverage in 5 chosen micro-markets', href: '/dealer/packages' },
-    { label: '10 Locations Dealer (₹4,999)', sub: 'Top 10% search placement & dealer collaboration', href: '/dealer/packages' },
-    { label: '15 Locations Syndicate (₹7,999)', sub: 'Metro-wide dominance & key account manager', href: '/dealer/packages' },
-  ],
-};
 
 export default function Header() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [userDropdown, setUserDropdown] = useState(false);
-  const [expanded, setExpanded] = useState<string | null>(null);
   const pathname = usePathname();
   const wishlistCount = useWishlist().length;
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -247,7 +210,6 @@ export default function Header() {
 
   const closeMenu = () => {
     setOpen(false);
-    setExpanded(null);
     setActiveDropdown(null);
   };
 
@@ -258,45 +220,6 @@ export default function Header() {
     router.push('/');
   };
 
-  const roleMenus = [
-    {
-      label: 'Buyer',
-      links: [
-        { label: 'Buy Property', href: '/buy' },
-        { label: 'Saved Homes', href: '/saved' },
-        { label: 'My Activity', href: '/activity' },
-        { label: 'Buyer Login', href: '/login?role=buyer' },
-      ],
-    },
-    {
-      label: 'Owner',
-      links: [
-        { label: 'Owner Portal / List Your Property', href: '/owner' },
-        { label: 'Post Property to Sell', href: '/sell?purpose=Sell' },
-        { label: 'Owner Dashboard', href: '/owner/dashboard' },
-        { label: 'Owner Plans & Pricing', href: '/owner/plans' },
-        { label: 'Owner Login', href: '/login?role=owner' },
-      ],
-    },
-    {
-      label: 'Dealer',
-      links: [
-        { label: 'Dealer Portal', href: '/dealer' },
-        { label: 'Dealer Console Dashboard', href: '/dealer/dashboard' },
-        { label: 'Dealer Plans', href: '/dealer/plans' },
-        { label: 'Dealer Login', href: '/login?role=dealer' },
-      ],
-    },
-    {
-      label: 'For Admin',
-      // Hidden from the menu; admin pages stay reachable at /admin-login and /admin-dashboard.
-      hidden: true,
-      links: [
-        { label: 'Admin Login', href: '/admin-login' },
-        { label: 'Admin Dashboard', href: '/admin-dashboard' },
-      ],
-    },
-  ];
 
   return (
     <header
@@ -389,55 +312,6 @@ export default function Header() {
             </Link>
           </div>
 
-          {/* 4. FOR PROPERTY OWNERS TAB */}
-          <div
-            className="relative py-4"
-            onMouseEnter={() => handleDropdownEnter('Owner')}
-            onMouseLeave={handleDropdownLeave}
-          >
-            <Link
-              href="/owner"
-              onClick={() => setActiveDropdown(null)}
-              className={`flex items-center gap-1.5 py-2 px-3 rounded-xl transition cursor-pointer ${
-                pathname === '/owner' || activeDropdown === 'Owner'
-                  ? 'text-[#087ed9] font-bold bg-sky-50'
-                  : 'text-slate-700 hover:text-[#087ed9] hover:bg-slate-50'
-              }`}
-            >
-              <span>Owner</span>
-              <ChevronDown
-                size={14}
-                className={`transition-transform duration-200 ${
-                  activeDropdown === 'Owner' ? 'rotate-180 text-[#087ed9]' : 'text-slate-400'
-                }`}
-              />
-            </Link>
-          </div>
-
-          {/* 5. FOR DEALERS TAB */}
-          <div
-            className="relative py-4"
-            onMouseEnter={() => handleDropdownEnter('Dealer')}
-            onMouseLeave={handleDropdownLeave}
-          >
-            <Link
-              href="/dealer"
-              onClick={() => setActiveDropdown(null)}
-              className={`flex items-center gap-1.5 py-2 px-3 rounded-xl transition cursor-pointer ${
-                pathname.startsWith('/dealer') || activeDropdown === 'Dealer'
-                  ? 'text-[#087ed9] font-bold bg-sky-50'
-                  : 'text-slate-700 hover:text-[#087ed9] hover:bg-slate-50'
-              }`}
-            >
-              <span>Dealer</span>
-              <ChevronDown
-                size={14}
-                className={`transition-transform duration-200 ${
-                  activeDropdown === 'Dealer' ? 'rotate-180 text-[#087ed9]' : 'text-slate-400'
-                }`}
-              />
-            </Link>
-          </div>
         </nav>
 
         {/* Right Actions */}
@@ -508,14 +382,26 @@ export default function Header() {
                     <User size={15} className="text-slate-400" />
                     My Profile
                   </Link>
-                  <Link
-                    href="/owner/dashboard"
-                    onClick={() => setUserDropdown(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
-                  >
-                    <Crown size={15} className="text-amber-500" />
-                    Owner Dashboard
-                  </Link>
+                  {/* Dashboard link for the signed-in role: dealers → Dealer Console, owners → Owner Dashboard. */}
+                  {profile.role === 'dealer' ? (
+                    <Link
+                      href="/dealer/dashboard"
+                      onClick={() => setUserDropdown(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
+                    >
+                      <ShieldCheck size={15} className="text-[#087ed9]" />
+                      Dealer Console
+                    </Link>
+                  ) : profile.role === 'owner' ? (
+                    <Link
+                      href="/owner/dashboard"
+                      onClick={() => setUserDropdown(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
+                    >
+                      <Crown size={15} className="text-amber-500" />
+                      Owner Dashboard
+                    </Link>
+                  ) : null}
                   <Link
                     href="/saved"
                     onClick={() => setUserDropdown(false)}
@@ -1022,237 +908,6 @@ export default function Header() {
                 </div>
               )}
 
-              {/* ----------------- 4. FOR OWNERS LARGE DROPDOWN ----------------- */}
-              {activeDropdown === 'Owner' && (
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-                  {/* Col 1: Post Services (3 cols) */}
-                  <div className="md:col-span-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
-                      Post &amp; List
-                    </p>
-                    <div className="space-y-3">
-                      {ownerMegaData.postServices.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                              {item.label}
-                            </p>
-                            {item.badge && (
-                              <span className="rounded bg-[#087ed9] px-1.5 py-0.2 text-[9px] font-bold text-white uppercase">
-                                {item.badge}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 2: Owner Management (3 cols) */}
-                  <div className="md:col-span-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
-                      Owner Management Studio
-                    </p>
-                    <div className="space-y-3">
-                      {ownerMegaData.management.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.label}
-                          </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 3: Plans & Pricing (3 cols) */}
-                  <div className="md:col-span-3 rounded-2xl bg-slate-50/70 p-5 border border-slate-100">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-3.5">
-                      Plans &amp; Assistance
-                    </p>
-                    <div className="space-y-3">
-                      {ownerMegaData.plans.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.label}
-                          </p>
-                          <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 4: Featured Promo Card (3 cols) */}
-                  <div className="md:col-span-3 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-blue-50 border border-sky-100 p-6 flex flex-col justify-between shadow-xs">
-                    <div>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">
-                        18,000+ Owners Trust Us
-                      </span>
-                      <h4 className="text-base font-extrabold text-slate-900 mt-3 leading-tight">
-                        Close Deals in 15 Days
-                      </h4>
-                      <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                        5,00,000+ active seekers in Chennai. Zero brokerage guarantee with instant direct WhatsApp leads.
-                      </p>
-                    </div>
-
-                    <div className="pt-5 space-y-2.5">
-                      <Link
-                        href="/sell"
-                        onClick={() => setActiveDropdown(null)}
-                        className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#087ed9] h-11 text-xs font-bold text-white hover:bg-[#0070c9] shadow-sm transition"
-                      >
-                        List Your Property <ArrowRight size={13} />
-                      </Link>
-                      <Link
-                        href="/owner"
-                        onClick={() => setActiveDropdown(null)}
-                        className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
-                      >
-                        Visit Dedicated Owner Screen →
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ----------------- 5. DEALER LARGE DROPDOWN ----------------- */}
-              {activeDropdown === 'Dealer' && (
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-                  {/* Col 1: Portal & Tools (3 cols) */}
-                  <div className="md:col-span-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
-                      Dealer Hub &amp; Tools
-                    </p>
-                    <div className="space-y-3">
-                      {dealerMegaData.portal.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <div className="flex items-center gap-2">
-                            <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                              {item.label}
-                            </p>
-                            {item.badge && (
-                              <span className="rounded bg-sky-100 text-[#087ed9] px-1.5 py-0.2 text-[9px] font-extrabold uppercase">
-                                {item.badge}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 2: Services & Workspaces (3 cols) */}
-                  <div className="md:col-span-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
-                      Workspaces &amp; Inquiries
-                    </p>
-                    <div className="space-y-3">
-                      {dealerMegaData.services.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.label}
-                          </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 3: Plans & Tiers (3 cols) */}
-                  <div className="md:col-span-3 rounded-2xl bg-slate-50/70 p-5 border border-slate-100">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-3.5">
-                      Dealer Plans (0% Cut)
-                    </p>
-                    <div className="space-y-3">
-                      {dealerMegaData.plans.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.label}
-                          </p>
-                          <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 4: Featured Promo Card (3 cols) */}
-                  <div className="bg-gradient-to-br from-sky-50 to-white border border-sky-100 text-slate-900 md:col-span-3 rounded-2xl p-6 flex flex-col justify-between shadow-xs">
-                    <div>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-emerald-600 uppercase">
-                        140+ Verified Dealers
-                      </span>
-                      <h4 className="text-base font-extrabold text-slate-900 mt-3 leading-tight">
-                        Scale Brokerage Revenue
-                      </h4>
-                      <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                        Direct verified buyer leads, mandate protection, and real-time deal flow analytics.
-                      </p>
-                    </div>
-
-                    <div className="pt-5 space-y-2.5">
-                      <Link
-                        href="/dealer/dashboard"
-                        onClick={() => setActiveDropdown(null)}
-                        className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#087ed9] h-11 text-xs font-bold text-white hover:bg-sky-500 shadow-sm transition"
-                      >
-                        Open Dealer Console <ArrowRight size={13} />
-                      </Link>
-                      <Link
-                        href="/dealer"
-                        onClick={() => setActiveDropdown(null)}
-                        className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
-                      >
-                        Explore Dealer Network →
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         )}
@@ -1267,33 +922,38 @@ export default function Header() {
           />
 
           <aside className="absolute right-0 top-0 h-full w-[88%] max-w-sm bg-white shadow-2xl flex flex-col overflow-y-auto animate-slideInRight">
-            {/* Drawer Header */}
-            <div className="flex items-center justify-between bg-slate-50 px-5 py-4 border-b border-slate-100">
-              <Link
-                href={profile ? '/profile' : '/login'}
-                onClick={closeMenu}
-                className="flex items-center gap-3 text-slate-800 hover:text-[#087ed9] transition"
-              >
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-[#087ed9] border border-sky-100 font-bold text-sm">
-                  {profile ? (profile.name || 'U').charAt(0).toUpperCase() : <CircleUserRound size={22} />}
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-900">
-                    {profile ? profile.name || `+91 ${profile.mobile}` : 'Login / Register'}
-                  </p>
-                  <p className="text-[10px] text-slate-400">
-                    {profile ? `Role: ${profile.role}` : 'Access your account'}
-                  </p>
-                </div>
-              </Link>
-              <button
-                type="button"
-                aria-label="Close menu"
-                onClick={closeMenu}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-900 transition cursor-pointer"
-              >
-                <X size={20} />
-              </button>
+            {/* Drawer Header: highlighted Login when signed out, profile when signed in */}
+            <div className="bg-slate-50 px-4 py-4 border-b border-slate-100">
+              {profile ? (
+                <Link
+                  href="/profile"
+                  onClick={closeMenu}
+                  className="flex items-center gap-3 text-slate-800 hover:text-[#087ed9] transition"
+                >
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-[#087ed9] border border-sky-100 font-bold text-sm">
+                    {(profile.name || 'U').charAt(0).toUpperCase()}
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">{profile.name || `+91 ${profile.mobile}`}</p>
+                    <p className="text-[10px] text-slate-400">Role: {profile.role}</p>
+                  </div>
+                </Link>
+              ) : (
+                <Link
+                  href="/login"
+                  onClick={closeMenu}
+                  className="flex items-center gap-3 rounded-xl bg-[#087ed9] px-4 py-3 text-white shadow-sm hover:bg-[#0070c9] transition"
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20">
+                    <CircleUserRound size={22} />
+                  </span>
+                  <span className="flex-1">
+                    <span className="block text-sm font-bold">Login / Register</span>
+                    <span className="block text-[11px] text-white/80">Buyer · Owner · Dealer</span>
+                  </span>
+                  <ChevronRight size={18} />
+                </Link>
+              )}
             </div>
 
             {/* Quick Action: Post Property */}
@@ -1310,48 +970,8 @@ export default function Header() {
               </Link>
             </div>
 
-            {/* Role Portals & Services Accordions */}
+            {/* Menu links */}
             <div className="flex-1 px-3 py-2">
-              <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Portals &amp; Workspaces
-              </p>
-              <div className="space-y-1">
-                {roleMenus.filter((menu) => !('hidden' in menu && menu.hidden)).map((menu) => {
-                  const isOpen = expanded === menu.label;
-                  return (
-                    <div key={menu.label} className="rounded-xl overflow-hidden border border-slate-100">
-                      <button
-                        type="button"
-                        onClick={() => setExpanded(isOpen ? null : menu.label)}
-                        className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
-                      >
-                        <span>{menu.label}</span>
-                        <ChevronRight
-                          size={14}
-                          className={`text-slate-400 transition-transform duration-200 ${
-                            isOpen ? 'rotate-90 text-[#087ed9]' : ''
-                          }`}
-                        />
-                      </button>
-
-                      {isOpen && (
-                        <div className="bg-slate-50/70 px-3 py-2 space-y-1 border-t border-slate-100">
-                          {menu.links.map((link) => (
-                            <Link
-                              key={link.href}
-                              href={link.href}
-                              onClick={closeMenu}
-                              className="block px-2.5 py-1.5 text-xs text-slate-600 hover:text-[#087ed9] hover:bg-white rounded-lg transition font-medium"
-                            >
-                              {link.label}
-                            </Link>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
               <Link
                 href="/about-us"
                 onClick={closeMenu}

@@ -149,7 +149,7 @@ export default function NotificationsPage() {
             </label>
             <label className="block">
               <span className="mb-1 block text-xs font-bold text-[#344560]">Link <span className="font-normal text-[#94a1b5]">optional</span></span>
-              <input className={inputCls} value={form.link} onChange={(e) => set("link", e.target.value)} placeholder="/owner/plans" />
+              <input className={inputCls} value={form.link} onChange={(e) => set("link", e.target.value)} placeholder="/pricing" />
             </label>
             <label className="block">
               <span className="mb-1 block text-xs font-bold text-[#344560]">Expires after (days) <span className="font-normal text-[#94a1b5]">optional</span></span>

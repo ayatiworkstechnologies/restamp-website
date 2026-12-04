@@ -39,7 +39,7 @@ const groups = [
     icon: CreditCard,
     title: 'Plans & payments',
     faqs: [
-      { q: 'Where can I find my invoices?', a: 'Go to Plan & Payments in your dashboard to see your active plan and full payment history, including GST.' },
+      { q: 'Where can I find my invoices?', a: 'Go to Plan & Payments in your dashboard to see your active plan and full payment history.' },
       { q: 'How do I change or renew my plan?', a: 'Open Plan & Payments and choose "Change plan". Your new plan starts as soon as payment is confirmed.' },
     ],
   },

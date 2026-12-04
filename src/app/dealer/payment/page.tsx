@@ -55,7 +55,7 @@ export default function DealerPaymentPage() {
   const [pkgId, setPkgId] = useState<string>('');
   const [rateId, setRateId] = useState<DealerPincodePlanId | undefined>(undefined);
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
-  // Per-pincode plan: price = rate × pincodes chosen (see /dealer/packages).
+  // Per-pincode plan: price = rate × pincodes chosen (see /pricing).
   const pkg: LocationPackage = rateId
     ? pincodePackage(rateId, selectedLocations.length, locationPackages)
     : locationPackages.find((p) => p.id === pkgId) ??
@@ -184,7 +184,9 @@ export default function DealerPaymentPage() {
           allocation.unavailable.length ? `Not available yet: ${allocation.unavailable.join(', ')}` : '',
         ].filter(Boolean);
         setPaymentResult({ paymentRecord: { transactionRef: 'Not paid (payment bypass)', id: '—' }, notes });
-        setPaymentState('success');
+        if (notes.length) console.warn('Dealer plan activated with notes:', notes.join(' · '));
+        // Plan confirmed: go straight to the Dealer Console.
+        router.push('/dealer/dashboard');
       })
       .catch((err: unknown) => {
         setPaymentState('idle');
@@ -315,7 +317,7 @@ export default function DealerPaymentPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <Link
-                  href="/dealer/packages"
+                  href="/pricing"
                   className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-[#087ed9] transition mb-2"
                 >
                   <ArrowLeft size={14} /> Back to Package Selection
@@ -382,7 +384,7 @@ export default function DealerPaymentPage() {
 
                     {/* Secondary Button */}
                     <Link
-                      href="/dealer/packages"
+                      href="/pricing"
                       className="w-full py-3.5 px-6 rounded-2xl bg-[#f3f4f6] hover:bg-slate-200/80 text-slate-700 font-semibold text-sm transition duration-150 flex items-center justify-center"
                     >
                       <span>View Chennai Micro-Markets</span>
@@ -484,12 +486,6 @@ export default function DealerPaymentPage() {
                           <span>- ₹{bill.discount.toLocaleString('en-IN')}</span>
                         </div>
                       )}
-                      <div className="flex justify-between text-slate-600">
-                        <span>18% GST (ITC Eligible)</span>
-                        <span className="font-semibold text-slate-900">
-                          + ₹{bill.gst.toLocaleString('en-IN')}
-                        </span>
-                      </div>
                     </div>
                   </div>
 
@@ -500,9 +496,6 @@ export default function DealerPaymentPage() {
                     </span>
                     <span className="text-2xl sm:text-3xl font-extrabold text-[#059669] tracking-tight mt-0.5">
                       ₹{bill.total.toLocaleString('en-IN')}
-                    </span>
-                    <span className="text-[10px] text-slate-400 mt-0.5">
-                      (incl. GST)
                     </span>
                   </div>
                 </div>
@@ -520,7 +513,7 @@ export default function DealerPaymentPage() {
                     Select Payment Gateway
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Choose your preferred payment method. Input Tax Credit GST invoice generated automatically.
+                    Choose your preferred payment method. An invoice is generated automatically.
                   </p>
                 </div>
 
@@ -750,7 +743,7 @@ export default function DealerPaymentPage() {
                         Covered Micro-Markets ({selectedLocations.length}):
                       </span>
                       <Link
-                        href="/dealer/packages"
+                        href="/pricing"
                         className="text-[#087ed9] font-bold hover:underline"
                       >
                         Edit
@@ -818,13 +811,6 @@ export default function DealerPaymentPage() {
                         <span>-₹{discount.toLocaleString('en-IN')}.00</span>
                       </div>
                     )}
-
-                    <div className="flex justify-between text-slate-600">
-                      <span>GST (18% Input Tax Credit):</span>
-                      <span className="font-semibold text-slate-900">
-                        ₹{bill.gst.toLocaleString('en-IN')}.00
-                      </span>
-                    </div>
 
                     <div className="pt-2 border-t border-slate-200 flex justify-between text-sm sm:text-base font-black text-slate-900">
                       <span>Total Payable:</span>

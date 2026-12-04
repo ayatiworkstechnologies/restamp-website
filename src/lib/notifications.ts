@@ -199,7 +199,7 @@ export function getInbox(user: { role: SubscriberRole; mobile: string }): InboxI
           title: "Your plan is expiring soon",
           message: `${s.snapshot.name} ends in ${days} day${days === 1 ? "" : "s"}.`,
           kind: "alert",
-          link: user.role === "owner" ? "/owner/plans" : user.role === "dealer" ? "/dealer/packages" : "/plans",
+          link: user.role === "owner" ? "/pricing" : user.role === "dealer" ? "/pricing" : "/plans",
           at: new Date(new Date(s.expiresAt).getTime() - rules.expiringDays * 864e5).toISOString(),
         });
       }
@@ -229,7 +229,7 @@ export function getInbox(user: { role: SubscriberRole; mobile: string }): InboxI
         title: `${h.planName} price updated`,
         message: `Now ₹${h.newPrice.toLocaleString("en-IN")} (was ₹${h.oldPrice.toLocaleString("en-IN")}) for new purchases. Your current plan is unchanged.`,
         kind: "announcement",
-        link: user.role === "owner" ? "/owner/plans" : user.role === "dealer" ? "/dealer/packages" : "/plans",
+        link: user.role === "owner" ? "/pricing" : user.role === "dealer" ? "/pricing" : "/plans",
         at: h.changedAt,
       });
     }

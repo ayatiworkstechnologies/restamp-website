@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import { Clock, Mail, Phone } from 'lucide-react';
 
 const socials = [
   { name: 'Facebook', href: 'https://facebook.com/restamp', path: 'M24 12.07C24 5.41 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.04V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.5c-1.5 0-1.96.93-1.96 1.89v2.26h3.32l-.53 3.5h-2.8V24C19.62 23.1 24 18.1 24 12.07' },
@@ -9,7 +10,8 @@ const socials = [
   { name: 'YouTube', href: 'https://youtube.com/@restamp', path: 'M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81M9.55 15.57V8.43L15.82 12l-6.27 3.57' },
 ];
 
-export default function Footer() {
+/** `hideProjects` hides the New residential projects link (owner / dealer portal and plan pages). */
+export default function Footer({ hideProjects = false }: { hideProjects?: boolean } = {}) {
   return (
     <footer className="bg-[#0b1622] text-slate-400 pt-12 sm:pt-16 md:pt-20 pb-8 sm:pb-10 md:pb-12 border-t border-slate-800">
       <div className="container-site grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-8 sm:gap-10 text-sm pb-12 sm:pb-16 md:pb-18">
@@ -47,6 +49,19 @@ export default function Footer() {
               </a>
             ))}
           </div>
+
+          {/* Contact strip */}
+          <div className="mt-6 flex flex-col gap-2.5 text-xs">
+            <a href="tel:+919940044234" className="inline-flex items-center gap-2 hover:text-white transition">
+              <Phone size={14} className="text-[#087ed9]" /> +91 99400 44234
+            </a>
+            <a href="mailto:support@restamp.in" className="inline-flex items-center gap-2 hover:text-white transition">
+              <Mail size={14} className="text-[#087ed9]" /> support@restamp.in
+            </a>
+            <span className="inline-flex items-center gap-2">
+              <Clock size={14} className="text-[#087ed9]" /> Mon – Sat, 10:00 am – 6:00 pm IST
+            </span>
+          </div>
         </div>
 
         {/* Find your property */}
@@ -61,9 +76,11 @@ export default function Footer() {
             <Link href="/rent" className="hover:text-white transition">
               Property for rent
             </Link>
-            <Link href="/projects" className="hover:text-white transition">
-              New residential projects
-            </Link>
+            {!hideProjects && (
+              <Link href="/projects" className="hover:text-white transition">
+                New residential projects
+              </Link>
+            )}
             <Link href="/saved" className="hover:text-white transition">
               Your saved properties
             </Link>
@@ -79,14 +96,14 @@ export default function Footer() {
             <Link href="/sell" className="hover:text-white transition">
               List Your Property (Property Studio)
             </Link>
-            <Link href="/owner" className="hover:text-white transition">
-              Owner portal
-            </Link>
-            <Link href="/dealer" className="hover:text-white transition">
-              Dealer hub
+            <Link href="/owner/dashboard" className="hover:text-white transition">
+              Owner dashboard
             </Link>
             <Link href="/dealer/dashboard" className="hover:text-white transition">
               Dealer deal console
+            </Link>
+            <Link href="/login" className="hover:text-white transition">
+              Login / Register
             </Link>
           </div>
         </div>
@@ -104,7 +121,7 @@ export default function Footer() {
               About Us
             </Link>
             <Link href="/pricing" className="hover:text-white transition">
-              Pricing
+              Plans &amp; Pricing
             </Link>
             <Link href="/contact-us" className="hover:text-white transition">
               Contact Us

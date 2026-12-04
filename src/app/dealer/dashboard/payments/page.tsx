@@ -73,7 +73,7 @@ export default function DealerPaymentsPage() {
               </ul>
             )}
           </div>
-          <Link href="/dealer/packages" className="rounded-xl border border-[#087ed9] px-4 py-2.5 text-sm font-semibold text-[#087ed9] hover:bg-sky-50 transition">
+          <Link href="/pricing" className="rounded-xl border border-[#087ed9] px-4 py-2.5 text-sm font-semibold text-[#087ed9] hover:bg-sky-50 transition">
             Change plan
           </Link>
         </section>
@@ -83,7 +83,7 @@ export default function DealerPaymentsPage() {
             <h2 className="text-lg font-bold text-slate-900">No active plan</h2>
             <p className="mt-1 text-sm text-slate-500">Choose a location package to unlock owner properties and buyer enquiries.</p>
           </div>
-          <Link href="/dealer/packages" className="rounded-xl bg-[#087ed9] px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-600 transition">
+          <Link href="/pricing" className="rounded-xl bg-[#087ed9] px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-600 transition">
             View plans
           </Link>
         </section>
@@ -121,7 +121,7 @@ export default function DealerPaymentsPage() {
                   </td>
                   <td className="px-6 py-3 text-right">
                     <span className="font-semibold text-slate-900">{rupees(p.total)}</span>
-                    <span className="block text-[11px] text-slate-400">incl. {rupees(p.gst)} GST{p.discount ? ` · ${rupees(p.discount)} off` : ''}</span>
+                    {p.discount ? <span className="block text-[11px] text-slate-400">{rupees(p.discount)} off</span> : null}
                   </td>
                   <td className="px-6 py-3 text-right">
                     <a

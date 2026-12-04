@@ -1,9 +1,13 @@
 "use client";
 
-import DealerSpaceView from '@/components/dealer/DealerSpaceTabs';
+import { Suspense } from 'react';
 import SalesLeads from '@/components/dealer/views/SalesLeads';
-import SpaceLeads from '@/components/dealer/views/SpaceLeads';
 
 export default function DealerLeadsPage() {
-  return <DealerSpaceView sales={<SalesLeads />} space={<SpaceLeads />} />;
+  // SalesLeads reads the URL's search params, which needs a Suspense boundary.
+  return (
+    <Suspense fallback={null}>
+      <SalesLeads />
+    </Suspense>
+  );
 }

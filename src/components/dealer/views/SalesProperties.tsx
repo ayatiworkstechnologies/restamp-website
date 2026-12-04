@@ -126,8 +126,9 @@ export default function SalesProperties() {
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {shown.map((p) => (
             <article key={p.id} className={`${dealerCard} flex flex-col overflow-hidden`}>
-              <div className="relative aspect-[16/10] bg-slate-100">
-                <img src={p.image} alt={p.title} className="h-full w-full object-cover" />
+              {/* Fixed 16:10 frame; the photo is positioned inside so a tall image can't stretch the card. */}
+              <div className="relative aspect-[16/10] shrink-0 overflow-hidden bg-slate-100">
+                <img src={p.image} alt={p.title} className="absolute inset-0 h-full w-full object-cover" />
                 <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
                   {p.purpose === 'Rent' ? 'Available for Rent' : p.purpose === 'Commercial' ? 'Available for Lease' : 'Available for Buy'}
                 </span>

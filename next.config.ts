@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
     return [
       { source: '/terms-and-conditions', destination: '/terms', permanent: true },
       { source: '/contact-us', destination: '/contact', permanent: true },
+      // Owner / dealer plan pages were removed; plans are on Plans & Pricing.
+      { source: '/owner/plans', destination: '/pricing', permanent: false },
+      { source: '/dealer/packages', destination: '/pricing', permanent: false },
+      { source: '/dealer/plans', destination: '/pricing', permanent: false },
       { source: '/about', destination: '/about-us', permanent: true },
       { source: '/dealer/dashboard/my-listings', destination: '/dealer/dashboard/properties?space=space', permanent: false },
       { source: '/dealer/dashboard/listing-leads', destination: '/dealer/dashboard/leads?space=space', permanent: false },

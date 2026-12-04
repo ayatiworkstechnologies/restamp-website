@@ -62,7 +62,7 @@ export default function AboutUsPage() {
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/buy" className="rounded-full bg-[#087ed9] px-5 py-2.5 text-sm font-semibold text-white">Find a property</Link>
               <Link href="/post-property" className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700">List Your Property</Link>
-              <Link href="/pricing" className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700">See pricing</Link>
+              <Link href="/pricing" className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700">See plans &amp; pricing</Link>
             </div>
           </div>
         </section>

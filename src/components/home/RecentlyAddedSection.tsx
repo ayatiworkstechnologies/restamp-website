@@ -33,16 +33,21 @@ function useHomeListings(): Property[] {
       return undefined;
     }
     let cancelled = false;
-    const promise = searchListings({}, 1, 100).then((page) => {
-      const mapped = page.items.map(cardToProperty);
-      cachedHomeListings = mapped;
-      homeListingsPromise = null;
-      if (!cancelled) setItems(mapped);
-      return mapped;
-    });
+    // Never rejects: on failure (e.g. backend down / 500) it resolves to [] so every
+    // section sharing it simply hides, instead of raising an unhandled error.
+    const promise = searchListings({}, 1, 100)
+      .then((page) => {
+        const mapped = page.items.map(cardToProperty);
+        cachedHomeListings = mapped;
+        return mapped;
+      })
+      .catch(() => [] as Property[])
+      .finally(() => {
+        homeListingsPromise = null;
+      });
     homeListingsPromise = promise;
-    promise.catch(() => {
-      if (!cancelled) homeListingsPromise = null;
+    promise.then((mapped) => {
+      if (!cancelled) setItems(mapped);
     });
     return () => {
       cancelled = true;

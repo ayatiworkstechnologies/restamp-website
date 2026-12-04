@@ -48,7 +48,7 @@ export default function SalesLeads() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Buyer Leads</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Leads</h1>
         <p className="mt-1 text-sm text-slate-500">Your activity with owner properties in your areas.</p>
       </div>
 
@@ -59,7 +59,7 @@ export default function SalesLeads() {
             <MapPin size={16} className="text-[#087ed9]" /> My locations
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500">{areas.length}</span>
           </p>
-          <Link href="/dealer/packages" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#087ed9] hover:underline">
+          <Link href="/pricing" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#087ed9] hover:underline">
             <Settings2 size={13} /> {areas.length ? 'Change locations' : 'Choose locations'}
           </Link>
         </div>

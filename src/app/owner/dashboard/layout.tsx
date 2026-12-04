@@ -39,7 +39,7 @@ export default function OwnerDashboardLayout({ children }: { children: React.Rea
       .catch(() => getSubscription())
       .then((subscription) => {
         if (cancelled) return;
-        if (!subscription) return router.replace('/owner/plans');
+        if (!subscription) return router.replace('/pricing');
         setMe(profile);
         setSub(subscription);
       });
@@ -99,7 +99,7 @@ export default function OwnerDashboardLayout({ children }: { children: React.Rea
             ? `Valid till ${new Date(sub.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
             : 'Valid until deal closed'}
         </p>
-        <Link href="/owner/plans" className="mt-3 block rounded-lg bg-[#087ed9] py-1.5 text-center text-xs font-semibold hover:bg-sky-600 transition">
+        <Link href="/pricing" className="mt-3 block rounded-lg bg-[#087ed9] py-1.5 text-center text-xs font-semibold hover:bg-sky-600 transition">
           Upgrade plan
         </Link>
       </div>

@@ -30,7 +30,7 @@ export default function OwnerAssistancePlans({
     preview ? (
       <span aria-disabled="true" className={`${className} !cursor-default`}>{children}</span>
     ) : (
-      <Link href="/owner/plans" className={className}>{children}</Link>
+      <Link href="/pricing" className={className}>{children}</Link>
     );
 
   return (

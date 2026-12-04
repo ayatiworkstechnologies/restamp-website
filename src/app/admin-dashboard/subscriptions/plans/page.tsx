@@ -26,7 +26,7 @@ import { deletePlan, planIsReferenced, setPlanStatus, useSubscriptionData, type 
 import { BILLING_LABEL, ROLE_FEATURES, ROLE_LABEL, type PlanStatus, type SubscriberRole, type SubscriptionPlan } from "@/types/subscription";
 
 const ROLES: SubscriberRole[] = ["buyer", "owner", "dealer"];
-const PUBLIC_PATH: Record<SubscriberRole, string> = { buyer: "/plans", owner: "/owner/plans", dealer: "/dealer/packages" };
+const PUBLIC_PATH: Record<SubscriberRole, string> = { buyer: "/plans", owner: "/pricing", dealer: "/pricing" };
 const rolePlansPublic = (plans: SubscriptionPlan[], role: SubscriberRole) =>
   plans.filter((p) => p.role === role && p.status === "active" && p.visible);
 

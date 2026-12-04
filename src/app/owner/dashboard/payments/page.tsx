@@ -44,7 +44,7 @@ export default function OwnerPaymentsPage() {
             </ul>
           )}
         </div>
-        <Link href="/owner/plans" className="rounded-xl border border-[#087ed9] px-4 py-2.5 text-sm font-semibold text-[#087ed9] hover:bg-sky-50 transition">
+        <Link href="/pricing" className="rounded-xl border border-[#087ed9] px-4 py-2.5 text-sm font-semibold text-[#087ed9] hover:bg-sky-50 transition">
           Change plan
         </Link>
       </section>
@@ -74,7 +74,7 @@ export default function OwnerPaymentsPage() {
                   <td className="px-6 py-3 text-slate-600">{p.method}</td>
                   <td className="px-6 py-3 text-right">
                     <span className="font-semibold text-slate-900">{rupees(p.total)}</span>
-                    <span className="block text-[11px] text-slate-400">incl. {rupees(p.gst)} GST{p.discount ? ` · ${rupees(p.discount)} off` : ''}</span>
+                    {p.discount ? <span className="block text-[11px] text-slate-400">{rupees(p.discount)} off</span> : null}
                   </td>
                   <td className="px-6 py-3 text-right">
                     <a

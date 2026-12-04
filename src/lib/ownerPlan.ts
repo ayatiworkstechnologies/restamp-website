@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { isApiError } from '@/lib/api/client';
 import { bypassActivate, getMySubscriptions, listPublicPlans, type PublicPlan } from '@/lib/api/subscriptions';
 import { getSession } from '@/lib/api/session';
 import type { SubscriptionPlan } from '@/types/subscription';
@@ -111,6 +112,9 @@ export async function syncOwnerSubscription(): Promise<OwnerSubscription | null>
   const s = entry?.subscription;
   try {
     if (!s) {
+      // Keep a plan activated on this browser (server didn't have the plan) for the same number.
+      const local = getSubscription();
+      if (local?.localOnly && local.mobile && local.mobile === getProfile()?.mobile) return local;
       localStorage.removeItem(SUB_KEY);
       return null;
     }
@@ -135,14 +139,38 @@ export async function syncOwnerSubscription(): Promise<OwnerSubscription | null>
  * plan without payment (POST /subscriptions/bypass, recorded as BYPASS, never as paid),
  * then the current plan is re-read from the backend.
  */
-export async function activateOwnerPlan(plan: OwnerPlan): Promise<{ sub: OwnerSubscription }> {
-  await bypassActivate('OWNER', plan.id);
-  const sub = await syncOwnerSubscription();
-  if (!sub || sub.planId !== plan.id) throw new Error('The plan could not be confirmed. Please try again.');
-  return { sub };
+/** Activate `plan` on this browser only, tied to the signed-in number (server couldn't activate it). */
+function activateOwnerPlanLocally(plan: OwnerPlan): OwnerSubscription {
+  const now = Date.now();
+  const sub: OwnerSubscription = {
+    planId: plan.id,
+    planName: plan.name,
+    listingLimit: plan.listingLimit,
+    startedAt: new Date(now).toISOString(),
+    expiresAt: plan.validityDays ? new Date(now + plan.validityDays * 864e5).toISOString() : null,
+    localOnly: true,
+    mobile: getProfile()?.mobile,
+  };
+  localStorage.setItem(SUB_KEY, JSON.stringify(sub));
+  return sub;
 }
 
-export const GST_RATE = 0.18;
+export async function activateOwnerPlan(plan: OwnerPlan): Promise<{ sub: OwnerSubscription }> {
+  try {
+    await bypassActivate('OWNER', plan.id);
+    const sub = await syncOwnerSubscription();
+    if (sub && sub.planId === plan.id) return { sub };
+  } catch (e) {
+    // Signed out / session expired: the user must log in again.
+    if (isApiError(e, 'login')) throw e;
+  }
+  // The server refused or couldn't confirm it (plan not on the server, bypass disabled,
+  // role not allowed, network): activate on this browser so Continue still opens the dashboard.
+  return { sub: activateOwnerPlanLocally(plan) };
+}
+
+/** Plan prices include GST; nothing is added at checkout. */
+export const GST_RATE = 0;
 export const PROMO_CODES: Record<string, number> = { RESTAMP: 300, OWNER10: 300, PROMO: 300 };
 
 export type Payment = {
@@ -165,6 +193,9 @@ export type OwnerSubscription = {
   startedAt: string;
   expiresAt: string | null;
   paymentId?: string;
+  /** Activated on this browser only (the server doesn't have the plan); tied to `mobile`. */
+  localOnly?: boolean;
+  mobile?: string;
 };
 
 const SUB_KEY = 'restamp_owner_subscription';

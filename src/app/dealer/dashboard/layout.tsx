@@ -8,6 +8,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { clearProfile, getProfile, type Profile } from '@/lib/profile';
 import {
   getDealerSubscription,
+  syncDealerSubscription,
   hasActiveDealerSubscription,
   seedExistingPartnerSubscription,
   type DealerSubscription,
@@ -28,22 +29,18 @@ import {
   Sparkles,
   Headset,
   Home,
-  PlusCircle,
-  CalendarCheck,
   type LucideIcon,
 } from 'lucide-react';
 
 type NavItem = { label: string; href: string; icon: LucideIcon };
 
-// Mirrors the Restamp app dealer navbar: Home · My Hub · My Ads · Add New · Leads · Profile.
-// My Hub, My Ads and Leads each carry the Sales Hub / My Property tabs in-page.
+// Dealer navbar: Home · My Hub · My Ads · Leads · Profile. Dealers don't post properties,
+// so owner features (Add New, Site Visits, My Property) are not part of the console.
 const dealerNav: NavItem[] = [
   { label: 'Home', href: '/', icon: Home },
   { label: 'My Hub', href: '/dealer/dashboard', icon: LayoutDashboard },
   { label: 'My Ads', href: '/dealer/dashboard/properties', icon: Building2 },
-  { label: 'Add New', href: '/dealer/dashboard/add-property', icon: PlusCircle },
   { label: 'Leads', href: '/dealer/dashboard/leads', icon: Users },
-  { label: 'Site Visits', href: '/dealer/dashboard/visits', icon: CalendarCheck },
   { label: 'Profile', href: '/dealer/dashboard/profile', icon: UserRound },
   { label: 'Plan & Payments', href: '/dealer/dashboard/payments', icon: CreditCard },
   { label: 'Contact Us', href: '/dealer/dashboard/contact', icon: Headset },
@@ -55,6 +52,8 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
   const [profile, setProfile] = useState<Profile | null>(null);
   const [sub, setSub] = useState<DealerSubscription | null>(null);
   const [open, setOpen] = useState(false);
+  // True once the plan check has passed; the console stays hidden until then.
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const p = getProfile();
@@ -65,19 +64,28 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
     }
     setProfile(p);
 
-    // If existing paid dealer (e.g. Arun Kumar), ensure seed if empty
-    let activeSub = getDealerSubscription();
-    if (!activeSub && p.mobile === '9840123456') {
-      activeSub = seedExistingPartnerSubscription(p.mobile);
-    }
-
-    // Protect route: require active subscription
-    if (!activeSub || !activeSub.selectedLocations || activeSub.selectedLocations.length === 0) {
-      router.replace('/dealer/packages');
-      return;
-    }
-
-    setSub(activeSub);
+    // The dealer's plan comes from the backend (GET /broker/plan), so only a confirmed,
+    // active plan opens the console. If the backend can't be reached, the last
+    // confirmed local copy is used (as before).
+    let cancelled = false;
+    syncDealerSubscription()
+      .then(() => true)
+      .catch(() => false)
+      .then((synced) => {
+        if (cancelled) return;
+        let activeSub = getDealerSubscription();
+        // Offline demo seed only when the backend could not be asked.
+        if (!synced && !activeSub && p.mobile === '9840123456') {
+          activeSub = seedExistingPartnerSubscription(p.mobile);
+        }
+        // Protect route: require an active subscription
+        if (!activeSub || !hasActiveDealerSubscription()) {
+          router.replace('/pricing');
+          return;
+        }
+        setSub(activeSub);
+        setReady(true);
+      });
 
     const refresh = () => {
       setProfile(getProfile());
@@ -86,6 +94,7 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
     window.addEventListener('profile-change', refresh);
     window.addEventListener('dealer-subscription-change', refresh);
     return () => {
+      cancelled = true;
       window.removeEventListener('profile-change', refresh);
       window.removeEventListener('dealer-subscription-change', refresh);
     };
@@ -95,6 +104,10 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
     clearProfile();
     router.push('/login?role=dealer');
   };
+
+  if (!ready) {
+    return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-400">Loading your console...</div>;
+  }
 
   // Calculate days remaining
   const daysRemaining = sub?.expiresAt
@@ -171,7 +184,7 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
 
           <div className="mt-3.5 pt-3 border-t border-slate-200 flex items-center gap-2">
             <Link
-              href="/dealer/packages"
+              href="/pricing"
               className="flex-1 rounded-xl bg-[#087ed9] hover:bg-sky-500 py-1.5 text-center text-[11px] font-bold text-white transition shadow-xs"
             >
               Upgrade Locations
@@ -228,17 +241,10 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
           <div className="flex items-center gap-3">
             {profile && <NotificationBell profile={profile} />}
             <Link
-              href="/dealer/packages"
+              href="/pricing"
               className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 text-[#087ed9] border border-sky-200 px-3.5 py-1.5 text-xs font-bold hover:bg-[#087ed9] hover:text-white transition shadow-2xs"
             >
               <Crown size={13} /> {sub?.badge || 'Change Package'}
-            </Link>
-
-            <Link
-              href="/dealer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
-            >
-              Public Dealer Hub
             </Link>
           </div>
         </header>

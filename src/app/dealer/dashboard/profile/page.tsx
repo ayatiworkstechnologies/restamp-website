@@ -119,7 +119,7 @@ export default function DealerProfilePage() {
                 ))}
               </div>
             </div>
-            <Row icon={MapPin} label="Manage Locations" detail={`${sub.selectedLocations?.length || 0} of ${sub.locationLimit} used`} href="/dealer/packages" />
+            <Row icon={MapPin} label="Manage Locations" detail={`${sub.selectedLocations?.length || 0} of ${sub.locationLimit} used`} href="/pricing" />
           </Section>
 
           <Section title="My Activity">

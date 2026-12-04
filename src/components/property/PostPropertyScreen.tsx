@@ -49,7 +49,7 @@ export default function PostPropertyScreen() {
             initialPurpose={initialPurpose}
             initialCategory={initialCategory}
             initialPropertyType={rawType}
-            doneHref={isDealer ? '/dealer/dashboard/properties?space=space' : '/owner/dashboard/properties'}
+            doneHref={isDealer ? '/dealer/dashboard' : '/owner/dashboard/properties'}
             doneLabel="View my properties"
           />
         </div>

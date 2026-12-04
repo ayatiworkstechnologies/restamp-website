@@ -223,7 +223,7 @@ function OwnerPlanCard({ subscription, payments }: { subscription: OwnerSubscrip
           <p className="mt-1 text-sm text-slate-500">Choose a plan to list your properties with zero brokerage.</p>
         </div>
         <Link
-          href="/owner/plans"
+          href="/pricing"
           className="inline-flex items-center justify-center rounded-lg bg-[#087ed9] px-5 h-11 text-sm font-semibold text-white hover:bg-[#0670c2] transition"
         >
           {!subscription ? 'Choose a plan' : expired ? 'Renew Plan' : 'Upgrade Plan'}

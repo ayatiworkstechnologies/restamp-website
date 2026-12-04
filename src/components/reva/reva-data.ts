@@ -17,10 +17,10 @@ export const ROUTE_PATHS: Record<RevaRoute, string> = {
   Search: "/buy",
   OwnerAdd: "/post-property",
   OwnerDashboard: "/owner/dashboard",
-  OwnerPlans: "/owner/plans",
+  OwnerPlans: "/pricing",
   Activity: "/activity",
   Saved: "/saved",
-  DealerPlans: "/dealer/packages",
+  DealerPlans: "/pricing",
   DealerDashboard: "/dealer/dashboard",
 };
 

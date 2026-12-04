@@ -262,7 +262,7 @@ export default function OwnerProfilePage() {
                 </div>
 
                 <Link
-                  href="/owner/plans"
+                  href="/pricing"
                   className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
                 >
                   Upgrade plan

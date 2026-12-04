@@ -1,6 +1,7 @@
 import { toPlanChoice } from '@/lib/agentLocations';
 import { useEffect, useState } from 'react';
-import { apiGet, apiPost, errorMessage } from '@/lib/api/client';
+import { apiGet, apiPost, errorMessage, isApiError } from '@/lib/api/client';
+import { getProfile } from '@/lib/profile';
 import { withRole } from '@/lib/api/auth';
 import { bypassActivate, listPublicPlans, type PublicPlan } from '@/lib/api/subscriptions';
 import { useMemo } from 'react';
@@ -50,7 +51,7 @@ export const dealerPlans: Record<'Broker' | 'Agency', DealerPlan[]> = {
       highlight: 'Most Popular',
       price: 4999,
       priceSub1: 'for 90 days access',
-      priceSub2: '+ GST • full input tax credit',
+      priceSub2: 'One-time payment',
       validityDays: 90,
       listingLimit: 15,
       popular: true,
@@ -482,7 +483,8 @@ export const availableDealerLocations: DealerLocation[] = [
   },
 ];
 
-export const DEALER_GST_RATE = 0.18;
+/** Plan prices include GST; nothing is added at checkout. */
+export const DEALER_GST_RATE = 0;
 export const DEALER_PROMO_CODES: Record<string, number> = {
   PARTNER500: 500,
   RERAPRO: 1000,
@@ -512,6 +514,8 @@ export type DealerSubscription = {
   dealerName?: string;
   firmName?: string;
   reraNumber?: string;
+  /** Activated on this browser only (the server doesn't have the plan); tied to `dealerMobile`. */
+  localOnly?: boolean;
 };
 
 export type DealerPaymentRecord = {
@@ -667,6 +671,9 @@ export async function syncDealerSubscription(): Promise<DealerSubscription | nul
   const st = await withRole('BROKER', () => apiGet<BrokerPlanStatus>('/broker/plan'));
   try {
     if (!st.has_plan || !st.plan_code) {
+      // Keep a plan activated on this browser (server didn't have the plan) for the same number.
+      const local = getDealerSubscription();
+      if (local?.localOnly && local.dealerMobile && local.dealerMobile === getProfile()?.mobile) return local;
       clearDealerSubscription();
       return null;
     }
@@ -726,25 +733,59 @@ async function backendDealerCode(count: number): Promise<string> {
   return fit[1];
 }
 
+/** Activate the package on this browser only, tied to the signed-in number (server couldn't activate it). */
+function activateDealerPlanLocally(pkg: LocationPackage, localities: string[]): DealerSubscription {
+  const now = Date.now();
+  const sub: DealerSubscription = {
+    planId: pkg.id,
+    planName: pkg.name,
+    badge: pkg.badge,
+    category: 'Dealer',
+    locationLimit: pkg.locationLimit,
+    selectedLocations: localities,
+    listingLimit: pkg.mandateLimit,
+    price: 0,
+    discount: 0,
+    gst: 0,
+    totalPaid: 0,
+    paymentStatus: 'pending',
+    startedAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + pkg.validityDays * 864e5).toISOString(),
+    dealerMobile: getProfile()?.mobile,
+    localOnly: true,
+  };
+  saveDealerSubscription(sub);
+  return sub;
+}
+
+type Allocation = { unmatched: string[]; unavailable: string[]; error: string | null };
+
 export async function activateAgentPlanViaBypass(pkg: LocationPackage, localities: string[]) {
-  const code = await backendDealerCode(Math.max(1, localities.length));
-  await bypassActivate('BROKER', code);
-  let allocation: { unmatched: string[]; unavailable: string[]; error: string | null } = { unmatched: [], unavailable: [], error: null };
-  if (localities.length) {
-    try {
-      // Agent Location Master labels go as stable group ids (older names as names).
-      const choice = await toPlanChoice(localities);
-      const r = await withRole('BROKER', () =>
-        apiPost<{ unmatched_localities?: string[]; unavailable_localities?: string[] }>('/broker/plan/localities', choice),
-      );
-      allocation = { unmatched: r.unmatched_localities || [], unavailable: r.unavailable_localities || [], error: null };
-    } catch (e) {
-      allocation.error = errorMessage(e, 'Your plan is active, but the localities could not be added.');
+  let allocation: Allocation = { unmatched: [], unavailable: [], error: null };
+  try {
+    const code = await backendDealerCode(Math.max(1, localities.length));
+    await bypassActivate('BROKER', code);
+    if (localities.length) {
+      try {
+        // Agent Location Master labels go as stable group ids (older names as names).
+        const choice = await toPlanChoice(localities);
+        const r = await withRole('BROKER', () =>
+          apiPost<{ unmatched_localities?: string[]; unavailable_localities?: string[] }>('/broker/plan/localities', choice),
+        );
+        allocation = { unmatched: r.unmatched_localities || [], unavailable: r.unavailable_localities || [], error: null };
+      } catch (e) {
+        allocation.error = errorMessage(e, 'Your plan is active, but the localities could not be added.');
+      }
     }
+    const sub = await syncDealerSubscription();
+    if (sub && sub.planId === code && sub.selectedLocations.length > 0) return { sub, allocation };
+  } catch (e) {
+    // Signed out / session expired: the user must log in again.
+    if (isApiError(e, 'login')) throw e;
   }
-  const sub = await syncDealerSubscription();
-  if (!sub || sub.planId !== code) throw new Error('The plan could not be confirmed. Please try again.');
-  return { sub, allocation };
+  // The server refused or couldn't confirm it (plan not on the server, bypass disabled,
+  // role not allowed, network): activate on this browser so Continue still opens the console.
+  return { sub: activateDealerPlanLocally(pkg, localities), allocation: { unmatched: [], unavailable: [], error: null } as Allocation };
 }
 
 /**

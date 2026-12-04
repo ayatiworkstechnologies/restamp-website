@@ -144,7 +144,7 @@ export default function OwnerDashboardPage() {
               </div>
             </div>
           </div>
-          <Link href="/owner/plans" className="mt-6 inline-flex h-11 items-center justify-center rounded-[16px] bg-white text-sm font-semibold text-slate-900 transition hover:bg-sky-50">
+          <Link href="/pricing" className="mt-6 inline-flex h-11 items-center justify-center rounded-[16px] bg-white text-sm font-semibold text-slate-900 transition hover:bg-sky-50">
             Manage Subscription
           </Link>
         </section>
