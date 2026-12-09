@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react';
 import { errorMessage } from '@/lib/api/client';
 import { getSession } from '@/lib/api/session';
 import {
-  listOwnerLeads,
-  listOwnerVisits,
+  listAllOwnerLeads,
+  listAllOwnerVisits,
   proposeOwnerVisit,
-  rescheduleOwnerVisit,
   updateOwnerLead as updateOwnerLeadApi,
   updateOwnerVisit,
   type OwnerLeadOut,
   type OwnerVisitOut,
 } from '@/lib/api/owner';
 import { toast } from '@/lib/notify';
+import { isOpenVisit } from '@/lib/leadCore';
 
 /**
  * Buyer leads and site visits for the owner dashboard, from the backend:
@@ -52,7 +52,7 @@ export type OwnerLead = {
   statusUpdatedAt?: string;
 };
 
-export type VisitStatus = 'REQUESTED' | 'PROPOSED' | 'CONFIRMED' | 'COMPLETED' | 'DECLINED' | 'CANCELLED';
+export type VisitStatus = 'PENDING' | 'REQUESTED' | 'PROPOSED' | 'CONFIRMED' | 'COMPLETED' | 'DECLINED' | 'REJECTED' | 'CANCELLED';
 
 export type OwnerVisit = {
   id: string;
@@ -63,6 +63,9 @@ export type OwnerVisit = {
   scheduledAt: string;
   status: VisitStatus;
   note?: string;
+  rescheduledAt?: string | null;
+  /** Backend per-viewer allowed actions: the only source of visit buttons. */
+  actions?: OwnerVisitOut['actions'];
 };
 
 export const LEADS_EVENT = 'owner-leads-change';
@@ -96,6 +99,8 @@ function toVisit(v: OwnerVisitOut, leads: OwnerLeadOut[]): OwnerVisit {
     scheduledAt: v.scheduled_at,
     status: (v.status as VisitStatus) || 'REQUESTED',
     note: v.note || undefined,
+    rescheduledAt: v.rescheduled_at ?? null,
+    actions: v.actions,
   };
 }
 
@@ -135,16 +140,17 @@ export async function proposeVisit(lead: OwnerLead, scheduledAt: string, note?: 
       toast.error('Missing listing or buyer information to propose a visit.');
       return false;
     }
-    // An open visit for this buyer + listing is rescheduled (PATCH); otherwise a new one is proposed (POST).
-    const open = (await listOwnerVisits()).items.find(
-      (v) =>
-        v.property_listing_id === lead.listingId &&
-        v.buyer_user_id === lead.buyerUserId &&
-        !['COMPLETED', 'DECLINED', 'CANCELLED'].includes(v.status),
+    // The backend refuses time edits (no reschedule): an open visit must be
+    // cancelled before a new time can be proposed.
+    const open = (await listAllOwnerVisits(lead.listingId)).find(
+      (v) => v.buyer_user_id === lead.buyerUserId && isOpenVisit(v),
     );
-    if (open) await rescheduleOwnerVisit(open.id, scheduledAt, note);
-    else await proposeOwnerVisit(lead.listingId, lead.buyerUserId, scheduledAt, note);
-    toast.success(open ? 'Visit updated' : 'Visit proposed', { description: 'The buyer can accept or decline it.' });
+    if (open) {
+      toast.error('This buyer already has an open site visit for this property.');
+      return false;
+    }
+    await proposeOwnerVisit(lead.listingId, lead.buyerUserId, scheduledAt, note);
+    toast.success('Visit proposed', { description: 'The buyer can now confirm or decline the proposed time.' });
     refresh();
     return true;
   } catch (e) {
@@ -154,7 +160,7 @@ export async function proposeVisit(lead: OwnerLead, scheduledAt: string, note?: 
 }
 
 export async function updateVisitStatus(id: string, status: VisitStatus): Promise<boolean> {
-  if (status === 'REQUESTED' || status === 'PROPOSED') return false; // not owner-settable
+  if (status === 'PENDING' || status === 'REQUESTED' || status === 'PROPOSED') return false; // not owner-settable
   try {
     await updateOwnerVisit(Number(id), status);
     refresh();
@@ -166,10 +172,11 @@ export async function updateVisitStatus(id: string, status: VisitStatus): Promis
 }
 
 export const activeVisitFor = (leadId: string, visits: OwnerVisit[]) =>
-  visits.find((v) => v.leadId === leadId && !['COMPLETED', 'DECLINED', 'CANCELLED'].includes(v.status));
+  visits.find((v) => v.leadId === leadId && isOpenVisit(v));
 
+/** Awaiting = open but not confirmed (PENDING / REQUESTED / PROPOSED); Upcoming = CONFIRMED; the rest are finished. */
 export const visitBucket = (v: OwnerVisit): 'Awaiting' | 'Upcoming' | 'Completed' =>
-  v.status === 'REQUESTED' || v.status === 'PROPOSED' ? 'Awaiting' : v.status === 'CONFIRMED' ? 'Upcoming' : 'Completed';
+  v.status === 'CONFIRMED' ? 'Upcoming' : isOpenVisit(v) ? 'Awaiting' : 'Completed';
 
 export const timeAgo = (iso: string) => {
   const m = Math.floor((Date.now() - new Date(iso).getTime()) / 6e4);
@@ -182,16 +189,21 @@ export const formatVisit = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 /** The owner's real leads and visits (newest first); empty while loading or for guests. */
-export function useOwnerLeads() {
+/**
+ * Leads + visits from the backend. With `propertyListingId`, leads use the
+ * backend's own property filter (GET /owner/leads?property_listing_id=, 404 for
+ * a listing the caller does not own) and visits are limited to that listing.
+ */
+export function useOwnerLeads(propertyListingId: number | null = null) {
   const [state, setState] = useState<{ leads: OwnerLead[]; visits: OwnerVisit[] }>({ leads: [], visits: [] });
   useEffect(() => {
     let cancelled = false;
     const sync = async () => {
       if (!getSession()) return setState({ leads: [], visits: [] });
       try {
-        const leads = await listOwnerLeads();
-        const visits = await listOwnerVisits();
-        if (!cancelled) setState({ leads: leads.items.map(toLead), visits: visits.items.map((v) => toVisit(v, leads.items)) });
+        // Every backend page, requested in parallel; visits use the backend's property filter.
+        const [leads, visits] = await Promise.all([listAllOwnerLeads(propertyListingId), listAllOwnerVisits(propertyListingId)]);
+        if (!cancelled) setState({ leads: leads.map(toLead), visits: visits.map((v) => toVisit(v, leads)) });
       } catch (e) {
         if (!cancelled) toast.error(errorMessage(e, 'Could not load your leads and visits.'), { id: 'owner-leads-error' });
       }
@@ -202,6 +214,6 @@ export function useOwnerLeads() {
       cancelled = true;
       window.removeEventListener(LEADS_EVENT, sync);
     };
-  }, []);
+  }, [propertyListingId]);
   return state;
 }

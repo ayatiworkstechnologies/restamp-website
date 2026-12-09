@@ -5,12 +5,11 @@ import Link from 'next/link';
 import { NotificationBell } from '@/components/common/notification-bell';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { clearProfile, getProfile, type Profile } from '@/lib/profile';
+import { getProfile, type Profile } from '@/lib/profile';
+import { fetchMe, logoutSession, markFirstLoginComplete } from '@/lib/api/auth';
 import {
   getDealerSubscription,
   syncDealerSubscription,
-  hasActiveDealerSubscription,
-  seedExistingPartnerSubscription,
   type DealerSubscription,
 } from '@/lib/dealerPlan';
 import {
@@ -41,8 +40,8 @@ const dealerNav: NavItem[] = [
   { label: 'My Hub', href: '/dealer/dashboard', icon: LayoutDashboard },
   { label: 'My Ads', href: '/dealer/dashboard/properties', icon: Building2 },
   { label: 'Leads', href: '/dealer/dashboard/leads', icon: Users },
-  { label: 'Profile', href: '/dealer/dashboard/profile', icon: UserRound },
   { label: 'Plan & Payments', href: '/dealer/dashboard/payments', icon: CreditCard },
+  { label: 'Profile', href: '/profile', icon: UserRound },
   { label: 'Contact Us', href: '/dealer/dashboard/contact', icon: Headset },
 ];
 
@@ -64,31 +63,40 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
     }
     setProfile(p);
 
-    // The dealer's plan comes from the backend (GET /broker/plan), so only a confirmed,
-    // active plan opens the console. If the backend can't be reached, the last
-    // confirmed local copy is used (as before).
+    // Returning Dealers enter Dealer Console directly; first-time Dealers see /dealer/payment once.
     let cancelled = false;
-    syncDealerSubscription()
-      .then(() => true)
-      .catch(() => false)
-      .then((synced) => {
-        if (cancelled) return;
-        let activeSub = getDealerSubscription();
-        // Offline demo seed only when the backend could not be asked.
-        if (!synced && !activeSub && p.mobile === '9840123456') {
-          activeSub = seedExistingPartnerSubscription(p.mobile);
-        }
-        // Protect route: require an active subscription
-        if (!activeSub || !hasActiveDealerSubscription()) {
-          router.replace('/pricing');
-          return;
-        }
-        setSub(activeSub);
-        setReady(true);
-      });
+    Promise.all([
+      fetchMe().catch(() => null),
+      // GET /broker/plan (has_plan): null when no active plan or on failure.
+      syncDealerSubscription().catch(() => null),
+    ]).then(([backendMe, backendPlan]) => {
+      if (cancelled) return;
+      if (backendMe && !backendMe.profile_completed) {
+        router.replace('/login');
+        return;
+      }
+      // First-time payment prompt: shown (and its one-way timestamp recorded) only
+      // when the backend does not confirm an active Dealer plan. The timestamp never
+      // grants access; a dealer with an active plan is never sent to the prompt.
+      if (backendMe && !backendMe.dealer_payment_prompt_seen_at && !backendPlan) {
+        markFirstLoginComplete('BROKER')
+          .catch(() => null)
+          .finally(() => {
+            if (!cancelled) router.replace('/dealer/payment');
+          });
+        return;
+      }
+      setSub(getDealerSubscription());
+      setReady(true);
+    });
 
     const refresh = () => {
-      setProfile(getProfile());
+      const current = getProfile();
+      if (!current) {
+        router.replace('/login?role=dealer');
+        return;
+      }
+      setProfile(current);
       setSub(getDealerSubscription());
     };
     window.addEventListener('profile-change', refresh);
@@ -100,8 +108,8 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
     };
   }, [router]);
 
-  const logout = () => {
-    clearProfile();
+  const logout = async () => {
+    await logoutSession();
     router.push('/login?role=dealer');
   };
 
@@ -148,21 +156,35 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
       </nav>
 
       {/* Subscription Card */}
-      {sub && (
-        <div className="bg-gradient-to-br from-sky-50 to-white border border-sky-100 text-slate-900 m-3 rounded-2xl p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs font-extrabold text-sky-600">
-              <Crown size={14} /> {sub.badge || sub.planName}
-            </div>
-            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600">
-              Active Paid
-            </span>
+      <div className="bg-gradient-to-br from-sky-50 to-white border border-sky-100 text-slate-900 m-3 rounded-2xl p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold text-sky-600">
+            <Crown size={14} /> {sub ? sub.badge || sub.planName : 'No Active Plan'}
           </div>
+          {sub ? (
+            sub.expiresAt && new Date(sub.expiresAt).getTime() < Date.now() ? (
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                Expired
+              </span>
+            ) : (
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600">
+                Active
+              </span>
+            )
+          ) : (
+            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">
+              Inactive
+            </span>
+          )}
+        </div>
 
-          <p className="mt-2 text-xs font-bold text-slate-700">
-            {sub.selectedLocations?.length || 0} / {sub.locationLimit} Micro-Markets Covered
-          </p>
+        <p className="mt-2 text-xs font-bold text-slate-700">
+          {sub
+            ? `${sub.selectedLocations?.length || 0} / ${sub.locationLimit} Micro-Markets Covered`
+            : 'Subscribe to unlock Chennai PIN codes & buyer leads.'}
+        </p>
 
+        {sub && (
           <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
             <span>Valid till:</span>
             <span className="text-slate-600 font-medium">
@@ -172,26 +194,26 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
                     month: 'short',
                     year: 'numeric',
                   })
-                : 'Active Lifetime'}
+                : 'Active'}
             </span>
           </p>
+        )}
 
-          {daysRemaining !== null && (
-            <p className="text-[10px] text-sky-600 font-bold mt-0.5">
-              {daysRemaining} days remaining in cycle
-            </p>
-          )}
+        {daysRemaining !== null && (
+          <p className="text-[10px] text-sky-600 font-bold mt-0.5">
+            {daysRemaining} days remaining in cycle
+          </p>
+        )}
 
-          <div className="mt-3.5 pt-3 border-t border-slate-200 flex items-center gap-2">
-            <Link
-              href="/pricing"
-              className="flex-1 rounded-xl bg-[#087ed9] hover:bg-sky-500 py-1.5 text-center text-[11px] font-bold text-white transition shadow-xs"
-            >
-              Upgrade Locations
-            </Link>
-          </div>
+        <div className="mt-3.5 pt-3 border-t border-slate-200 flex items-center gap-2">
+          <Link
+            href="/dealer/payment"
+            className="flex-1 rounded-xl bg-[#087ed9] hover:bg-sky-500 py-1.5 text-center text-[11px] font-bold text-white transition shadow-xs"
+          >
+            {sub ? 'Upgrade Locations' : 'Choose Plan & PINs'}
+          </Link>
         </div>
-      )}
+      </div>
 
       {/* Logout / Switch */}
       <button
@@ -229,22 +251,24 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
             <Menu size={20} />
           </button>
 
-          {/* Quick RERA verification indicator */}
+          {/* Dealer Workspace Indicator */}
           <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-slate-600">
             <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
-            <span>RERA Registered Dealer:</span>
-            <span className="font-mono text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md text-[11px] font-bold">
-              {sub?.reraNumber || 'TN/DEALER/0491/2023'}
-            </span>
+            <span>{sub?.reraNumber ? 'RERA Registered Dealer:' : 'Dealer Workspace'}</span>
+            {sub?.reraNumber && (
+              <span className="font-mono text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md text-[11px] font-bold">
+                {sub.reraNumber}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
             {profile && <NotificationBell profile={profile} />}
             <Link
-              href="/pricing"
+              href="/dealer/payment"
               className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 text-[#087ed9] border border-sky-200 px-3.5 py-1.5 text-xs font-bold hover:bg-[#087ed9] hover:text-white transition shadow-2xs"
             >
-              <Crown size={13} /> {sub?.badge || 'Change Package'}
+              <Crown size={13} /> {sub ? 'Add Locations' : 'Choose Plan & PINs'}
             </Link>
           </div>
         </header>

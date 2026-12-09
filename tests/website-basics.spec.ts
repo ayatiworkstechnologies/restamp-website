@@ -1,24 +1,23 @@
 import { test, expect } from '@playwright/test';
 
-const BASE_URL = 'http://localhost:3001';
-
 test('homepage loads successfully', async ({ page }) => {
-  await page.goto(BASE_URL);
+  await page.goto('/');
   await expect(page).toHaveTitle(/Restamp/);
 });
 
 test('property search loads', async ({ page }) => {
-  await page.goto(`${BASE_URL}/`);
-  await expect(page.locator('textProperty search or similar')).toBeVisible();
+  await page.goto('/');
+  // Homepage hero search (desktop placeholder).
+  await expect(page.getByPlaceholder(/Search Chennai locality or project/)).toBeVisible();
 });
 
 test('login page loads', async ({ page }) => {
-  await page.goto(`${BASE_URL}/login`);
+  await page.goto('/login');
   await expect(page.locator('form')).toBeVisible();
 });
 
 test('session restoration after refresh', async ({ page }) => {
-  await page.goto(`${BASE_URL}/`);
+  await page.goto('/');
   // Check that the page loads without immediate auth errors
   await expect(page).toHaveTitle(/Restamp/);
 });

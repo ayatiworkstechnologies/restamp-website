@@ -32,6 +32,7 @@ import {
   CheckCircle2,
   HelpCircle,
   MessageSquare,
+  CalendarCheck,
 } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
@@ -42,6 +43,11 @@ import { Property } from '@/data/properties';
 import { toggleWishlist, useWishlist } from '@/lib/wishlist';
 import { useOwnerContact } from '@/lib/useOwnerContact';
 import { submitEnquiry } from '@/lib/buyerEnquiry';
+import { toast } from '@/lib/notify';
+import { scheduleVisit } from '@/lib/api/buyer';
+import { errorMessage } from '@/lib/api/client';
+import { getSession, loginHref } from '@/lib/api/session';
+import { isBackendProperty } from '@/lib/api/mappers';
 
 interface PropertyDetailsViewProps {
   property: Property;
@@ -74,6 +80,14 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
   const [contactOpen, setContactOpen] = useState(false);
   const [contactSubmitted, setContactSubmitted] = useState(false);
   const [formData, setFormData] = useState({ name: '', phone: '', email: '', message: '' });
+
+  // Site Visit Modal
+  const [visitOpen, setVisitOpen] = useState(false);
+  const [visitDateTime, setVisitDateTime] = useState('');
+  const [visitNote, setVisitNote] = useState('');
+  const [visitBusy, setVisitBusy] = useState(false);
+  const [visitError, setVisitError] = useState('');
+  const [visitSubmitted, setVisitSubmitted] = useState(false);
 
   // Q&A
   const [userQuestion, setUserQuestion] = useState('');
@@ -185,6 +199,48 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
       email: '',
       message: `Hi, I am interested in ${property.name} (${property.bhk || ''} in ${property.locality || ''}). Please share more details and arrange a site visit.`,
     });
+  };
+
+  const openVisitModal = () => {
+    if (!getSession()) {
+      window.location.assign(loginHref(window.location.pathname + window.location.search));
+      return;
+    }
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    tomorrow.setHours(11, 0, 0, 0);
+    const localIso = new Date(tomorrow.getTime() - tomorrow.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
+    setVisitDateTime(localIso);
+    setVisitNote('');
+    setVisitError('');
+    setVisitSubmitted(false);
+    setVisitOpen(true);
+  };
+
+  const handleVisitSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (visitBusy) return;
+    if (!isBackendProperty(property)) {
+      setVisitError('Site visits are unavailable for this property.');
+      return;
+    }
+    const dt = new Date(visitDateTime);
+    if (!visitDateTime || Number.isNaN(dt.getTime()) || dt.getTime() <= Date.now()) {
+      setVisitError('Please choose a future date and time.');
+      return;
+    }
+    setVisitBusy(true);
+    setVisitError('');
+    try {
+      await scheduleVisit(property.id, dt.toISOString(), visitNote);
+      setVisitSubmitted(true);
+      toast.success('Site visit requested');
+    } catch (err) {
+      setVisitError(errorMessage(err, 'Could not schedule this site visit.'));
+    } finally {
+      setVisitBusy(false);
+    }
   };
 
   const isClickingTabRef = useRef(false);
@@ -458,25 +514,43 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
               </div>
 
               {/* Right: Action Buttons */}
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <button
+                  type="button"
+                  onClick={openVisitModal}
+                  className="px-4 py-2.5 border border-slate-200 bg-white text-slate-700 hover:border-[#087ed9] hover:text-[#087ed9] font-semibold text-xs sm:text-sm rounded-[100px] transition text-center cursor-pointer shadow-2xs inline-flex items-center gap-1.5"
+                >
+                  <CalendarCheck size={15} />
+                  <span>Schedule Visit</span>
+                </button>
+                <button
+                  type="button"
                   onClick={openContactModal}
                   className="px-5 py-2.5 border border-[#087ed9] text-[#087ed9] hover:bg-sky-50 font-semibold text-xs sm:text-sm rounded-[100px] transition text-center cursor-pointer shadow-2xs"
                 >
-                  Contact Dealer
+                  Send Enquiry
                 </button>
-                <button
-                  onClick={() => {
-                    if (contact.phone) setHideNumber(!hideNumber);
-                    else void contact.reveal();
-                  }}
-                  className="px-6 h-11 bg-[#087ed9] hover:bg-sky-600 text-white font-semibold text-xs sm:text-sm rounded-[100px] transition text-center shadow-xs cursor-pointer flex items-center gap-1.5"
-                >
-                  {shownNumber && <Phone size={14} />}
-                  <span>
-                    {shownNumber || 'View Number'}
-                  </span>
-                </button>
+                {contact.phone ? (
+                  <a
+                    data-testid="details-call-owner"
+                    href={`tel:${contact.phone.replace(/\s+/g, '')}`}
+                    onClick={() => contact.initiateCall()}
+                    className="px-6 h-11 bg-[#087ed9] hover:bg-sky-600 text-white font-semibold text-xs sm:text-sm rounded-[100px] transition text-center shadow-xs cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Phone size={14} />
+                    <span>{contact.phone}</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="details-view-number"
+                    disabled={contact.loading}
+                    onClick={() => void contact.reveal()}
+                    className="px-6 h-11 bg-[#087ed9] hover:bg-sky-600 text-white font-semibold text-xs sm:text-sm rounded-[100px] transition text-center shadow-xs cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
+                  >
+                    <span>{contact.loading ? 'Loading...' : 'View Number'}</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -932,6 +1006,104 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
                       className="inline-flex items-center justify-center px-5 h-11 text-xs font-semibold text-white bg-[#087ed9] hover:bg-sky-600 rounded-lg transition shadow-sm cursor-pointer disabled:opacity-60"
                     >
                       Send Enquiry
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Site Visit Modal */}
+      {visitOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-slate-100">
+            <button
+              type="button"
+              onClick={() => setVisitOpen(false)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1 rounded-full hover:bg-slate-100 transition cursor-pointer"
+              aria-label="Close site visit dialog"
+            >
+              <X size={18} />
+            </button>
+
+            {visitSubmitted ? (
+              <div className="py-6 text-center">
+                <div className="w-12 h-12 rounded-full bg-green-100 text-green-600 flex items-center justify-center mx-auto mb-3">
+                  <CheckCircle2 size={28} />
+                </div>
+                <h3 className="font-bold text-lg text-slate-900">Site Visit Requested!</h3>
+                <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                  Your visit request has been sent to the property owner for confirmation.
+                </p>
+                <div className="mt-5 flex justify-center gap-3">
+                  <Link
+                    href="/activity?tab=visits"
+                    className="inline-flex items-center px-4 h-10 rounded-lg bg-[#087ed9] text-white text-xs font-semibold hover:bg-sky-600 transition"
+                  >
+                    View in My Activity
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setVisitOpen(false)}
+                    className="px-4 h-10 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <h3 className="font-bold text-lg text-slate-900">Schedule a Site Visit</h3>
+                <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{property.name}</p>
+
+                <form onSubmit={handleVisitSubmit} className="mt-4 space-y-3.5">
+                  <div>
+                    <label htmlFor="visit-datetime" className="block text-xs font-semibold text-slate-700 mb-1">
+                      Preferred Date &amp; Time
+                    </label>
+                    <input
+                      id="visit-datetime"
+                      type="datetime-local"
+                      required
+                      value={visitDateTime}
+                      onChange={(e) => setVisitDateTime(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-hidden focus:border-[#087ed9]"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="visit-note" className="block text-xs font-semibold text-slate-700 mb-1">
+                      Note for Owner <span className="font-normal text-slate-400">(optional)</span>
+                    </label>
+                    <textarea
+                      id="visit-note"
+                      rows={3}
+                      maxLength={500}
+                      placeholder="Any timing preference or questions for the visit..."
+                      value={visitNote}
+                      onChange={(e) => setVisitNote(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-sm focus:outline-hidden focus:border-[#087ed9] resize-none"
+                    />
+                  </div>
+
+                  {visitError && <p className="text-xs font-medium text-red-600">{visitError}</p>}
+
+                  <div className="pt-2 flex items-center justify-end gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setVisitOpen(false)}
+                      className="px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={visitBusy}
+                      className="inline-flex items-center justify-center px-5 h-10 text-xs font-semibold text-white bg-[#087ed9] hover:bg-sky-600 rounded-lg transition shadow-sm cursor-pointer disabled:opacity-60"
+                    >
+                      {visitBusy ? 'Requesting…' : 'Request Visit'}
                     </button>
                   </div>
                 </form>

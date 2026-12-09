@@ -1,38 +1,51 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
+ * Local-only test variables (account phones for the real-backend buyer
+ * specs) live in the git-ignored .env.e2e.local; real environment variables
+ * win. Nothing secret is committed. See tests/buyer-real-backend.spec.ts.
  */
-// import dotenv from 'dotenv';
-// import path from 'path';
-// dotenv.config({ path: path.resolve(__dirname, '.env') });
+const e2eEnvFile = path.join(__dirname, '.env.e2e.local');
+if (existsSync(e2eEnvFile)) {
+  for (const line of readFileSync(e2eEnvFile, 'utf8').split('\n')) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+  }
+}
 
-/**
- * See https://playwright.dev/docs/test-configuration.
- */
+const PORT = Number(process.env.E2E_PORT || 3001);
+const BASE_URL = `http://localhost:${PORT}`;
+process.env.E2E_BASE_URL = BASE_URL;
+
 export default defineConfig({
   testDir: './tests',
-  /* Run tests in files in parallel */
+  // Runs after the webServer is ready: warms the cold production server.
+  globalSetup: './tests/global-setup.ts',
   fullyParallel: true,
-  /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
-  /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests on CI. */
   workers: process.env.CI ? 1 : undefined,
-  /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'html',
-  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
+  reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    /* Base URL to use in actions like `await page.goto('')`. */
-    baseURL: 'http://localhost:3001',
-
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
+    baseURL: BASE_URL,
     trace: 'on-first-retry',
   },
+  // Production build of the working tree served from an isolated temp copy
+  // (scripts/e2e-server.mjs): never shares .next with `next dev` on :3000,
+  // no per-route dev compilation, no dev error overlay. A server already on
+  // the port is NOT reused, so every run tests the current code.
+  webServer: {
+    command: 'node scripts/e2e-server.mjs',
+    url: BASE_URL,
+    env: { E2E_PORT: String(PORT) },
+    reuseExistingServer: false,
+    timeout: 300_000,
+    stdout: 'ignore',
+    stderr: 'pipe',
+  },
 
-  /* Configure projects for major browsers */
   projects: [
     {
       name: 'chromium',
@@ -48,25 +61,5 @@ export default defineConfig({
       name: 'webkit',
       use: { ...devices['Desktop Safari'] },
     },
-
-    /* Test against mobile viewports. */
-    // {
-    //   name: 'Mobile Chrome',
-    //   use: { ...devices['Pixel 5'] },
-    // },
-    // {
-    //   name: 'Mobile Safari',
-    //   use: { ...devices['iPhone 12'] },
-    // },
-
-    /* Test against branded browsers. */
-    // {
-    //   name: 'Microsoft Edge',
-    //   use: { ...devices['Desktop Edge'], channel: 'msedge' },
-    // },
-    // {
-    //   name: 'Google Chrome',
-    //   use: { ...devices['Desktop Chrome'], channel: 'chrome' },
-    // },
   ],
 });

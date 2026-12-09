@@ -4,19 +4,21 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { clearProfile, getProfile, type Profile } from '@/lib/profile';
+import { clearProfile, formatPhoneDisplay, getProfile, type Profile } from '@/lib/profile';
+import { fetchMe, logoutSession, markFirstLoginComplete } from '@/lib/api/auth';
 import { NotificationBell } from '@/components/common/notification-bell';
 import { getSubscription, syncOwnerSubscription, type OwnerSubscription } from '@/lib/ownerPlan';
-import { Building2, CalendarCheck, CreditCard, MessageSquareText, Crown, Headset, LayoutDashboard, LogOut, Menu, PlusCircle, UserRound, X, type LucideIcon } from 'lucide-react';
+import { Building2, CreditCard, MessageSquareText, Crown, Headset, LayoutDashboard, LogOut, Menu, PlusCircle, UserRound, X, type LucideIcon } from 'lucide-react';
 
 const nav: { label: string; href: string; icon: LucideIcon }[] = [
   { label: 'Dashboard', href: '/owner/dashboard', icon: LayoutDashboard },
   { label: 'My Properties', href: '/owner/dashboard/properties', icon: Building2 },
   { label: 'Add Property', href: '/owner/dashboard/add-property', icon: PlusCircle },
   { label: 'Leads', href: '/owner/dashboard/leads', icon: MessageSquareText },
-  { label: 'Site Visits', href: '/owner/dashboard/visits', icon: CalendarCheck },
+  // Site visits live inside Leads (as in the mobile app); /owner/dashboard/visits is kept.
   { label: 'Plan & Payments', href: '/owner/dashboard/payments', icon: CreditCard },
-  { label: 'Profile', href: '/owner/dashboard/profile', icon: UserRound },
+  // Owners use the canonical account Profile (same page as Buyer/Dealer).
+  { label: 'Profile', href: '/profile', icon: UserRound },
   { label: 'Contact Us', href: '/owner/dashboard/contact', icon: Headset },
 ];
 
@@ -25,24 +27,42 @@ export default function OwnerDashboardLayout({ children }: { children: React.Rea
   const pathname = usePathname();
   const [me, setMe] = useState<Profile | null>(null);
   const [sub, setSub] = useState<OwnerSubscription | null>(null);
+  const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
 
-  // Only logged-in owners with an active plan get in
+  // Authenticated owners enter Owner Studio; first-time owners see /owner/payment once.
   useEffect(() => {
     const profile = getProfile();
     if (!profile) return router.replace('/login?role=owner');
-    // The owner's plan comes from the backend (GET /subscriptions/me), so a plan assigned or
-    // changed by an admin applies here at once. If the backend can't be reached, the last
-    // confirmed copy is used.
     let cancelled = false;
-    syncOwnerSubscription()
-      .catch(() => getSubscription())
-      .then((subscription) => {
-        if (cancelled) return;
-        if (!subscription) return router.replace('/pricing');
-        setMe(profile);
-        setSub(subscription);
-      });
+    Promise.all([
+      fetchMe().catch(() => null),
+      // `fromBackend` is true only when GET /subscriptions/me answered; the local
+      // copy is a display fallback and never counts as an active plan.
+      syncOwnerSubscription()
+        .then((s) => ({ subscription: s, fromBackend: true }))
+        .catch(() => ({ subscription: getSubscription(), fromBackend: false })),
+    ]).then(([backendMe, { subscription, fromBackend }]) => {
+      if (cancelled) return;
+      if (backendMe && !backendMe.profile_completed) {
+        return router.replace('/login');
+      }
+      // First-time payment prompt: shown (and its one-way timestamp recorded) only
+      // when the backend does not confirm an active Owner plan. The timestamp never
+      // grants access; an owner with an active plan is never sent to the prompt.
+      const hasActivePlan = fromBackend && !!subscription;
+      if (backendMe && !backendMe.owner_payment_prompt_seen_at && !hasActivePlan) {
+        markFirstLoginComplete('OWNER')
+          .catch(() => null)
+          .finally(() => {
+            if (!cancelled) router.replace('/owner/payment');
+          });
+        return;
+      }
+      setMe(profile);
+      setSub(subscription ?? null);
+      setReady(true);
+    });
     // Session expired, refused (401) or logged out elsewhere in this tab: back to login.
     const refresh = () => {
       const current = getProfile();
@@ -58,12 +78,12 @@ export default function OwnerDashboardLayout({ children }: { children: React.Rea
 
   useEffect(() => setOpen(false), [pathname]);
 
-  if (!me || !sub) {
+  if (!me || !ready) {
     return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-400">Loading your dashboard...</div>;
   }
 
-  const logout = () => {
-    clearProfile();
+  const logout = async () => {
+    await logoutSession();
     router.push('/login?role=owner');
   };
 
@@ -92,15 +112,17 @@ export default function OwnerDashboardLayout({ children }: { children: React.Rea
       </nav>
       <div className="bg-gradient-to-br from-sky-50 to-white border border-sky-100 text-slate-900 m-3 rounded-xl p-4">
         <div className="flex items-center gap-2 text-xs font-semibold text-sky-600">
-          <Crown size={14} /> {sub.planName}
+          <Crown size={14} /> {sub ? sub.planName : 'No Active Plan'}
         </div>
         <p className="mt-1 text-[11px] text-slate-500">
-          {sub.expiresAt
+          {!sub
+            ? 'Activate a plan to publish new property listings.'
+            : sub.expiresAt
             ? `Valid till ${new Date(sub.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
             : 'Valid until deal closed'}
         </p>
-        <Link href="/pricing" className="mt-3 block rounded-lg bg-[#087ed9] py-1.5 text-center text-xs font-semibold hover:bg-sky-600 transition">
-          Upgrade plan
+        <Link href="/owner/payment" className="mt-3 block rounded-lg bg-[#087ed9] py-1.5 text-center text-xs font-semibold text-white hover:bg-sky-600 transition">
+          {sub ? 'Upgrade plan' : 'Choose a plan'}
         </Link>
       </div>
       <button
@@ -128,11 +150,11 @@ export default function OwnerDashboardLayout({ children }: { children: React.Rea
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>
           <p className="text-sm text-slate-500">
-            Welcome back, <span className="font-semibold text-slate-900">{me.name || `+91 ${me.mobile}`}</span>
+            Welcome back, <span className="font-semibold text-slate-900">{me.name || me.email || formatPhoneDisplay(me.mobile)}</span>
           </p>
           <div className="flex items-center gap-2">
             <NotificationBell profile={me} />
-            <Link href="/owner/dashboard/profile" className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-sm font-bold text-[#087ed9]">
+            <Link href="/profile" className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-sm font-bold text-[#087ed9]">
               {(me.name || 'O').charAt(0).toUpperCase()}
             </Link>
           </div>

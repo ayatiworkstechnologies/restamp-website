@@ -9,6 +9,7 @@
 
 # next.js build output
 /.next/
+/.next-dev/
 /out/
 
 # production
@@ -40,3 +41,6 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+# Local parity audit report (keep on disk, never commit)
+report/OWNER_STUDIO_PARITY_AUDIT.md

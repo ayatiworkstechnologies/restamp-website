@@ -2,36 +2,183 @@
  * Account and role helpers on top of the session (endpoints verified against
  * Restamp-backend app/routers/auth.py and users.py).
  *
- * - GET /auth/me -> MeOut {id, display_name, role, providers, is_admin}.
- * - POST /users/me/role {role} -> {user_id, role}. The backend is the only
- *   authority on the current role; the session's role is a cache.
- * - withRole: for actions the user asked for that need a role (switches it
- *   when needed and retries once on "<ROLE> role required").
- * - inRole: for background loads; never switches the role.
+ * - POST /auth/email/otp/request, POST /auth/email/otp/verify
+ * - POST /auth/complete-registration
+ * - GET /auth/me -> MeOut (authoritative user, roles, and first-login flags)
+ * - POST /users/me/role {role} -> {user_id, role}
+ * - POST /users/me/first-login-complete {role} -> MeOut
+ * - POST /auth/refresh, POST /auth/logout
  */
 import { apiGet, apiPost, isApiError } from './client';
-import { BackendRole, getSession, Session, updateSession } from './session';
+import {
+  BackendRole,
+  getSession,
+  saveSession,
+  Session,
+  updateSession,
+} from './session';
+import { clearProfile, syncProfileFromSession } from '@/lib/profile';
 
-type MeOut = { id: number; display_name: string; role: string | null; providers: string[]; is_admin: boolean };
+export type EmailOtpRequestOut = {
+  message: string;
+  expires_in_seconds: number;
+};
+
+export type TokenOut = {
+  access_token: string;
+  refresh_token?: string | null;
+  token_type: string;
+  expires_in: number;
+  user_id: number;
+  role: string | null;
+  profile_completed: boolean;
+  available_roles: string[];
+  owner_payment_prompt_seen_at?: string | null;
+  dealer_payment_prompt_seen_at?: string | null;
+};
+
+export type MeOut = {
+  id: number;
+  display_name: string;
+  phone: string | null;
+  email: string | null;
+  email_verified: boolean;
+  role: string | null;
+  providers: string[];
+  is_admin: boolean;
+  profile_completed: boolean;
+  available_roles: string[];
+  capabilities?: Record<string, unknown> | null;
+  owner_payment_prompt_seen_at: string | null;
+  dealer_payment_prompt_seen_at: string | null;
+};
 
 export function asRole(role: string | null | undefined): BackendRole | null {
   return role === 'BUYER' || role === 'OWNER' || role === 'BROKER' ? role : null;
 }
 
+export function normalizeRoles(roles: readonly (string | null | undefined)[] | null | undefined): BackendRole[] {
+  const out: BackendRole[] = [];
+  for (const r of roles || []) {
+    const valid = asRole(r);
+    if (valid && !out.includes(valid)) out.push(valid);
+  }
+  return out;
+}
+
+export function roleLabel(role: BackendRole): string {
+  if (role === 'OWNER') return 'Owner';
+  if (role === 'BROKER') return 'Dealer';
+  return 'Buyer';
+}
+
+export function roleDescription(role: BackendRole): string {
+  if (role === 'OWNER') return 'List your property and connect directly with verified buyers.';
+  if (role === 'BROKER') return 'Subscribe to Chennai PIN codes, post client mandates, and manage leads.';
+  return 'Discover verified Chennai properties, save favorites, and book visits.';
+}
+
+export function applyMeToSession(me: MeOut): Session {
+  const patch: Partial<Session> = {
+    userId: me.id,
+    displayName: me.display_name,
+    email: me.email,
+    phone: me.phone,
+    role: asRole(me.role),
+    isAdmin: !!me.is_admin,
+    profileCompleted: !!me.profile_completed,
+    availableRoles: normalizeRoles(me.available_roles),
+    ownerPaymentPromptSeenAt: me.owner_payment_prompt_seen_at ?? null,
+    dealerPaymentPromptSeenAt: me.dealer_payment_prompt_seen_at ?? null,
+  };
+  updateSession(patch);
+  const session = getSession();
+  if (!session) throw new Error('Session ended');
+  syncProfileFromSession(session);
+  return session;
+}
+
 /** Re-read the account from the backend and refresh the cached session fields. */
-export async function refreshMe(): Promise<Session> {
+export async function fetchMe(): Promise<MeOut> {
   const me = await apiGet<MeOut>('/auth/me');
-  updateSession({ userId: me.id, displayName: me.display_name, role: asRole(me.role), isAdmin: !!me.is_admin });
+  applyMeToSession(me);
+  return me;
+}
+
+export async function refreshMe(): Promise<Session> {
+  await fetchMe();
   const session = getSession();
   if (!session) throw new Error('Session ended');
   return session;
+}
+
+export async function requestEmailOtp(email: string): Promise<EmailOtpRequestOut> {
+  return apiPost<EmailOtpRequestOut>('/auth/email/otp/request', { email: email.trim() }, false);
+}
+
+export async function verifyEmailOtp(email: string, code: string): Promise<MeOut> {
+  const tok = await apiPost<TokenOut>(
+    '/auth/email/otp/verify',
+    { email: email.trim(), code: code.trim() },
+    false,
+  );
+  saveSession({
+    token: tok.access_token,
+    refreshToken: tok.refresh_token ?? null,
+    userId: tok.user_id,
+    role: asRole(tok.role),
+    displayName: '',
+    email: email.trim(),
+    phone: null,
+    profileCompleted: !!tok.profile_completed,
+    availableRoles: normalizeRoles(tok.available_roles),
+    ownerPaymentPromptSeenAt: tok.owner_payment_prompt_seen_at ?? null,
+    dealerPaymentPromptSeenAt: tok.dealer_payment_prompt_seen_at ?? null,
+    isAdmin: false,
+    expiresAt: Date.now() + (tok.expires_in || 1800) * 1000,
+  });
+  return fetchMe();
+}
+
+export async function completeRegistration(payload: {
+  display_name: string;
+  email?: string | null;
+  phone: string;
+  role: BackendRole;
+}): Promise<MeOut> {
+  const me = await apiPost<MeOut>('/auth/complete-registration', {
+    display_name: payload.display_name.trim(),
+    email: payload.email ? payload.email.trim() : null,
+    phone: payload.phone.trim(),
+    role: payload.role,
+  });
+  applyMeToSession(me);
+  return me;
+}
+
+export async function markFirstLoginComplete(role: 'OWNER' | 'BROKER'): Promise<MeOut> {
+  const me = await apiPost<MeOut>('/users/me/first-login-complete', { role });
+  applyMeToSession(me);
+  return me;
+}
+
+export async function logoutSession(): Promise<void> {
+  try {
+    if (getSession()) {
+      await apiPost('/auth/logout', {});
+    }
+  } catch {
+    // Best-effort revocation; always clear local state.
+  } finally {
+    clearProfile();
+  }
 }
 
 let switching: { role: BackendRole; promise: Promise<void> } | null = null;
 
 // The backend writes a role-history row on every call, so concurrent
 // switches to the same role share one request.
-function switchRole(role: BackendRole): Promise<void> {
+export function switchRole(role: BackendRole): Promise<void> {
   if (switching?.role === role) return switching.promise;
   const promise = apiPost<{ user_id: number; role: string }>('/users/me/role', { role })
     .then((out) => updateSession({ role: asRole(out.role) }))
@@ -40,6 +187,11 @@ function switchRole(role: BackendRole): Promise<void> {
     });
   switching = { role, promise };
   return promise;
+}
+
+export async function selectRoleAndConfirm(role: BackendRole): Promise<MeOut> {
+  await apiPost<{ user_id: number; role: string }>('/users/me/role', { role });
+  return fetchMe();
 }
 
 export async function ensureRole(role: BackendRole): Promise<void> {

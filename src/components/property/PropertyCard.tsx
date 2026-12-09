@@ -182,20 +182,31 @@ export default function PropertyCard({
 
       {/* Action Buttons (Separated outside Link) */}
       <div className="px-5 pb-5 pt-0 flex items-center gap-2.5">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            if (contact.phone) setHideNumber(!hideNumber);
-            else void contact.reveal();
-          }}
-          className="flex-1 h-11 px-3 border border-[#087ed9] text-[#087ed9] hover:bg-sky-50 font-semibold text-xs rounded-[100px] transition text-center truncate flex items-center justify-center gap-1.5 cursor-pointer bg-white"
-        >
-          {shownNumber && <HugeIcon icon={CallIcon} size={14} color="#087ed9" />}
-          <span>
-            {shownNumber || 'View Number'}
-          </span>
-        </button>
+        {contact.phone ? (
+          <a
+            href={`tel:${contact.phone.replace(/\s+/g, '')}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              contact.initiateCall();
+            }}
+            className="flex-1 h-11 px-3 border border-[#087ed9] text-[#087ed9] hover:bg-sky-50 font-semibold text-xs rounded-[100px] transition text-center truncate flex items-center justify-center gap-1.5 cursor-pointer bg-white"
+          >
+            <HugeIcon icon={CallIcon} size={14} color="#087ed9" />
+            <span>{contact.phone}</span>
+          </a>
+        ) : (
+          <button
+            type="button"
+            disabled={contact.loading}
+            onClick={(e) => {
+              e.stopPropagation();
+              void contact.reveal();
+            }}
+            className="flex-1 h-11 px-3 border border-[#087ed9] text-[#087ed9] hover:bg-sky-50 font-semibold text-xs rounded-[100px] transition text-center truncate flex items-center justify-center gap-1.5 cursor-pointer bg-white disabled:opacity-60"
+          >
+            <span>{contact.loading ? 'Loading...' : 'View Number'}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={(e) => {

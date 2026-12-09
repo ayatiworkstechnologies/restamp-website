@@ -4,7 +4,11 @@ import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { clearProfile, getProfile, type Profile } from '@/lib/profile';
+import { formatPhoneDisplay, getProfile, type Profile } from '@/lib/profile';
+import { logoutSession, roleLabel } from '@/lib/api/auth';
+import { errorMessage } from '@/lib/api/client';
+import { type BackendRole, useSession } from '@/lib/api/session';
+import { switchWorkspaceRole } from '@/lib/roleSwitch';
 import { NotificationBell } from '@/components/common/notification-bell';
 import { useWishlist } from '@/lib/wishlist';
 import {
@@ -22,29 +26,36 @@ import {
   Tag,
   Key,
   ExternalLink,
-  Crown,
   LogOut,
   User,
   Activity,
   Layers,
   ArrowRight,
   Check,
+  LayoutDashboard,
+  MessageSquare,
+  PlusCircle,
 } from 'lucide-react';
 
 /* 1. Large Buy Mega Menu Data */
 const buyMegaData = {
   types: [
-    { label: 'Flats & Apartments', sub: '1, 2, 3 BHK high-rise & gated flats', href: '/buy?type=Apartment' },
+    { label: 'Flats & Apartments', sub: '1, 2, 3 BHK high-rise & gated flats', href: '/buy?type=Apartments' },
     { label: 'Independent House / Villa', sub: 'Luxury villas & private residences', href: '/buy?type=Villa' },
-    { label: 'Residential Plots & Land', sub: 'CMDA / DTCP approved layout plots', href: '/buy?type=Plot' },
+    { label: 'Residential Plots', sub: 'CMDA / DTCP approved layout plots', href: '/buy?type=Plots' },
     { label: 'Commercial Properties', sub: 'Retail showrooms & office spaces', href: '/buy?type=Commercial' },
-    { label: 'Farm Houses & Estates', sub: 'Weekend getaways & plantations', href: '/buy?type=Farmhouse' },
+    { label: 'Land & Acreage', sub: 'Agricultural & investment land parcels', href: '/buy?type=Land' },
   ],
   budgets: [
     { label: 'Under ₹30 Lac', sub: 'Budget & starter homes', href: '/buy?maxPrice=3000000' },
     { label: '₹30 Lac – ₹50 Lac', sub: 'Affordable family homes', href: '/buy?minPrice=3000000&maxPrice=5000000' },
     { label: '₹50 Lac – ₹1.5 Cr', sub: 'Mid-segment residences', href: '/buy?minPrice=5000000&maxPrice=15000000' },
     { label: 'Luxury Above ₹1.5 Cr', sub: 'Penthouses & sea-facing villas', href: '/buy?minPrice=15000000' },
+  ],
+  statuses: [
+    { label: 'Ready to Move', href: '/buy?status=Ready' },
+    { label: 'Under Construction', href: '/buy?status=Ongoing' },
+    { label: 'New Launch', href: '/buy?status=New' },
   ],
   localities: [
     { name: 'Anna Nagar', tag: 'Upscale avenues & metro', href: '/buy?locality=Anna Nagar' },
@@ -62,15 +73,20 @@ const rentMegaData = {
     { label: '1 BHK Flats & Compacts', sub: 'Ideal for singles & bachelors', href: '/rent?bhk=1' },
     { label: '2 BHK Family Apartments', sub: 'Most popular rental format', href: '/rent?bhk=2' },
     { label: '3 BHK Spacious Residences', sub: 'Clubhouse & modern amenities', href: '/rent?bhk=3' },
-    { label: '4+ BHK Penthouses & Villas', sub: 'Luxury private homes for rent', href: '/rent?bhk=4' },
-    { label: 'Studio & 1 RK Rooms', sub: 'Low budget & close to IT parks', href: '/rent?type=Studio' },
+    { label: '4+ BHK Penthouses & Villas', sub: 'Luxury private homes for rent', href: '/rent?bhk=4+' },
   ],
   categories: [
-    { label: 'Gated Community Flats', sub: '24/7 security, power backup & gym', href: '/rent?filter=gated' },
-    { label: 'Independent Houses for Rent', sub: 'Private garden, parking & terrace', href: '/rent?type=House' },
-    { label: 'Fully Furnished Homes', sub: 'Move in ready with appliances', href: '/rent?furnished=full' },
-    { label: 'Semi-Furnished Apartments', sub: 'Wardrobes & modular kitchen', href: '/rent?furnished=semi' },
+    { label: 'Flats & Apartments', sub: 'High-rise & gated community flats', href: '/rent?type=Apartments' },
+    { label: 'Independent Houses & Villas', sub: 'Private garden, parking & terrace', href: '/rent?type=House' },
+    { label: 'Fully Furnished Homes', sub: 'Move in ready with appliances', href: '/rent?furnished=FURNISHED' },
+    { label: 'Semi-Furnished Apartments', sub: 'Wardrobes & modular kitchen', href: '/rent?furnished=SEMI_FURNISHED' },
     { label: 'Commercial Offices & Shops', sub: 'Retail spaces, clinics & offices', href: '/rent?type=Commercial' },
+  ],
+  budgets: [
+    { label: 'Under ₹25k', href: '/rent?maxPrice=25000' },
+    { label: '₹25k – ₹50k', href: '/rent?minPrice=25000&maxPrice=50000' },
+    { label: '₹50k – ₹1L', href: '/rent?minPrice=50000&maxPrice=100000' },
+    { label: 'Above ₹1L', href: '/rent?minPrice=100000' },
   ],
   hotspots: [
     { name: 'OMR Tech Corridor', tag: 'Navalur, Sholinganallur, Thoraipakkam', href: '/rent?locality=OMR' },
@@ -84,24 +100,30 @@ const rentMegaData = {
 /* 2b. Resale Mega Menu Data */
 const resaleMegaData = {
   bedrooms: [
-    { label: '1 BHK Resale Flats', sub: 'Affordable ready-to-move homes', href: '/buy?purpose=Resale&bhk=1' },
-    { label: '2 BHK Resale Apartments', sub: 'Most popular resale format', href: '/buy?purpose=Resale&bhk=2' },
-    { label: '3 BHK Resale Homes', sub: 'Spacious homes in settled areas', href: '/buy?purpose=Resale&bhk=3' },
-    { label: '4+ BHK Resale Villas', sub: 'Premium pre-owned residences', href: '/buy?purpose=Resale&bhk=4' },
+    { label: '1 BHK Resale Flats', sub: 'Affordable ready-to-move homes', href: '/resale?bhk=1' },
+    { label: '2 BHK Resale Apartments', sub: 'Most popular resale format', href: '/resale?bhk=2' },
+    { label: '3 BHK Resale Homes', sub: 'Spacious homes in settled areas', href: '/resale?bhk=3' },
+    { label: '4+ BHK Resale Villas', sub: 'Premium pre-owned residences', href: '/resale?bhk=4+' },
   ],
   categories: [
-    { label: 'Resale Apartments', sub: 'Established communities', href: '/buy?purpose=Resale&type=Apartment' },
-    { label: 'Independent Houses', sub: 'Own land, parking & terrace', href: '/buy?purpose=Resale&type=House' },
-    { label: 'Resale Villas', sub: 'Private gated villas', href: '/buy?purpose=Resale&type=Villa' },
-    { label: 'Plots & Land', sub: 'Approved resale plots', href: '/buy?purpose=Resale&type=Plot' },
-    { label: 'Commercial Resale', sub: 'Shops & offices', href: '/buy?purpose=Resale&type=Commercial' },
+    { label: 'Resale Apartments', sub: 'Established communities', href: '/resale?type=Apartments' },
+    { label: 'Independent Houses', sub: 'Own land, parking & terrace', href: '/resale?type=House' },
+    { label: 'Resale Villas', sub: 'Private gated villas', href: '/resale?type=Villa' },
+    { label: 'Plots & Land', sub: 'Approved resale plots', href: '/resale?type=Plots' },
+    { label: 'Commercial Resale', sub: 'Shops & offices', href: '/resale?type=Commercial' },
+  ],
+  budgets: [
+    { label: 'Under ₹50 Lac', href: '/resale?maxPrice=5000000' },
+    { label: '₹50L – ₹1 Cr', href: '/resale?minPrice=5000000&maxPrice=10000000' },
+    { label: '₹1 Cr – ₹2 Cr', href: '/resale?minPrice=10000000&maxPrice=20000000' },
+    { label: 'Above ₹2 Cr', href: '/resale?minPrice=20000000' },
   ],
   hotspots: [
-    { name: 'OMR Tech Corridor', tag: 'Navalur, Sholinganallur, Thoraipakkam', href: '/buy?purpose=Resale&locality=OMR' },
-    { name: 'Velachery & Guindy', tag: 'Metro hub & easy airport access', href: '/buy?purpose=Resale&locality=Velachery' },
-    { name: 'Anna Nagar & Kilpauk', tag: 'Prime educational & residential hub', href: '/buy?purpose=Resale&locality=Anna Nagar' },
-    { name: 'Adyar & Thiruvanmiyur', tag: 'Walk to beach & South Chennai', href: '/buy?purpose=Resale&locality=Adyar' },
-    { name: 'Tambaram & Chromepet', tag: 'Value homes with rail connectivity', href: '/buy?purpose=Resale&locality=Tambaram' },
+    { name: 'OMR Tech Corridor', tag: 'Navalur, Sholinganallur, Thoraipakkam', href: '/resale?locality=OMR' },
+    { name: 'Velachery & Guindy', tag: 'Metro hub & easy airport access', href: '/resale?locality=Velachery' },
+    { name: 'Anna Nagar & Kilpauk', tag: 'Prime educational & residential hub', href: '/resale?locality=Anna Nagar' },
+    { name: 'Adyar & Thiruvanmiyur', tag: 'Walk to beach & South Chennai', href: '/resale?locality=Adyar' },
+    { name: 'Tambaram & Chromepet', tag: 'Value homes with rail connectivity', href: '/resale?locality=Tambaram' },
   ],
 };
 
@@ -130,6 +152,16 @@ const projectsMegaData = {
 
 /* 5. Large For Dealers Mega Menu Data */
 
+/** Owner workspace links shown instead of Buyer navigation while the active role is OWNER. */
+const OWNER_HEADER_LINKS = [
+  { label: 'Dashboard', href: '/owner/dashboard' },
+  { label: 'My Properties', href: '/owner/dashboard/properties' },
+  { label: 'Add Property', href: '/owner/dashboard/add-property' },
+  { label: 'Leads', href: '/owner/dashboard/leads' },
+  { label: 'Plan & Payments', href: '/owner/dashboard/payments' },
+  { label: 'Profile', href: '/profile' },
+];
+
 export default function Header() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -157,6 +189,10 @@ export default function Header() {
       setActiveDropdown(null);
     }, 220);
   };
+
+  const { session } = useSession();
+  const [roleSwitchBusy, setRoleSwitchBusy] = useState(false);
+  const [roleSwitchError, setRoleSwitchError] = useState('');
 
   // Sync profile from storage & listen to updates
   useEffect(() => {
@@ -213,12 +249,35 @@ export default function Header() {
     setActiveDropdown(null);
   };
 
-  const logout = () => {
-    clearProfile();
+  const logout = async () => {
+    await logoutSession();
     setProfile(null);
     setUserDropdown(false);
     router.push('/');
   };
+
+  const handleHeaderRoleSwitch = async (targetRole: BackendRole) => {
+    if (roleSwitchBusy) return;
+    setRoleSwitchBusy(true);
+    setRoleSwitchError('');
+    try {
+      const { destination } = await switchWorkspaceRole(targetRole, availableRoles, activeBackendRole);
+      setUserDropdown(false);
+      setOpen(false);
+      router.push(destination);
+    } catch (e) {
+      setRoleSwitchError(errorMessage(e, e instanceof Error ? e.message : 'Could not switch workspace right now.'));
+    } finally {
+      setRoleSwitchBusy(false);
+    }
+  };
+
+  const availableRoles = session?.availableRoles || [];
+  const activeBackendRole: BackendRole =
+    session?.role || (profile?.role === 'owner' ? 'OWNER' : profile?.role === 'dealer' ? 'BROKER' : 'BUYER');
+  const isOwnerSession = !!profile && activeBackendRole === 'OWNER';
+  const hideOwnerTopNav = isOwnerSession && (pathname === '/profile' || pathname.startsWith('/profile/'));
+  const displayContact = profile?.email || formatPhoneDisplay(profile?.mobile) || 'Signed in';
 
 
   return (
@@ -229,7 +288,7 @@ export default function Header() {
       <div className="relative flex h-18 w-full items-center justify-between gap-3 px-4 sm:px-6 lg:gap-5 lg:px-10 2xl:px-14">
         {/* Brand Logo */}
         <Link
-          href="/"
+          href={isOwnerSession ? '/owner/dashboard' : '/'}
           className="flex items-center gap-2 text-[#087ed9] font-extrabold text-xl tracking-tight shrink-0"
         >
           <Image src="/restamp-logo.svg" alt="Restamp" width={149} height={40} className="h-10 w-auto" priority />
@@ -237,6 +296,26 @@ export default function Header() {
 
         {/* Desktop Navigation Links */}
         <nav className="hidden md:flex items-center gap-1 lg:gap-2.5 text-sm font-medium">
+          {/* Owner: Owner workspace links only (hidden on /profile where the left sidebar already lists them). */}
+          {isOwnerSession ? (
+            !hideOwnerTopNav &&
+            OWNER_HEADER_LINKS.map((l) => {
+              const active = l.href === '/owner/dashboard' ? pathname === l.href : pathname.startsWith(l.href);
+              return (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  data-testid="owner-header-link"
+                  className={`flex items-center py-2 px-3 rounded-xl transition ${
+                    active ? 'text-[#087ed9] font-bold bg-sky-50' : 'text-slate-700 hover:text-[#087ed9] hover:bg-slate-50'
+                  }`}
+                >
+                  {l.label}
+                </Link>
+              );
+            })
+          ) : (
+          <>
           {/* 1. BUY TAB */}
           <div
             className="relative py-4"
@@ -297,7 +376,7 @@ export default function Header() {
               href="/resale"
               onClick={() => setActiveDropdown(null)}
               className={`flex items-center gap-1.5 py-2 px-3 rounded-xl transition cursor-pointer ${
-                false || activeDropdown === 'Resale'
+                pathname.startsWith('/resale') || activeDropdown === 'Resale'
                   ? 'text-[#087ed9] font-bold bg-sky-50'
                   : 'text-slate-700 hover:text-[#087ed9] hover:bg-slate-50'
               }`}
@@ -312,18 +391,24 @@ export default function Header() {
             </Link>
           </div>
 
+          </>
+          )}
         </nav>
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 sm:gap-3 text-slate-700">
-          <Link
-            href="/sell"
-            className="hidden sm:flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:border-slate-300 hover:shadow-xs transition"
-          >
-            List Your Property
-          </Link>
+          {isOwnerSession && (
+            <Link
+              href="/sell"
+              data-testid="header-list-property-btn"
+              className="hidden sm:flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:border-slate-300 hover:shadow-xs transition"
+            >
+              List Your Property
+            </Link>
+          )}
 
-          {/* Wishlist */}
+          {/* Wishlist (Buyer navigation: hidden for Owners) */}
+          {!isOwnerSession && (
           <Link
             aria-label="Saved homes"
             href="/saved"
@@ -336,6 +421,7 @@ export default function Header() {
               </span>
             )}
           </Link>
+          )}
 
           {profile && <NotificationBell profile={profile} />}
 
@@ -364,16 +450,48 @@ export default function Header() {
 
             {/* User Dropdown */}
             {userDropdown && profile && (
-              <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl border border-slate-100 bg-white p-2 shadow-xl z-50 animate-fadeIn">
+              <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-slate-100 bg-white p-2 shadow-xl z-50 animate-fadeIn">
                 <div className="p-3 border-b border-slate-100">
                   <p className="text-xs font-bold text-slate-900 truncate">{profile.name || 'User Profile'}</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">+91 {profile.mobile}</p>
-                  <span className="mt-2 inline-block rounded-full bg-sky-50 px-2.5 py-0.5 text-[10px] font-semibold text-[#087ed9] capitalize">
-                    {profile.role || 'Buyer'}
+                  <p className="text-[11px] text-slate-500 mt-0.5 truncate">{displayContact}</p>
+                  <span className="mt-2 inline-block rounded-full bg-sky-50 px-2.5 py-0.5 text-[10px] font-semibold text-[#087ed9]">
+                    {roleLabel(activeBackendRole)}
                   </span>
                 </div>
 
-                <div className="py-1">
+                {availableRoles.length > 1 && (
+                  <div className="px-2 py-2 border-b border-slate-100">
+                    <p className="px-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Switch Workspace
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {availableRoles.map((r) => {
+                        const active = r === activeBackendRole;
+                        return (
+                          <button
+                            key={r}
+                            type="button"
+                            data-testid={`header-switch-role-${r}`}
+                            disabled={roleSwitchBusy || active}
+                            onClick={() => handleHeaderRoleSwitch(r)}
+                            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer disabled:cursor-default ${
+                              active
+                                ? 'bg-[#087ed9] text-white'
+                                : 'bg-slate-100 text-slate-700 hover:bg-sky-50 hover:text-[#087ed9]'
+                            }`}
+                          >
+                            {roleLabel(r)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {roleSwitchError && (
+                      <p className="px-1 pt-1.5 text-[11px] font-medium text-rose-600">{roleSwitchError}</p>
+                    )}
+                  </div>
+                )}
+
+                <div className="py-1" data-testid="user-dropdown-links">
                   <Link
                     href="/profile"
                     onClick={() => setUserDropdown(false)}
@@ -382,42 +500,75 @@ export default function Header() {
                     <User size={15} className="text-slate-400" />
                     My Profile
                   </Link>
-                  {/* Dashboard link for the signed-in role: dealers → Dealer Console, owners → Owner Dashboard. */}
-                  {profile.role === 'dealer' ? (
-                    <Link
-                      href="/dealer/dashboard"
-                      onClick={() => setUserDropdown(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
-                    >
-                      <ShieldCheck size={15} className="text-[#087ed9]" />
-                      Dealer Console
-                    </Link>
-                  ) : profile.role === 'owner' ? (
-                    <Link
-                      href="/owner/dashboard"
-                      onClick={() => setUserDropdown(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
-                    >
-                      <Crown size={15} className="text-amber-500" />
-                      Owner Dashboard
-                    </Link>
-                  ) : null}
-                  <Link
-                    href="/saved"
-                    onClick={() => setUserDropdown(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
-                  >
-                    <Heart size={15} className="text-slate-400" />
-                    Saved Homes
-                  </Link>
-                  <Link
-                    href="/activity"
-                    onClick={() => setUserDropdown(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
-                  >
-                    <Activity size={15} className="text-slate-400" />
-                    My Activity
-                  </Link>
+                  {activeBackendRole === 'OWNER' ? (
+                    <>
+                      <Link
+                        href="/owner/dashboard"
+                        onClick={() => setUserDropdown(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
+                      >
+                        <LayoutDashboard size={15} className="text-[#087ed9]" />
+                        Owner Dashboard
+                      </Link>
+                      <Link
+                        href="/owner/dashboard/add-property"
+                        onClick={() => setUserDropdown(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
+                      >
+                        <PlusCircle size={15} className="text-slate-400" />
+                        Add Property
+                      </Link>
+                      <Link
+                        href="/owner/dashboard/properties"
+                        onClick={() => setUserDropdown(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
+                      >
+                        <Building2 size={15} className="text-slate-400" />
+                        My Properties
+                      </Link>
+                      <Link
+                        href="/owner/dashboard/leads"
+                        onClick={() => setUserDropdown(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
+                      >
+                        <MessageSquare size={15} className="text-slate-400" />
+                        Leads
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      {activeBackendRole === 'BROKER' && (
+                        <Link
+                          href="/dealer/dashboard"
+                          onClick={() => setUserDropdown(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
+                        >
+                          <ShieldCheck size={15} className="text-[#087ed9]" />
+                          Dealer Console
+                        </Link>
+                      )}
+                      {!isOwnerSession && (
+                      <Link
+                        href="/saved"
+                        onClick={() => setUserDropdown(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
+                      >
+                        <Heart size={15} className="text-slate-400" />
+                        Saved Homes
+                      </Link>
+                      )}
+{!isOwnerSession && (
+                      <Link
+                        href="/activity"
+                        onClick={() => setUserDropdown(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
+                      >
+                        <Activity size={15} className="text-slate-400" />
+                        My Activity
+                      </Link>
+                      )}
+                    </>
+                  )}
                 </div>
 
                 <div className="pt-1 border-t border-slate-100">
@@ -486,6 +637,24 @@ export default function Header() {
                         </Link>
                       ))}
                     </div>
+
+                    <div className="mt-5 pt-4 border-t border-slate-100">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                        Status & Availability
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {buyMegaData.statuses.map((st) => (
+                          <Link
+                            key={st.label}
+                            href={st.href}
+                            onClick={() => setActiveDropdown(null)}
+                            className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#087ed9] hover:bg-sky-50 hover:text-[#087ed9] transition"
+                          >
+                            {st.label}
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
                   </div>
 
                   {/* Col 2: By Budget & Bedrooms (3 cols) */}
@@ -519,7 +688,7 @@ export default function Header() {
                         {['1 BHK', '2 BHK', '3 BHK', '4+ BHK'].map((bhk, i) => (
                           <Link
                             key={bhk}
-                            href={`/buy?bhk=${i + 1}`}
+                            href={`/buy?bhk=${i === 3 ? '4+' : i + 1}`}
                             onClick={() => setActiveDropdown(null)}
                             className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#087ed9] hover:bg-sky-50 hover:text-[#087ed9] transition"
                           >
@@ -570,19 +739,21 @@ export default function Header() {
 
                     <div className="relative z-10 pt-5 space-y-2.5">
                       <Link
-                        href="/buy?owner=true"
+                        href="/buy"
                         onClick={() => setActiveDropdown(null)}
                         className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#087ed9] h-11 text-xs font-bold text-white hover:bg-[#0070c9] shadow-sm transition"
                       >
-                        Explore Owner Homes <ArrowRight size={13} />
+                        Explore All Buy Homes <ArrowRight size={13} />
                       </Link>
-                      <Link
-                        href="/sell"
-                        onClick={() => setActiveDropdown(null)}
-                        className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
-                      >
-                        Selling your property? List Your Property →
-                      </Link>
+                      {isOwnerSession && (
+                        <Link
+                          href="/sell"
+                          onClick={() => setActiveDropdown(null)}
+                          className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
+                        >
+                          Selling your property? List Your Property →
+                        </Link>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -612,6 +783,24 @@ export default function Header() {
                           </p>
                         </Link>
                       ))}
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-slate-100">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                        Monthly Rent Budget
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {rentMegaData.budgets.map((b) => (
+                          <Link
+                            key={b.label}
+                            href={b.href}
+                            onClick={() => setActiveDropdown(null)}
+                            className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#087ed9] hover:bg-sky-50 hover:text-[#087ed9] transition"
+                          >
+                            {b.label}
+                          </Link>
+                        ))}
+                      </div>
                     </div>
                   </div>
 
@@ -685,13 +874,15 @@ export default function Header() {
                       >
                         Browse Rentals <ArrowRight size={13} />
                       </Link>
-                      <Link
-                        href="/sell?purpose=Rent"
-                        onClick={() => setActiveDropdown(null)}
-                        className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
-                      >
-                        Owner? List Your Property →
-                      </Link>
+                      {isOwnerSession && (
+                        <Link
+                          href="/sell?purpose=Rent"
+                          onClick={() => setActiveDropdown(null)}
+                          className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
+                        >
+                          Owner? List Your Property →
+                        </Link>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -721,6 +912,24 @@ export default function Header() {
                           </p>
                         </Link>
                       ))}
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-slate-100">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                        Resale Budget
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {resaleMegaData.budgets.map((b) => (
+                          <Link
+                            key={b.label}
+                            href={b.href}
+                            onClick={() => setActiveDropdown(null)}
+                            className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#087ed9] hover:bg-sky-50 hover:text-[#087ed9] transition"
+                          >
+                            {b.label}
+                          </Link>
+                        ))}
+                      </div>
                     </div>
                   </div>
 
@@ -794,13 +1003,15 @@ export default function Header() {
                       >
                         Browse Resale Homes <ArrowRight size={13} />
                       </Link>
-                      <Link
-                        href="/sell?purpose=Sell"
-                        onClick={() => setActiveDropdown(null)}
-                        className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
-                      >
-                        Owner? Sell your home free →
-                      </Link>
+                      {isOwnerSession && (
+                        <Link
+                          href="/sell?purpose=Sell"
+                          onClick={() => setActiveDropdown(null)}
+                          className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
+                        >
+                          Owner? Sell your home free →
+                        </Link>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -933,9 +1144,12 @@ export default function Header() {
                   <div className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-[#087ed9] border border-sky-100 font-bold text-sm">
                     {(profile.name || 'U').charAt(0).toUpperCase()}
                   </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">{profile.name || `+91 ${profile.mobile}`}</p>
-                    <p className="text-[10px] text-slate-400">Role: {profile.role}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-slate-900 truncate">{profile.name || displayContact}</p>
+                    <p className="text-[10px] text-slate-400 truncate">
+                      {roleLabel(activeBackendRole)}
+                      {availableRoles.length > 1 ? ' · Tap Profile to switch' : ''}
+                    </p>
                   </div>
                 </Link>
               ) : (
@@ -956,22 +1170,38 @@ export default function Header() {
               )}
             </div>
 
-            {/* Quick Action: Post Property */}
-            <div className="p-4 border-b border-slate-100">
-              <Link
-                href="/sell"
-                onClick={closeMenu}
-                className="flex items-center justify-between rounded-xl bg-[#087ed9] px-4 h-11 text-xs font-bold text-white shadow-sm hover:bg-[#0070c9] transition"
-              >
-                <span className="flex items-center gap-2">
-                  <Home size={16} />
-                  List Your Property
-                </span>
-              </Link>
-            </div>
+            {/* Quick Action: Post Property (Owner-only) */}
+            {isOwnerSession && (
+              <div className="p-4 border-b border-slate-100">
+                <Link
+                  href="/sell"
+                  data-testid="drawer-list-property-btn"
+                  onClick={closeMenu}
+                  className="flex items-center justify-between rounded-xl bg-[#087ed9] px-4 h-11 text-xs font-bold text-white shadow-sm hover:bg-[#0070c9] transition"
+                >
+                  <span className="flex items-center gap-2">
+                    <Home size={16} />
+                    List Your Property
+                  </span>
+                </Link>
+              </div>
+            )}
 
             {/* Menu links */}
             <div className="flex-1 px-3 py-2">
+              {isOwnerSession &&
+                OWNER_HEADER_LINKS.map((l) => (
+                  <Link
+                    key={l.href}
+                    href={l.href}
+                    onClick={closeMenu}
+                    data-testid="owner-drawer-link"
+                    className="mt-1 flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 hover:text-[#087ed9] transition"
+                  >
+                    <span>{l.label}</span>
+                    <ChevronRight size={16} className="text-slate-400" />
+                  </Link>
+                ))}
               <Link
                 href="/about-us"
                 onClick={closeMenu}
@@ -992,9 +1222,13 @@ export default function Header() {
 
             {/* Drawer Footer */}
             <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
-              <Link href="/saved" onClick={closeMenu} className="flex items-center gap-1.5 hover:text-[#087ed9]">
-                <Heart size={14} /> Saved ({wishlistCount})
-              </Link>
+              {isOwnerSession ? (
+                <span />
+              ) : (
+                <Link href="/saved" onClick={closeMenu} className="flex items-center gap-1.5 hover:text-[#087ed9]">
+                  <Heart size={14} /> Saved ({wishlistCount})
+                </Link>
+              )}
               {profile ? (
                 <button type="button" onClick={logout} className="flex items-center gap-1.5 text-rose-600 hover:underline cursor-pointer">
                   <LogOut size={14} /> Sign out

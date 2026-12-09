@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { notFound } from 'next/navigation';
 import PropertyDetailsView from '@/components/property/PropertyDetailsView';
 import type { Property } from '@/data/properties';
@@ -21,6 +21,7 @@ export default function PropertyDetailsLoader({ id }: { id: string }) {
   const [similar, setSimilar] = useState<Property[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>(listingId ? 'loading' : 'missing');
   const [error, setError] = useState('');
+  const recordedViewForRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!listingId) return;
@@ -31,9 +32,12 @@ export default function PropertyDetailsLoader({ id }: { id: string }) {
         if (cancelled) return;
         setProperty(detailToProperty(detail));
         setState('ready');
-        // Signed-in buyers: record the view (POST /buyer/viewed/{id}) for Activity > Viewed.
-        // Background only: never switches the role, and a failure never affects the page.
-        if (getSession()?.role === 'BUYER') recordView(listingId).catch(() => undefined);
+        // Signed-in buyers/brokers: record genuine listing view once per navigation.
+        const role = getSession()?.role;
+        if ((role === 'BUYER' || role === 'BROKER') && recordedViewForRef.current !== listingId) {
+          recordedViewForRef.current = listingId;
+          recordView(listingId).catch(() => undefined);
+        }
         getSimilarListings(listingId, 3)
           .then((cards) => {
             if (!cancelled) setSimilar(cards.map(cardToProperty));

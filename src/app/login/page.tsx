@@ -4,73 +4,62 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { loginWithMobile, saveProfile } from '@/lib/profile';
-import { getSubscription, syncOwnerSubscription, type OwnerSubscription } from '@/lib/ownerPlan';
-import { hasActiveDealerSubscription, syncDealerSubscription } from '@/lib/dealerPlan';
-import { apiGet, apiPatch, apiPost, errorMessage, isApiError } from '@/lib/api/client';
-import { ensureRole } from '@/lib/api/auth';
-import { clearSession, isPlaceholderName, saveSession, updateSession, type BackendRole } from '@/lib/api/session';
-import { Smartphone, ShieldCheck, ArrowLeft, ArrowRight, UserRound, Mail } from 'lucide-react';
+import {
+  asRole,
+  completeRegistration,
+  fetchMe,
+  logoutSession,
+  normalizeRoles,
+  requestEmailOtp,
+  verifyEmailOtp,
+  type MeOut,
+} from '@/lib/api/auth';
+import { errorMessage, isApiError } from '@/lib/api/client';
+import { activateRoleAndResolveDestination } from '@/lib/roleSwitch';
+import { getSession, type BackendRole } from '@/lib/api/session';
+import RoleSelector from '@/components/auth/RoleSelector';
+import { ArrowLeft, ArrowRight, Mail, ShieldCheck, Smartphone, UserRound } from 'lucide-react';
 
 const OTP_LENGTH = 6;
-
-// Backend contracts (Restamp-backend app/schemas.py): POST /auth/otp/request
-// returns `debug_code` only in local/staging, never in production;
-// POST /auth/otp/verify returns TokenOut; GET /auth/me returns MeOut.
-type OtpRequestOut = { message: string; debug_code?: string };
-type TokenOut = { access_token: string; token_type: string; expires_in: number; user_id: number; role: string | null };
-type MeOut = { id: number; display_name: string; email?: string | null; role: string | null; providers: string[]; is_admin: boolean };
-
+const DEFAULT_RESEND_COOLDOWN_SEC = 60;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-
-const asBackendRole = (r: string | null): BackendRole | null =>
-  r === 'BUYER' || r === 'OWNER' || r === 'BROKER' ? r : null;
+const INDIAN_MOBILE_RE = /^\+91[6-9]\d{9}$/;
 
 type LoginRole = 'buyer' | 'owner' | 'dealer';
 
-const ROLE_TABS: { key: LoginRole; label: string }[] = [
-  { key: 'buyer', label: 'Buyer' },
-  { key: 'owner', label: 'Owner' },
-  { key: 'dealer', label: 'Dealer' },
+const ROLE_TABS: { key: LoginRole; backend: BackendRole; label: string }[] = [
+  { key: 'buyer', backend: 'BUYER', label: 'Buyer' },
+  { key: 'owner', backend: 'OWNER', label: 'Owner' },
+  { key: 'dealer', backend: 'BROKER', label: 'Dealer' },
 ];
-
-// Backend role each login tab signs in as (dealers are BROKER on the backend).
-const BACKEND_ROLE: Record<LoginRole, BackendRole> = { buyer: 'BUYER', owner: 'OWNER', dealer: 'BROKER' };
-
-const fromBackendRole = (r: string | null): LoginRole => (r === 'OWNER' ? 'owner' : r === 'BROKER' ? 'dealer' : 'buyer');
 
 const asLoginRole = (r: string | null): LoginRole =>
   r === 'owner' || r === 'dealer' ? r : r === 'agent' ? 'dealer' : 'buyer';
 
-const ownerPlanActive = (sub: OwnerSubscription | null) =>
-  !!sub && (!sub.expiresAt || new Date(sub.expiresAt).getTime() > Date.now());
+const toBackendRole = (r: LoginRole): BackendRole =>
+  r === 'owner' ? 'OWNER' : r === 'dealer' ? 'BROKER' : 'BUYER';
 
-/**
- * Where to go after OTP success. Owner and dealer access is decided by the plan
- * the backend confirms for this account (GET /subscriptions/me, GET /broker/plan);
- * the last confirmed local copy is used only if the backend can't be reached.
- * No active plan -> the existing plan/payment flow; never the dashboard.
- */
-async function afterLogin(role: LoginRole): Promise<string> {
-  if (role === 'owner') {
-    const sub = await syncOwnerSubscription().catch(() => getSubscription());
-    return ownerPlanActive(sub) ? '/owner/dashboard' : '/pricing';
-  }
-  if (role === 'dealer') {
-    await syncDealerSubscription().catch(() => null);
-    return hasActiveDealerSubscription() ? '/dealer/dashboard' : '/pricing';
-  }
-  return '/';
-}
+type Step = 'email' | 'otp' | 'details' | 'select-role';
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const roleParam = params.get('role');
-  const [role, setRole] = useState<LoginRole>(() => asLoginRole(roleParam));
+  const modeParam = params.get('mode');
   const nextParam = params.get('next');
-  // Only allow internal paths, never an external URL.
   const next = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : null;
+
+  const [regRole, setRegRole] = useState<LoginRole>(() => asLoginRole(roleParam));
+  const [step, setStep] = useState<Step>('email');
+  const [me, setMe] = useState<MeOut | null>(null);
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [mobile, setMobile] = useState('');
+  const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
     if (roleParam === 'admin') {
@@ -78,27 +67,76 @@ function LoginForm() {
     }
   }, [roleParam, router]);
 
-  const [step, setStep] = useState<'mobile' | 'otp' | 'details'>('mobile');
-  // New accounts (no name yet) add their details after the OTP.
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [mobile, setMobile] = useState('');
-  const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
-  const [error, setError] = useState('');
-  // Shown only when the backend returns it (local/staging); production never does.
-  const [debugCode, setDebugCode] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
+  useEffect(() => {
+    if (modeParam !== 'select-role') return;
+    const session = getSession();
+    if (!session) {
+      setStep('email');
+      return;
+    }
+    let cancelled = false;
+    setBusy(true);
+    fetchMe()
+      .then((fetched) => {
+        if (cancelled) return;
+        setMe(fetched);
+        setEmail(fetched.email || session.email || '');
+        setName(fetched.display_name || '');
+        if (!fetched.profile_completed) {
+          setStep('details');
+        } else {
+          setStep('select-role');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setStep('email');
+      })
+      .finally(() => {
+        if (!cancelled) setBusy(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [modeParam]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
+
+  const navigateWithRole = async (currentMe: MeOut, chosenRole: BackendRole) => {
+    const { me: updatedMe, destination } = await activateRoleAndResolveDestination(
+      chosenRole,
+      normalizeRoles(currentMe.available_roles),
+    );
+    setMe(updatedMe);
+    if (chosenRole === 'BUYER' && next) {
+      router.replace(next);
+      return;
+    }
+    router.replace(destination);
+  };
 
   const requestCode = async (): Promise<boolean> => {
+    const trimmed = email.trim();
+    if (!EMAIL_RE.test(trimmed)) {
+      setError('Enter a valid email address.');
+      return false;
+    }
     setBusy(true);
-    setDebugCode(null);
+    setError('');
     try {
-      const res = await apiPost<OtpRequestOut>('/auth/otp/request', { phone: `+91${mobile}` });
-      setDebugCode(res?.debug_code ?? null);
+      await requestEmailOtp(trimmed);
+      setResendCooldown(DEFAULT_RESEND_COOLDOWN_SEC);
       return true;
-    } catch (err) {
-      setError(errorMessage(err, 'Could not send the OTP. Please try again.'));
+    } catch (e) {
+      if (isApiError(e, 'rate_limit')) {
+        setResendCooldown(e.retryAfter ?? DEFAULT_RESEND_COOLDOWN_SEC);
+      }
+      setError(errorMessage(e, 'Could not send OTP to this email.'));
       return false;
     } finally {
       setBusy(false);
@@ -108,124 +146,140 @@ function LoginForm() {
   const sendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (!/^[6-9]\d{9}$/.test(mobile)) {
-      setError('Enter a valid 10-digit mobile number');
+    const ok = await requestCode();
+    if (ok) {
+      setOtp(Array(OTP_LENGTH).fill(''));
+      setStep('otp');
+    }
+  };
+
+  const verifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = otp.join('');
+    if (code.length < OTP_LENGTH) {
+      setError('Enter the 6-digit verification code.');
       return;
     }
+    if (busy) return;
+    setBusy(true);
     setError('');
-    if (!(await requestCode())) return;
+    try {
+      const verifiedMe = await verifyEmailOtp(email.trim(), code);
+      setMe(verifiedMe);
+
+      if (!verifiedMe.profile_completed) {
+        setName(verifiedMe.display_name && verifiedMe.display_name !== email.trim() ? verifiedMe.display_name : '');
+        setMobile(verifiedMe.phone ? verifiedMe.phone.replace(/^\+91/, '').replace(/\D/g, '').slice(0, 10) : '');
+        setStep('details');
+        return;
+      }
+
+      const available = normalizeRoles(verifiedMe.available_roles);
+      if (available.length === 1) {
+        await navigateWithRole(verifiedMe, available[0]);
+        return;
+      }
+
+      setStep('select-role');
+    } catch (err) {
+      setError(errorMessage(err, 'Invalid or expired OTP. Please try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveDetails = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedName = name.trim();
+    const trimmedEmail = (me?.email || email).trim();
+    const digits = mobile.replace(/\D/g, '');
+    const fullPhone = `+91${digits}`;
+
+    if (!trimmedName) {
+      setError('Enter your full name.');
+      return;
+    }
+    if (!INDIAN_MOBILE_RE.test(fullPhone)) {
+      setError('Enter a valid 10-digit Indian mobile number starting with 6–9.');
+      return;
+    }
+    if (busy) return;
+
+    setBusy(true);
+    setError('');
+    try {
+      const registeredMe = await completeRegistration({
+        display_name: trimmedName,
+        email: trimmedEmail || null,
+        phone: fullPhone,
+        role: toBackendRole(regRole),
+      });
+      setMe(registeredMe);
+      setStep('select-role');
+    } catch (err) {
+      if (isApiError(err, 'conflict') && err.code === 'PHONE_ALREADY_REGISTERED') {
+        setError(err.detail || 'This mobile number is already registered with another account.');
+      } else {
+        setError(errorMessage(err, 'Could not complete registration. Please check your details.'));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSelectRole = async (chosenRole: BackendRole) => {
+    if (!me || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await navigateWithRole(me, chosenRole);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not switch to this role.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSwitchEmail = async () => {
+    setBusy(true);
+    await logoutSession();
+    setMe(null);
     setOtp(Array(OTP_LENGTH).fill(''));
-    setStep('otp');
-    setTimeout(() => otpRefs.current[0]?.focus(), 0);
+    setError('');
+    setBusy(false);
+    setStep('email');
   };
 
-  const changeOtp = (index: number, value: string) => {
-    const digit = value.replace(/\D/g, '').slice(-1);
-    const next = [...otp];
-    next[index] = digit;
-    setOtp(next);
-    if (digit && index < OTP_LENGTH - 1) otpRefs.current[index + 1]?.focus();
-  };
-
-  const otpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) otpRefs.current[index - 1]?.focus();
+  const changeOtp = (i: number, val: string) => {
+    const clean = val.replace(/\D/g, '');
+    const nextOtp = [...otp];
+    nextOtp[i] = clean.slice(-1);
+    setOtp(nextOtp);
+    if (clean && i < OTP_LENGTH - 1) otpRefs.current[i + 1]?.focus();
   };
 
   const pasteOtp = (e: React.ClipboardEvent) => {
     const digits = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LENGTH);
     if (!digits) return;
     e.preventDefault();
-    setOtp(Array.from({ length: OTP_LENGTH }, (_, i) => digits[i] ?? ''));
+    const nextOtp = Array(OTP_LENGTH).fill('');
+    digits.split('').forEach((d, idx) => {
+      nextOtp[idx] = d;
+    });
+    setOtp(nextOtp);
     otpRefs.current[Math.min(digits.length, OTP_LENGTH - 1)]?.focus();
   };
 
-  const verifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    const code = otp.join('');
-    if (code.length < OTP_LENGTH) {
-      setError('Enter the full 6-digit OTP.');
-      return;
-    }
-    setError('');
-    setBusy(true);
-    try {
-      const tok = await apiPost<TokenOut>('/auth/otp/verify', { phone: `+91${mobile}`, code });
-      saveSession({
-        token: tok.access_token,
-        userId: tok.user_id,
-        role: asBackendRole(tok.role),
-        displayName: '',
-        isAdmin: false,
-        expiresAt: Date.now() + tok.expires_in * 1000,
-      });
-      // Name and admin flag come from the backend's view of the account.
-      const me = await apiGet<MeOut>('/auth/me');
-      updateSession({ displayName: me.display_name, role: asBackendRole(me.role), isAdmin: me.is_admin });
-      // Role: the one the link asked for (?role=), else the account's current role on the backend.
-      const loginRole: LoginRole = roleParam ? role : fromBackendRole(me.role);
-      setRole(loginRole);
-      // First login (the account's name is still its phone number): collect name, email and role.
-      if (isPlaceholderName(me.display_name)) {
-        setName('');
-        setEmail(me.email ?? '');
-        setStep('details');
-        return;
-      }
-      await finishLogin(loginRole, { name: me.display_name, email: me.email ?? '' });
-    } catch (err) {
-      clearSession();
-      setError(
-        isApiError(err, 'login') ? 'Incorrect OTP. Please try again.' : errorMessage(err, 'Could not verify the OTP. Please try again.'),
-      );
-    } finally {
-      setBusy(false);
-    }
+  const otpKeyDown = (i: number, e: React.KeyboardEvent) => {
+    if (e.key === 'Backspace' && !otp[i] && i > 0) otpRefs.current[i - 1]?.focus();
   };
 
-
-  // Signs in as `asRole` and sends the user to the right place for that role.
-  const finishLogin = async (asRole: LoginRole, details: { name: string; email: string }) => {
-    // Sign in as the chosen role (same account, same OTP). Best effort:
-    // role-specific pages switch the role again on demand if this call fails.
-    await ensureRole(BACKEND_ROLE[asRole]).catch(() => undefined);
-    // Local profile is a UI cache for the existing pages (portal choice,
-    // header, plan screens); it never authorizes anything.
-    const profile = loginWithMobile(mobile, asRole);
-    if (!profile.name || !profile.email) {
-      saveProfile({ ...profile, name: profile.name || details.name, email: profile.email || details.email });
-    }
-    // Owner/dealer plan is checked against the backend before choosing the destination.
-    const dest = await afterLogin(asRole);
-    router.push(next ?? dest);
-  };
-
-  const saveDetails = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    const n = name.trim();
-    const em = email.trim();
-    if (n.length < 2) return setError('Enter your full name.');
-    // Email is optional; if given it must be a valid address.
-    if (em && !EMAIL_RE.test(em)) return setError('Enter a valid email address.');
-    setError('');
-    setBusy(true);
-    try {
-      const me = await apiPatch<MeOut>('/users/me', em ? { display_name: n, email: em } : { display_name: n });
-      updateSession({ displayName: me.display_name });
-      await finishLogin(role, { name: me.display_name, email: me.email ?? em });
-    } catch (err) {
-      setError(errorMessage(err, 'Could not save your details. Please try again.'));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const availableRoles = normalizeRoles(me?.available_roles);
 
   return (
     <div className="w-full max-w-4xl bg-white rounded-[32px] p-4 sm:p-6 md:p-8 shadow-2xl shadow-black/40 flex flex-col md:flex-row gap-6 md:gap-10 items-stretch border border-slate-800/20">
       {/* Left Column: Visual Brand Card in Website Navy with Cyan/Blue Glow */}
       <div className="bg-gradient-to-br from-sky-50 to-white border border-sky-100 text-slate-900 relative w-full md:w-[46%] rounded-[24px] overflow-hidden p-8 sm:p-10 flex flex-col justify-between min-h-[340px] md:min-h-[520px] select-none">
-        {/* Top Typography */}
         <div className="relative z-10">
           <span className="inline-block rounded-full bg-sky-500/15 border border-sky-400/20 px-3 py-1 text-[11px] font-semibold text-sky-600 tracking-wider uppercase backdrop-blur-xs mb-4">
             Restamp Marketplace
@@ -238,7 +292,6 @@ function LoginForm() {
           </p>
         </div>
 
-        {/* Ambient Glowing Vertical Light Pillars (Website Blue Palette) */}
         <div className="absolute inset-x-0 bottom-0 h-64 pointer-events-none overflow-hidden flex items-end justify-center">
           <div className="w-16 h-48 bg-gradient-to-t from-[#087ed9]/80 via-[#0284c7]/40 to-transparent blur-xl -translate-x-7" />
           <div className="w-20 h-56 bg-gradient-to-t from-[#38bdf8] via-[#087ed9]/60 to-transparent blur-lg opacity-90" />
@@ -246,7 +299,6 @@ function LoginForm() {
           <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#087ed9]/50 via-[#38bdf8]/20 to-transparent blur-2xl" />
         </div>
 
-        {/* Bottom Tag */}
         <div className="relative z-10 flex items-center justify-between text-[11px] text-slate-500">
           <span className="font-semibold tracking-wider uppercase text-slate-600">
             Verified Portal
@@ -257,7 +309,6 @@ function LoginForm() {
 
       {/* Right Column: Form */}
       <div className="w-full md:w-[54%] flex flex-col justify-center px-2 sm:px-4 py-2">
-        {/* Brand Logo & Back to Home */}
         <div className="mb-5 flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-2">
             <Image src="/restamp-logo.svg" alt="Restamp" width={149} height={40} className="h-10 w-auto" priority />
@@ -270,145 +321,61 @@ function LoginForm() {
           </Link>
         </div>
 
-        {step === 'mobile' ? (
-          <form onSubmit={sendOtp} className="space-y-4">
+        {step === 'email' ? (
+          <form onSubmit={sendOtp} noValidate className="space-y-4">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
                 Login
               </h1>
               <p className="mt-1 text-xs sm:text-sm text-slate-500">
-                Welcome to Restamp — Let&apos;s get started
+                Welcome to Restamp — Enter your email to receive a 6-digit verification code.
               </p>
             </div>
 
             <div className="pt-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Your mobile
-              </label>
-              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm focus-within:border-[#087ed9] transition shadow-2xs">
-                <Smartphone size={16} className="text-slate-400 shrink-0" />
-                <span className="text-slate-600 font-semibold">+91</span>
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  autoFocus
-                  placeholder="Enter 10-digit mobile number"
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                  className="w-full bg-transparent text-slate-900 font-medium outline-none placeholder:text-slate-400"
-                />
-              </div>
-            </div>
-
-            {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
-
-            <button
-              type="submit"
-              className="w-full rounded-xl bg-[#087ed9] hover:bg-[#0070c9] h-11 text-sm font-semibold text-white transition shadow-sm hover:shadow-md cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99]"
-            >
-              <span>Get OTP</span>
-              <ArrowRight size={16} />
-            </button>
-
-            <div className="pt-2 text-center text-xs text-slate-500">
-              Dont have an account?{' '}
-              <Link href="/login" className="font-semibold text-[#087ed9] hover:underline">
-                Create One
-              </Link>
-            </div>
-          </form>
-        ) : step === 'details' ? (
-          <form onSubmit={saveDetails} className="space-y-4">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Your details</h1>
-              <p className="mt-1 text-xs sm:text-sm text-slate-500">Tell us a little about you to finish setting up your account.</p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Full name</label>
-              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm focus-within:border-[#087ed9] transition shadow-2xs">
-                <UserRound size={16} className="text-slate-400 shrink-0" />
-                <input
-                  type="text"
-                  autoFocus
-                  autoComplete="name"
-                  placeholder="Enter your full name"
-                  value={name}
-                  maxLength={255}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-transparent text-slate-900 font-medium outline-none placeholder:text-slate-400"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Email <span className="font-normal text-slate-400">(optional)</span>
+              <label htmlFor="login-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Email address
               </label>
               <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm focus-within:border-[#087ed9] transition shadow-2xs">
                 <Mail size={16} className="text-slate-400 shrink-0" />
                 <input
+                  id="login-email"
                   type="email"
+                  autoFocus
                   autoComplete="email"
                   placeholder="name@example.com"
                   value={email}
-                  maxLength={255}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-transparent text-slate-900 font-medium outline-none placeholder:text-slate-400"
+                  disabled={busy}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (error) setError('');
+                  }}
+                  className="w-full bg-transparent text-slate-900 font-medium outline-none placeholder:text-slate-400 disabled:opacity-60"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">I am a</label>
-              <div role="radiogroup" aria-label="Choose your role" className="flex w-full rounded-full bg-slate-100 p-1">
-                {ROLE_TABS.map(({ key, label }) => {
-                  const on = role === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => setRole(key)}
-                      className={`flex-1 rounded-full px-2 py-2 text-[13px] font-semibold transition cursor-pointer ${
-                        on ? 'bg-white text-[#087ed9] shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
+            {error && <p role="alert" data-testid="login-error" className="text-xs text-red-600 font-medium">{error}</p>}
 
             <button
               type="submit"
               disabled={busy}
               className="w-full rounded-xl bg-[#087ed9] hover:bg-[#0070c9] h-11 text-sm font-semibold text-white transition shadow-sm hover:shadow-md cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <span>{busy ? 'Saving…' : 'Continue'}</span>
+              <span>{busy ? 'Sending code…' : 'Get OTP'}</span>
               <ArrowRight size={16} />
             </button>
           </form>
-        ) : (
-          <form onSubmit={verifyOtp} className="space-y-4">
+        ) : step === 'otp' ? (
+          <form onSubmit={verifyOtp} noValidate className="space-y-4">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
                 Verify OTP
               </h1>
               <p className="mt-1 text-xs sm:text-sm text-slate-500">
-                Enter the 6-digit code sent to <span className="font-semibold text-slate-800">+91 {mobile}</span>
+                Enter the 6-digit code sent to <span className="font-semibold text-slate-800">{email.trim()}</span>
               </p>
             </div>
-
-            {debugCode && (
-              <p className="rounded-xl bg-sky-50 border border-sky-100 px-3.5 py-2.5 text-center text-xs text-sky-900 font-medium">
-                Demo OTP: <span className="font-extrabold tracking-widest text-[#087ed9] ml-1">{debugCode}</span>
-              </p>
-            )}
 
             <div className="flex justify-between gap-2 pt-1" onPaste={pasteOtp}>
               {otp.map((digit, i) => (
@@ -420,49 +387,177 @@ function LoginForm() {
                   type="text"
                   inputMode="numeric"
                   maxLength={1}
+                  autoFocus={i === 0}
+                  disabled={busy}
                   aria-label={`OTP digit ${i + 1}`}
                   value={digit}
                   onChange={(e) => changeOtp(i, e.target.value)}
                   onKeyDown={(e) => otpKeyDown(i, e)}
-                  className="h-12 w-12 rounded-xl border border-slate-200 bg-slate-50 text-center text-lg font-bold text-slate-900 outline-none focus:border-[#087ed9] focus:bg-white transition"
+                  className="h-12 w-12 rounded-xl border border-slate-200 bg-slate-50 text-center text-lg font-bold text-slate-900 outline-none focus:border-[#087ed9] focus:bg-white transition disabled:opacity-60"
                 />
               ))}
             </div>
 
-            {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
+            {error && <p role="alert" data-testid="login-error" className="text-xs text-red-600 font-medium">{error}</p>}
 
             <button
               type="submit"
-              disabled={otp.join('').length < OTP_LENGTH}
+              disabled={busy || otp.join('').length < OTP_LENGTH}
               className="inline-flex items-center justify-center w-full rounded-xl bg-[#087ed9] hover:bg-[#0070c9] h-11 text-sm font-semibold text-white transition disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed shadow-sm"
             >
-              Verify &amp; Login
+              {busy ? 'Verifying…' : 'Verify & Continue'}
             </button>
 
             <div className="flex items-center justify-between text-xs pt-1">
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => {
-                  setStep('mobile');
+                  setStep('email');
                   setError('');
                 }}
-                className="flex items-center gap-1 text-slate-500 hover:text-slate-800 cursor-pointer font-medium"
+                className="flex items-center gap-1 text-slate-500 hover:text-slate-800 cursor-pointer font-medium disabled:opacity-50"
               >
-                <ArrowLeft size={13} /> Change number
+                <ArrowLeft size={13} /> Change email
               </button>
               <button
                 type="button"
+                disabled={busy || resendCooldown > 0}
                 onClick={async () => {
-                  setError('');
                   setOtp(Array(OTP_LENGTH).fill(''));
                   await requestCode();
                 }}
-                className="text-[#087ed9] hover:underline cursor-pointer font-semibold"
+                className="text-[#087ed9] hover:underline cursor-pointer font-semibold disabled:text-slate-400 disabled:no-underline disabled:cursor-not-allowed"
               >
-                Resend OTP
+                {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : 'Resend OTP'}
               </button>
             </div>
           </form>
+        ) : step === 'details' ? (
+          <form onSubmit={saveDetails} noValidate className="space-y-4">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                Complete registration
+              </h1>
+              <p className="mt-1 text-xs sm:text-sm text-slate-500">
+                Tell us a little about you to finish setting up your Restamp account.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="reg-name" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Full name
+              </label>
+              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm focus-within:border-[#087ed9] transition shadow-2xs">
+                <UserRound size={16} className="text-slate-400 shrink-0" />
+                <input
+                  id="reg-name"
+                  type="text"
+                  autoFocus
+                  autoComplete="name"
+                  placeholder="Enter your full name"
+                  value={name}
+                  maxLength={255}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (error) setError('');
+                  }}
+                  className="w-full bg-transparent text-slate-900 font-medium outline-none placeholder:text-slate-400"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="reg-mobile" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Mobile number <span className="font-normal text-red-500">*</span>
+              </label>
+              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm focus-within:border-[#087ed9] transition shadow-2xs">
+                <Smartphone size={16} className="text-slate-400 shrink-0" />
+                <span className="text-slate-600 font-semibold">+91</span>
+                <input
+                  id="reg-mobile"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  placeholder="Enter 10-digit mobile number"
+                  value={mobile}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
+                    if (error) setError('');
+                  }}
+                  className="w-full bg-transparent text-slate-900 font-medium outline-none placeholder:text-slate-400"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="reg-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Verified email
+              </label>
+              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm">
+                <Mail size={16} className="text-slate-400 shrink-0" />
+                <input
+                  id="reg-email"
+                  type="email"
+                  readOnly
+                  value={me?.email || email.trim()}
+                  className="w-full bg-transparent text-slate-600 font-medium outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">I am a</label>
+              <div role="radiogroup" aria-label="Choose your starting role" className="flex w-full rounded-full bg-slate-100 p-1">
+                {ROLE_TABS.map(({ key, label }) => {
+                  const on = regRole === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      disabled={busy}
+                      onClick={() => setRegRole(key)}
+                      className={`flex-1 rounded-full px-2 py-2 text-[13px] font-semibold transition cursor-pointer ${
+                        on ? 'bg-white text-[#087ed9] shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {error && <p role="alert" data-testid="login-error" className="text-xs text-red-600 font-medium">{error}</p>}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full rounded-xl bg-[#087ed9] hover:bg-[#0070c9] h-11 text-sm font-semibold text-white transition shadow-sm hover:shadow-md cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <span>{busy ? 'Saving…' : 'Continue'}</span>
+              <ArrowRight size={16} />
+            </button>
+          </form>
+        ) : (
+          <RoleSelector
+            roles={availableRoles}
+            currentRole={asRole(me?.role)}
+            busy={busy}
+            error={error}
+            subtitle={
+              me?.email
+                ? `Signed in as ${me.email}. Choose how you want to continue.`
+                : 'Select how you want to continue on Restamp.'
+            }
+            onSelectRole={handleSelectRole}
+            onSecondaryAction={handleSwitchEmail}
+            secondaryLabel="Use a different email"
+          />
         )}
 
         {/* Link to Administrator Console */}

@@ -1,28 +1,23 @@
 "use client";
 
-import { Suspense, useRef, useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Smartphone, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { useAdminAuth } from '@/context/admin-auth-context';
-
-const OTP_LENGTH = 6;
 
 function AdminLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect') || '/admin';
-  const { loginWithMobile, requestOtp, isAuthenticated, isLoading } = useAdminAuth();
-  // Shown only when the backend returns it (local development / staging); production never does.
-  const [debugCode, setDebugCode] = useState<string | null>(null);
+  const { loginWithEmail, isAuthenticated, isLoading } = useAdminAuth();
 
-  const [step, setStep] = useState<'mobile' | 'otp'>('mobile');
-  const [mobile, setMobile] = useState('');
-  const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
-  const [isVerifying, setIsVerifying] = useState(false);
-  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // If already authenticated, redirect to dashboard
   useEffect(() => {
@@ -31,70 +26,25 @@ function AdminLoginForm() {
     }
   }, [isAuthenticated, isLoading, router, redirectUrl]);
 
-  const sendOtp = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = mobile.replace(/\D/g, '');
-    if (!/^[6-9]\d{9}$/.test(clean)) {
-      setError('Enter a valid 10-digit registered mobile number');
+    if (isSubmitting) return;
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError('Enter a valid admin email address.');
+      return;
+    }
+    if (!password) {
+      setError('Enter your admin password.');
       return;
     }
     setError('');
-    setIsVerifying(true);
-    const res = await requestOtp(clean);
-    setIsVerifying(false);
-    if (res.error) {
-      setError(res.error);
-      return;
-    }
-    setDebugCode(res.debugCode);
-    setOtp(Array(OTP_LENGTH).fill(''));
-    setStep('otp');
-    setTimeout(() => otpRefs.current[0]?.focus(), 50);
-  };
-
-  const changeOtp = (index: number, value: string) => {
-    const digit = value.replace(/\D/g, '').slice(-1);
-    const next = [...otp];
-    next[index] = digit;
-    setOtp(next);
-    if (digit && index < OTP_LENGTH - 1) {
-      otpRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const otpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) {
-      otpRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const pasteOtp = (e: React.ClipboardEvent) => {
-    const digits = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LENGTH);
-    if (!digits) return;
-    e.preventDefault();
-    const newOtp = Array.from({ length: OTP_LENGTH }, (_, i) => digits[i] ?? '');
-    setOtp(newOtp);
-    otpRefs.current[Math.min(digits.length, OTP_LENGTH - 1)]?.focus();
-  };
-
-  const verifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isVerifying) return;
-    const code = otp.join('');
-    if (code.length !== OTP_LENGTH) {
-      setError('Enter the 6-digit OTP.');
-      return;
-    }
-
-    setIsVerifying(true);
-    setError('');
-
-    // Real OTP verify, then the server-side admin check (GET /admin/me).
-    const failure = await loginWithMobile(mobile.replace(/\D/g, ''), code);
+    setIsSubmitting(true);
+    const failure = await loginWithEmail(normalizedEmail, password);
     if (!failure) {
       router.push(redirectUrl);
     } else {
-      setIsVerifying(false);
+      setIsSubmitting(false);
       setError(failure);
     }
   };
@@ -154,116 +104,82 @@ function AdminLoginForm() {
           </Link>
         </div>
 
-        {step === 'mobile' ? (
-          <form onSubmit={sendOtp} className="space-y-4">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                Admin Sign In
-              </h1>
-              <p className="mt-1 text-xs sm:text-sm text-slate-500">
-                Welcome to Restamp — Authorized console authentication
-              </p>
-            </div>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+              Admin Sign In
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm text-slate-500">
+              Welcome to Restamp — Authorized console authentication
+            </p>
+          </div>
 
-            <div className="pt-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Registered admin mobile
+          <div className="pt-2 space-y-3.5">
+            <div>
+              <label htmlFor="admin-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Admin email address
               </label>
               <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm focus-within:border-[#087ed9] transition shadow-2xs">
-                <Smartphone size={16} className="text-slate-400 shrink-0" />
-                <span className="text-slate-600 font-semibold">+91</span>
+                <Mail size={16} className="text-slate-400 shrink-0" />
                 <input
-                  type="tel"
-                  inputMode="numeric"
+                  id="admin-email"
+                  data-testid="admin-login-email"
+                  type="email"
+                  autoComplete="email"
                   autoFocus
-                  placeholder="Enter 10-digit registered mobile"
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  placeholder="Enter authorized admin email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   className="w-full bg-transparent text-slate-900 font-medium outline-none placeholder:text-slate-400"
                 />
               </div>
             </div>
 
-            {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
-
-            <button
-              type="submit"
-              className="w-full rounded-xl bg-[#087ed9] hover:bg-[#0070c9] h-11 text-sm font-semibold text-white transition shadow-sm hover:shadow-md cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99]"
-            >
-              <span>Get Security OTP</span>
-              <ArrowRight size={16} />
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={verifyOtp} className="space-y-4">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                Verify Admin OTP
-              </h1>
-              <p className="mt-1 text-xs sm:text-sm text-slate-500">
-                Enter the 6-digit access OTP sent to <span className="font-semibold text-slate-800">+91 {mobile}</span>
-              </p>
-            </div>
-
-            {debugCode && (
-              <p className="rounded-xl bg-sky-50 border border-sky-100 px-3.5 py-2.5 text-center text-xs text-sky-900 font-medium">
-                Demo OTP: <span className="font-extrabold tracking-widest text-[#087ed9] ml-1">{debugCode}</span>
-              </p>
-            )}
-
-            <div className="flex justify-between gap-2 pt-1" onPaste={pasteOtp}>
-              {otp.map((digit, i) => (
+              <label htmlFor="admin-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Password
+              </label>
+              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm focus-within:border-[#087ed9] transition shadow-2xs">
+                <Lock size={16} className="text-slate-400 shrink-0" />
                 <input
-                  key={i}
-                  ref={(el) => {
-                    otpRefs.current[i] = el;
-                  }}
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={1}
-                  aria-label={`OTP digit ${i + 1}`}
-                  value={digit}
-                  onChange={(e) => changeOtp(i, e.target.value)}
-                  onKeyDown={(e) => otpKeyDown(i, e)}
-                  className="h-12 w-12 rounded-xl border border-slate-200 bg-slate-50 text-center text-lg font-bold text-slate-900 outline-none focus:border-[#087ed9] focus:bg-white transition"
+                  id="admin-password"
+                  data-testid="admin-login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  placeholder="Enter admin password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full bg-transparent text-slate-900 font-medium outline-none placeholder:text-slate-400"
                 />
-              ))}
+                <button
+                  type="button"
+                  data-testid="admin-login-toggle-password"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="text-slate-400 hover:text-slate-600 transition cursor-pointer shrink-0"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </div>
+          </div>
 
-            {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
+          {error && (
+            <p data-testid="admin-login-error" className="text-xs text-red-500 font-medium">
+              {error}
+            </p>
+          )}
 
-            <button
-              type="submit"
-              disabled={otp.join('').length < OTP_LENGTH || isVerifying}
-              className="inline-flex items-center justify-center w-full rounded-xl bg-[#087ed9] hover:bg-[#0070c9] h-11 text-sm font-semibold text-white transition disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed shadow-sm"
-            >
-              {isVerifying ? 'Authenticating...' : 'Verify & Open Console'}
-            </button>
-
-            <div className="flex items-center justify-between text-xs pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setStep('mobile');
-                  setError('');
-                }}
-                className="flex items-center gap-1 text-slate-500 hover:text-slate-800 cursor-pointer font-medium"
-              >
-                <ArrowLeft size={13} /> Change number
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setOtp(Array(OTP_LENGTH).fill(''));
-                  setError('');
-                }}
-                className="text-[#087ed9] hover:underline cursor-pointer font-semibold"
-              >
-                Resend OTP
-              </button>
-            </div>
-          </form>
-        )}
+          <button
+            type="submit"
+            data-testid="admin-login-submit"
+            disabled={isSubmitting}
+            className="w-full rounded-xl bg-[#087ed9] hover:bg-[#0070c9] h-11 text-sm font-semibold text-white transition shadow-sm hover:shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 active:scale-[0.99]"
+          >
+            <span>{isSubmitting ? 'Signing in...' : 'Login'}</span>
+            {!isSubmitting && <ArrowRight size={16} />}
+          </button>
+        </form>
 
         {/* Footer Link */}
         <div className="mt-8 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">

@@ -1,5 +1,12 @@
-import { useEffect, useState } from 'react';
-import { listCallEvents, listEnquiries, listViewed, type BuyerEnquiryItem } from '@/lib/api/buyer';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  listCallEvents,
+  listEnquiries,
+  listViewed,
+  listVisits,
+  type BuyerEnquiryItem,
+  type BuyerVisit,
+} from '@/lib/api/buyer';
 import { cardToProperty } from '@/lib/api/mappers';
 import { getSession } from '@/lib/api/session';
 import { errorMessage } from '@/lib/api/client';
@@ -11,10 +18,11 @@ export type ActivityDetails = {
   contactName: string;
   contactRole: string;
   contactPhone: string;
-  senderName?: string;
-  senderPhone?: string;
-  senderEmail?: string;
   message?: string;
+  enquiryId?: number;
+  messageCount?: number;
+  status?: string;
+  closingReason?: string | null;
 };
 
 export type Activity = {
@@ -24,124 +32,139 @@ export type Activity = {
   details?: ActivityDetails;
 };
 
-// Calls and messages keep full history; other types keep one entry per property
-const KEEP_HISTORY: ActivityType[] = ['call', 'message'];
-
-const KEY = 'restamp_activity';
-const EVENT = 'activity-change';
-const MAX_ENTRIES = 200;
-
-export function getActivity(): Activity[] {
-  try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as Activity[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-// Newest first
-export function logActivity(type: ActivityType, propertyId: number, details?: ActivityDetails) {
-  try {
-    const all = getActivity();
-    const rest = KEEP_HISTORY.includes(type)
-      ? all
-      : all.filter((a) => !(a.type === type && a.propertyId === propertyId));
-    const entry: Activity = { type, propertyId, at: new Date().toISOString(), details };
-    const next = [entry, ...rest].slice(0, MAX_ENTRIES);
-    localStorage.setItem(KEY, JSON.stringify(next));
-    window.dispatchEvent(new Event(EVENT));
-  } catch {}
-}
-
-export function useActivity() {
-  const [items, setItems] = useState<Activity[]>([]);
-
-  useEffect(() => {
-    const sync = () => setItems(getActivity());
-    sync();
-    window.addEventListener(EVENT, sync);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.removeEventListener(EVENT, sync);
-      window.removeEventListener('storage', sync);
-    };
-  }, []);
-
-  return items;
-}
-
-export function contactFor(property: {
-  builderName?: string;
-  postedBy?: string;
-  phoneNumber?: string;
-}): ActivityDetails {
-  return {
-    contactName: property.builderName || 'Skyline Properties',
-    contactRole: property.postedBy || 'Builder',
-    contactPhone: property.phoneNumber || '+91 98402 11234',
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Real buyer activity from the backend (the Activity page):
-//   Calls    -> GET /buyer/call-events  ("call button tapped" events)
-//   Messages -> GET /buyer/enquiries    (the buyer's enquiries and last message)
-//   Viewed   -> GET /buyer/viewed       (listings the buyer opened)
-// Only the signed-in account's own records are returned by the backend.
-// Owner phone numbers are not part of these responses (they are revealed only
-// through the audited contact endpoint), so contactPhone is left empty.
-// ---------------------------------------------------------------------------
-
 export type ActivityEntry = Activity & { property: Property };
+
+export type VisitEntry = {
+  id: number;
+  propertyId: number;
+  scheduledAt: string;
+  status: string;
+  initiator: string;
+  ownerName: string;
+  note: string | null;
+  actions: NonNullable<BuyerVisit['actions']>;
+  property: Property;
+};
+
+function cleanCover(url: string | null | undefined): string {
+  return url && /^https?:\/\//i.test(url) ? url : '';
+}
 
 function enquiryProperty(e: BuyerEnquiryItem): Property {
   const l = e.listing;
-  const cover = l.cover_image_url && /^https?:\/\//i.test(l.cover_image_url) ? l.cover_image_url : '';
   return {
     source: 'backend',
     id: e.property_listing_id,
     badge: '',
     name: l.title,
     price: l.price_display || '',
-    image: cover,
+    image: cleanCover(l.cover_image_url),
     locality: l.locality || undefined,
     city: l.city || undefined,
   };
 }
 
+function formatPriceRupees(paise: number, period: string): string {
+  const rupees = Math.round(paise / 100);
+  const main =
+    rupees >= 10_000_000
+      ? `₹${(rupees / 10_000_000).toFixed(2)} Cr`
+      : rupees >= 100_000
+      ? `₹${(rupees / 100_000).toFixed(2)} L`
+      : `₹${rupees.toLocaleString('en-IN')}`;
+  return period === 'MONTHLY' ? `${main}/mo` : main;
+}
+
+function visitProperty(v: BuyerVisit): Property {
+  const l = v.listing;
+  return {
+    source: 'backend',
+    id: v.property_listing_id,
+    badge: '',
+    name: l.title,
+    price: formatPriceRupees(l.price_paise, l.price_period),
+    image: cleanCover(l.cover_image_url),
+    locality: l.locality || undefined,
+    city: l.city || undefined,
+    propertyType: l.property_type || undefined,
+  };
+}
+
+/**
+ * Authoritative buyer activity for the Activity page:
+ * - Calls       -> GET /buyer/call-events   (actual call button taps)
+ * - Messages    -> GET /buyer/enquiries?has_messages=true (threads the buyer wrote in;
+ *                  the backend excludes the empty lead a contact reveal creates)
+ * - Site Visits -> GET /buyer/visits        (scheduled & proposed site visits)
+ * - Viewed      -> GET /buyer/viewed        (genuine property detail views)
+ */
 export function useBuyerActivity() {
   const [state, setState] = useState<{
     status: 'loading' | 'ready' | 'guest' | 'error';
     error: string;
     calls: ActivityEntry[];
     messages: ActivityEntry[];
+    visits: VisitEntry[];
     viewed: ActivityEntry[];
-  }>({ status: 'loading', error: '', calls: [], messages: [], viewed: [] });
+  }>({ status: 'loading', error: '', calls: [], messages: [], visits: [], viewed: [] });
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!getSession()) {
-      setState((s) => ({ ...s, status: 'guest' }));
-      return;
+      setState({ status: 'guest', error: '', calls: [], messages: [], visits: [], viewed: [] });
+      return () => undefined;
     }
     let cancelled = false;
-    Promise.all([listCallEvents(), listEnquiries(), listViewed()])
-      .then(([calls, enquiries, viewed]) => {
+    setState((s) => ({ ...s, status: s.calls.length || s.messages.length || s.visits.length || s.viewed.length ? s.status : 'loading', error: '' }));
+    Promise.all([listCallEvents(), listEnquiries(1, 100, { hasMessages: true }), listVisits(), listViewed()])
+      .then(([calls, enquiries, visits, viewed]) => {
         if (cancelled) return;
         setState({
           status: 'ready',
           error: '',
           calls: calls.items
             .filter((c) => c.listing)
-            .map((c) => ({ type: 'call', propertyId: c.property_listing_id, at: c.created_at, property: cardToProperty(c.listing!) })),
+            .map((c) => ({
+              type: 'call',
+              propertyId: c.property_listing_id,
+              at: c.created_at,
+              details: { contactName: 'Owner', contactRole: 'Owner', contactPhone: '' },
+              property: cardToProperty(c.listing!),
+            })),
           messages: enquiries.items.map((e) => ({
             type: 'message',
             propertyId: e.property_listing_id,
             at: e.last_message_at || e.created_at || '',
-            details: { contactName: 'Owner', contactRole: 'Owner', contactPhone: '', message: e.last_message || e.message || undefined },
+            details: {
+              contactName: 'Owner',
+              contactRole: 'Owner',
+              contactPhone: '',
+              message: e.last_message || e.message || undefined,
+              enquiryId: e.id,
+              messageCount: e.message_count ?? (e.message ? 1 : 0),
+              status: e.status,
+              closingReason: e.closing_reason,
+            },
             property: enquiryProperty(e),
           })),
-          viewed: viewed.items.map((v) => ({ type: 'viewed', propertyId: v.property_listing_id, at: v.viewed_at, property: cardToProperty(v.listing) })),
+          visits: visits.items.map((v) => ({
+            id: v.id,
+            propertyId: v.property_listing_id,
+            scheduledAt: v.scheduled_at,
+            status: v.status,
+            initiator: v.initiator,
+            ownerName: (v.owner_display_name || '').trim() || 'Owner',
+            note: v.note ?? null,
+            actions: v.actions ?? {},
+            property: visitProperty(v),
+          })),
+          viewed: viewed.items
+            .filter((v) => v.listing)
+            .map((v) => ({
+              type: 'viewed',
+              propertyId: v.property_listing_id,
+              at: v.viewed_at,
+              property: cardToProperty(v.listing),
+            })),
         });
       })
       .catch((e) => {
@@ -152,5 +175,15 @@ export function useBuyerActivity() {
     };
   }, []);
 
-  return state;
+  useEffect(() => {
+    const cleanup = load();
+    const onSession = () => void load();
+    window.addEventListener('restamp-session-change', onSession);
+    return () => {
+      cleanup();
+      window.removeEventListener('restamp-session-change', onSession);
+    };
+  }, [load]);
+
+  return { ...state, reload: load };
 }

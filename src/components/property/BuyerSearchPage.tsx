@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import {
   Search,
   RotateCcw,
@@ -43,26 +43,179 @@ const propertyTypes = [
   'Apartments',
   'Villas',
   'Plots',
+  'Land',
   'Commercial',
 ];
 
-const bhkOptions = [
-  { label: 'Any BHK', value: 'any' },
-  { label: '2 BHK', value: '2' },
-  { label: '3 BHK', value: '3' },
-  { label: '4+ BHK', value: '4' },
-];
+const BACKEND_TYPE_BY_UI: Record<string, ListingSearch['property_type']> = {
+  Home: 'HOME_VILLA',
+  Apartments: 'APARTMENT',
+  Villas: 'VILLA',
+  Plots: 'PLOT',
+  Land: 'AGRICULTURAL_LAND',
+  Commercial: 'COMMERCIAL',
+};
+
+const BACKEND_STATUS_BY_BADGE: Record<string, ListingSearch['construction_status']> = {
+  'Ready to Move': 'READY_TO_MOVE',
+  'Under Construction': 'UNDER_CONSTRUCTION',
+  'New Launch': 'NEW_LAUNCH',
+};
+
+const BACKEND_FURNISHING_BY_UI: Record<string, ListingSearch['furnishing']> = {
+  'Fully Furnished': 'FURNISHED',
+  'Semi-Furnished': 'SEMI_FURNISHED',
+  Unfurnished: 'UNFURNISHED',
+};
+
+function normalizeTypeParam(raw: string | null): string {
+  const v = (raw || '').trim().toLowerCase();
+  if (!v || v === 'all property types') return 'All property types';
+  if (v === 'apartment' || v === 'apartments') return 'Apartments';
+  if (v === 'villa' || v === 'villas') return 'Villas';
+  if (v === 'house' || v === 'home' || v === 'home_villa' || v === 'all residential') return 'Home';
+  if (v === 'plot' || v === 'plots') return 'Plots';
+  if (v === 'land' || v === 'agricultural_land') return 'Land';
+  if (v === 'commercial') return 'Commercial';
+  return 'All property types';
+}
+
+function normalizeStatusParam(raw: string | null): string[] {
+  const v = (raw || '').trim().toLowerCase();
+  if (!v) return [];
+  if (v === 'ready' || v === 'ready_to_move' || v === 'ready to move') return ['Ready to Move'];
+  if (v === 'ongoing' || v === 'under_construction' || v === 'under construction') return ['Under Construction'];
+  if (v === 'new' || v === 'new_launch' || v === 'new launch') return ['New Launch'];
+  return [];
+}
+
+function normalizeFurnishingParam(raw: string | null): string[] {
+  const v = (raw || '').trim().toLowerCase();
+  if (!v) return [];
+  if (v === 'furnished' || v === 'full' || v === 'fully furnished') return ['Fully Furnished'];
+  if (v === 'semi_furnished' || v === 'semi-furnished' || v === 'semi') return ['Semi-Furnished'];
+  if (v === 'unfurnished') return ['Unfurnished'];
+  return [];
+}
+
+function matchBudgetPreset(purpose: PurposeType, minPrice?: number, maxPrice?: number): string {
+  if (minPrice === undefined && maxPrice === undefined) return 'any';
+  if (purpose === 'Rent' || purpose === 'Lease') {
+    if (minPrice === undefined && maxPrice === 25000) return 'under-25k';
+    if (minPrice === 25000 && maxPrice === 50000) return '25k-50k';
+    if (minPrice === 50000 && maxPrice === 100000) return '50k-1l';
+    if (minPrice === 100000 && maxPrice === undefined) return 'above-1l';
+    if (minPrice === undefined && maxPrice === 30000) return 'under-30k';
+    if (minPrice === 30000 && maxPrice === 60000) return '30k-60k';
+    if (minPrice === 60000 && maxPrice === 150000) return '60k-1.5l';
+    if (minPrice === 150000 && maxPrice === undefined) return 'above-1.5l';
+  } else {
+    if (minPrice === undefined && maxPrice === 3000000) return 'under-30l';
+    if (minPrice === 3000000 && maxPrice === 5000000) return '30l-50l';
+    if (minPrice === 5000000 && maxPrice === 15000000) return '50l-1.5cr';
+    if (minPrice === 15000000 && maxPrice === undefined) return 'above-1.5cr';
+    if (minPrice === undefined && maxPrice === 5000000) return 'under-50l';
+    if (minPrice === 5000000 && maxPrice === 10000000) return '50l-1cr';
+    if (minPrice === 10000000 && maxPrice === 20000000) return '1cr-2cr';
+    if (minPrice === 20000000 && maxPrice === undefined) return 'above-2cr';
+    if (minPrice === undefined && maxPrice === 7500000) return 'under-75l';
+    if (minPrice === 7500000 && maxPrice === 12500000) return '75l-1.25cr';
+    if (minPrice === 12500000 && maxPrice === 20000000) return '1.25cr-2cr';
+    if (minPrice === 20000000 && maxPrice === 50000000) return '2cr-5cr';
+    if (minPrice === 50000000 && maxPrice === undefined) return 'above-5cr';
+  }
+  return 'any';
+}
+
+function budgetBoundsRupees(budget: string, customMin?: number, customMax?: number): { min?: number; max?: number } {
+  if (customMin !== undefined || customMax !== undefined) {
+    return { min: customMin, max: customMax };
+  }
+  const map: Record<string, { min?: number; max?: number }> = {
+    'under-30l': { max: 3000000 },
+    '30l-50l': { min: 3000000, max: 5000000 },
+    '50l-1.5cr': { min: 5000000, max: 15000000 },
+    'above-1.5cr': { min: 15000000 },
+    'under-50l': { max: 5000000 },
+    '50l-1cr': { min: 5000000, max: 10000000 },
+    '1cr-2cr': { min: 10000000, max: 20000000 },
+    'above-2cr': { min: 20000000 },
+    'under-75l': { max: 7500000 },
+    '75l-1.25cr': { min: 7500000, max: 12500000 },
+    '1.25cr-2cr': { min: 12500000, max: 20000000 },
+    '2cr-5cr': { min: 20000000, max: 50000000 },
+    'above-5cr': { min: 50000000 },
+    'under-25k': { max: 25000 },
+    '25k-50k': { min: 25000, max: 50000 },
+    '50k-1l': { min: 50000, max: 100000 },
+    'above-1l': { min: 100000 },
+    'under-30k': { max: 30000 },
+    '30k-60k': { min: 30000, max: 60000 },
+    '60k-1.5l': { min: 60000, max: 150000 },
+    'above-1.5l': { min: 150000 },
+  };
+  return map[budget] || {};
+}
+
+function parseUrlFilters(sp: { get: (key: string) => string | null }): FilterValues {
+  const purposeParam = sp.get('purpose');
+  const purpose: PurposeType =
+    purposeParam && ['Buy', 'Resale', 'Rent', 'Lease'].includes(purposeParam)
+      ? (purposeParam as PurposeType)
+      : 'Buy';
+  const rawLoc = sp.get('locality') || sp.get('city') || 'All Chennai';
+  const locality = rawLoc && rawLoc !== 'All cities' && rawLoc !== 'Chennai' ? rawLoc : 'All Chennai';
+  const rawBhk = (sp.get('bhk') || '').trim();
+  const bhk = rawBhk
+    ? rawBhk.split(',').map((b) => b.trim()).filter(Boolean)
+    : [];
+  const rawMin = sp.get('minPrice');
+  const rawMax = sp.get('maxPrice');
+  const minPrice = rawMin && Number.isFinite(Number(rawMin)) ? Number(rawMin) : undefined;
+  const maxPrice = rawMax && Number.isFinite(Number(rawMax)) ? Number(rawMax) : undefined;
+  const preset = matchBudgetPreset(purpose, minPrice, maxPrice);
+
+  return {
+    ...initialFilterValues,
+    purpose,
+    city: 'Chennai',
+    locality,
+    propertyType: normalizeTypeParam(sp.get('type')),
+    bhk,
+    budget: preset,
+    customMinPrice: preset === 'any' ? minPrice : undefined,
+    customMaxPrice: preset === 'any' ? maxPrice : undefined,
+    furnishing: normalizeFurnishingParam(sp.get('furnished')),
+    badges: normalizeStatusParam(sp.get('status')),
+  };
+}
 
 const buyBudgetOptions = [
   { label: 'Any budget', value: 'any' },
+  { label: 'Under ₹30 Lac', value: 'under-30l' },
+  { label: '₹30 Lac – ₹50 Lac', value: '30l-50l' },
+  { label: '₹50 Lac – ₹1.5 Cr', value: '50l-1.5cr' },
+  { label: 'Above ₹1.5 Cr', value: 'above-1.5cr' },
   { label: 'Under ₹75 Lac', value: 'under-75l' },
   { label: '₹75 Lac – ₹1.25 Cr', value: '75l-1.25cr' },
   { label: '₹1.25 Cr – ₹2 Cr', value: '1.25cr-2cr' },
   { label: 'Above ₹2 Cr', value: 'above-2cr' },
 ];
 
+const resaleBudgetOptions = [
+  { label: 'Any budget', value: 'any' },
+  { label: 'Under ₹50 Lac', value: 'under-50l' },
+  { label: '₹50 Lac – ₹1 Cr', value: '50l-1cr' },
+  { label: '₹1 Cr – ₹2 Cr', value: '1cr-2cr' },
+  { label: 'Above ₹2 Cr', value: 'above-2cr' },
+];
+
 const rentBudgetOptions = [
   { label: 'Any budget', value: 'any' },
+  { label: 'Under ₹25,000 /mo', value: 'under-25k' },
+  { label: '₹25,000 – ₹50,000 /mo', value: '25k-50k' },
+  { label: '₹50,000 – ₹1 Lac /mo', value: '50k-1l' },
+  { label: 'Above ₹1 Lac /mo', value: 'above-1l' },
   { label: 'Under ₹30,000 /mo', value: 'under-30k' },
   { label: '₹30,000 – ₹60,000 /mo', value: '30k-60k' },
   { label: '₹60,000 – ₹1.5 Lac /mo', value: '60k-1.5l' },
@@ -79,34 +232,14 @@ const sortOptions = [
 export default function BuyerSearchPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParamsKey = searchParams.toString();
 
   // Read initial params
   const initialQuery = searchParams.get('q') || '';
-  const initialLocality = searchParams.get('locality') || searchParams.get('city') || 'All Chennai';
-  const initialType = searchParams.get('type') || 'All property types';
-  const initialPurposeParam = searchParams.get('purpose');
-  const initialPurpose: PurposeType =
-    initialPurposeParam && ['Buy', 'Resale', 'Rent', 'Lease'].includes(initialPurposeParam)
-      ? (initialPurposeParam as PurposeType)
-      : 'Buy';
 
   // Core Unified Filter State - Focused 100% on Chennai
-  const [filterValues, setFilterValues] = useState<FilterValues>({
-    purpose: initialPurpose,
-    city: 'Chennai',
-    locality:
-      initialLocality && initialLocality !== 'All cities' && initialLocality !== 'Chennai'
-        ? initialLocality
-        : 'All Chennai',
-    propertyType: initialType === 'All residential' ? 'Home' : initialType,
-    bhk: [],
-    budget: 'any',
-    furnishing: [],
-    facing: [],
-    badges: [],
-    amenities: [],
-    verifiedOnly: false,
-  });
+  const [filterValues, setFilterValues] = useState<FilterValues>(() => parseUrlFilters(searchParams));
 
   // Backend properties state
   const [backendProperties, setBackendProperties] = useState<Property[]>([]);
@@ -134,48 +267,9 @@ export default function BuyerSearchPage() {
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const [recentSearches, setRecentSearches] = useState([
-    {
-      id: 1,
-      title: 'Alwarpet Royal Signature',
-      subtitle: 'Luxury Home · Chennai',
-      category: 'Home',
-      query: 'Alwarpet',
-      icon: 'home',
-    },
-    {
-      id: 2,
-      title: 'Velachery Urban Heights',
-      subtitle: 'Apartments · Chennai',
-      category: 'Apartments',
-      query: 'Velachery',
-      icon: 'building',
-    },
-    {
-      id: 3,
-      title: 'ECR Golden Coast Beach',
-      subtitle: 'Villas · Chennai',
-      category: 'Villas',
-      query: 'ECR',
-      icon: 'map-pin',
-    },
-    {
-      id: 4,
-      title: 'Guduvanchery Villa Plots',
-      subtitle: 'Plots · Chennai',
-      category: 'Plots',
-      query: 'Guduvanchery',
-      icon: 'map-pin',
-    },
-    {
-      id: 5,
-      title: 'Guindy Tech Pacific Hub',
-      subtitle: 'Commercial · Chennai',
-      category: 'Commercial',
-      query: 'Guindy',
-      icon: 'briefcase',
-    },
-  ]);
+  const [recentSearches, setRecentSearches] = useState<
+    Array<{ id: number; title: string; subtitle: string; category?: string; query: string; icon: string }>
+  >([]);
 
   // Click outside and Escape key listener
   useEffect(() => {
@@ -202,41 +296,59 @@ export default function BuyerSearchPage() {
     };
   }, []);
 
-  // Sync state if URL query changes
+  // Sync state whenever URL query params change (e.g. clicking Header mega menu links)
   useEffect(() => {
-    if (initialQuery) setSearchQuery(initialQuery);
-    if (initialLocality) {
-      const loc =
-        initialLocality !== 'All cities' && initialLocality !== 'Chennai'
-          ? initialLocality
-          : 'All Chennai';
-      setFilterValues((prev) => ({ ...prev, locality: loc, city: 'Chennai' }));
-    }
-    if (initialPurposeParam && ['Buy', 'Resale', 'Rent', 'Lease'].includes(initialPurposeParam)) {
-      setFilterValues((prev) => ({ ...prev, purpose: initialPurposeParam as PurposeType }));
-    }
-    if (initialType) {
-      setFilterValues((prev) => ({
-        ...prev,
-        propertyType: initialType === 'All residential' ? 'Home' : initialType,
-      }));
-    }
-  }, [initialQuery, initialLocality, initialPurposeParam, initialType]);
+    setSearchQuery(searchParams.get('q') || '');
+    setFilterValues(parseUrlFilters(searchParams));
+  }, [searchParamsKey, searchParams]);
 
   // Listings come only from the backend (GET /buyer/listings, public, verified + available only).
-  // Deal, locality, text and price sort are applied by the backend; the remaining
-  // filters (type groups, BHK, budget, ...) run on these real results below.
-  const backendLocality = filterValues.locality && filterValues.locality !== 'All Chennai' && filterValues.locality !== 'All localities'
-    ? filterValues.locality
-    : undefined;
+  const backendLocality =
+    filterValues.locality && filterValues.locality !== 'All Chennai' && filterValues.locality !== 'All localities'
+      ? filterValues.locality
+      : undefined;
   const backendQuery = searchQuery.trim() || undefined;
   const backendSort: ListingSearch['sort'] =
     selectedSort === 'price-asc' ? 'price_asc' : selectedSort === 'price-desc' ? 'price_desc' : 'relevance';
+  const backendPropertyType = BACKEND_TYPE_BY_UI[filterValues.propertyType];
+  const backendBounds = budgetBoundsRupees(filterValues.budget, filterValues.customMinPrice, filterValues.customMaxPrice);
+  const backendMinPricePaise = backendBounds.min !== undefined ? Math.round(backendBounds.min * 100) : undefined;
+  const backendMaxPricePaise = backendBounds.max !== undefined ? Math.round(backendBounds.max * 100) : undefined;
+  const backendBhkSingle = filterValues.bhk.length === 1 ? filterValues.bhk[0] : undefined;
+  const backendBedrooms =
+    backendBhkSingle && /^\d+$/.test(backendBhkSingle) && backendBhkSingle !== '5'
+      ? Number(backendBhkSingle)
+      : undefined;
+  const backendBedroomsMin =
+    backendBhkSingle === '4+'
+      ? 4
+      : backendBhkSingle === '5' || backendBhkSingle === '5+'
+      ? 5
+      : filterValues.bhk.length > 1
+      ? Math.min(...filterValues.bhk.map((b) => parseInt(b, 10)).filter(Number.isFinite))
+      : undefined;
+  const backendConstructionStatus =
+    filterValues.badges.length === 1 ? BACKEND_STATUS_BY_BADGE[filterValues.badges[0]] : undefined;
+  const backendFurnishing =
+    filterValues.furnishing.length === 1 ? BACKEND_FURNISHING_BY_UI[filterValues.furnishing[0]] : undefined;
+
   useEffect(() => {
     const controller = new AbortController();
     setIsLoadingProperties(true);
     searchListings(
-      { deal: DEAL_BY_PURPOSE[selectedPurpose], locality: backendLocality, q: backendQuery, sort: backendSort },
+      {
+        deal: DEAL_BY_PURPOSE[selectedPurpose],
+        property_type: backendPropertyType,
+        locality: backendLocality,
+        q: backendQuery,
+        bedrooms: backendBedrooms,
+        bedrooms_min: backendBedroomsMin,
+        min_price_paise: backendMinPricePaise,
+        max_price_paise: backendMaxPricePaise,
+        construction_status: backendConstructionStatus,
+        furnishing: backendFurnishing,
+        sort: backendSort,
+      },
       1,
       100,
       controller.signal,
@@ -252,18 +364,53 @@ export default function BuyerSearchPage() {
         toast.error(errorMessage(e, 'Could not load properties. Please try again.'));
       });
     return () => controller.abort();
-  }, [selectedPurpose, backendLocality, backendQuery, backendSort]);
+  }, [
+    selectedPurpose,
+    backendPropertyType,
+    backendLocality,
+    backendQuery,
+    backendBedrooms,
+    backendBedroomsMin,
+    backendMinPricePaise,
+    backendMaxPricePaise,
+    backendConstructionStatus,
+    backendFurnishing,
+    backendSort,
+  ]);
+
+  const baseRoute = pathname?.startsWith('/rent')
+    ? '/rent'
+    : pathname?.startsWith('/resale')
+    ? '/resale'
+    : '/buy';
 
   // Submit search query
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmed = searchQuery.trim();
+    if (trimmed) {
+      setRecentSearches((prev) => {
+        const deduped = prev.filter((item) => item.query.toLowerCase() !== trimmed.toLowerCase());
+        return [
+          {
+            id: Date.now(),
+            title: trimmed,
+            subtitle: `${selectedPurpose} in ${selectedLocality === 'All Chennai' ? 'Chennai' : selectedLocality}`,
+            query: trimmed,
+            icon: 'map-pin',
+          },
+          ...deduped,
+        ].slice(0, 5);
+      });
+    }
     const params = new URLSearchParams(searchParams.toString());
-    if (searchQuery.trim()) {
-      params.set('q', searchQuery.trim());
+    if (trimmed) {
+      params.set('q', trimmed);
     } else {
       params.delete('q');
     }
-    router.replace(`/buy?${params.toString()}`);
+    const qs = params.toString();
+    router.replace(qs ? `${baseRoute}?${qs}` : baseRoute);
   };
 
   // Filter helper setters
@@ -272,8 +419,30 @@ export default function BuyerSearchPage() {
       ...prev,
       purpose,
       budget: 'any',
+      customMinPrice: undefined,
+      customMaxPrice: undefined,
     }));
     const params = new URLSearchParams(searchParams.toString());
+    params.delete('minPrice');
+    params.delete('maxPrice');
+    if (purpose === 'Rent') {
+      params.delete('purpose');
+      const qs = params.toString();
+      router.replace(qs ? `/rent?${qs}` : '/rent');
+      return;
+    }
+    if (purpose === 'Resale') {
+      params.delete('purpose');
+      const qs = params.toString();
+      router.replace(qs ? `/resale?${qs}` : '/resale');
+      return;
+    }
+    if (purpose === 'Buy') {
+      params.delete('purpose');
+      const qs = params.toString();
+      router.replace(qs ? `/buy?${qs}` : '/buy');
+      return;
+    }
     params.set('purpose', purpose);
     router.replace(`/buy?${params.toString()}`);
   };
@@ -294,7 +463,12 @@ export default function BuyerSearchPage() {
   };
 
   const updateBudget = (budget: string) => {
-    setFilterValues((prev) => ({ ...prev, budget }));
+    setFilterValues((prev) => ({
+      ...prev,
+      budget,
+      customMinPrice: undefined,
+      customMaxPrice: undefined,
+    }));
   };
 
   // Reset all filters
@@ -305,7 +479,11 @@ export default function BuyerSearchPage() {
       ...initialFilterValues,
       purpose: filterValues.purpose,
     });
-    router.replace(`/buy?purpose=${filterValues.purpose}`);
+    if (baseRoute === '/rent' || baseRoute === '/resale' || filterValues.purpose === 'Buy') {
+      router.replace(baseRoute);
+    } else {
+      router.replace(`/buy?purpose=${filterValues.purpose}`);
+    }
   };
 
   const removeSingleFilter = (type: string, value?: string) => {
@@ -342,6 +520,8 @@ export default function BuyerSearchPage() {
   const activeBudgetOptions =
     filterValues.purpose === 'Rent' || filterValues.purpose === 'Lease'
       ? rentBudgetOptions
+      : filterValues.purpose === 'Resale'
+      ? resaleBudgetOptions
       : buyBudgetOptions;
 
   // Filter properties with full filter values + search query + sort
@@ -796,6 +976,7 @@ export default function BuyerSearchPage() {
                     <option value="2">2 BHK</option>
                     <option value="3">3 BHK</option>
                     <option value="4">4 BHK</option>
+                    <option value="4+">4+ BHK</option>
                     <option value="5">5+ BHK</option>
                     {filterValues.bhk.length > 1 && (
                       <option value="multi" disabled>
@@ -883,10 +1064,17 @@ export default function BuyerSearchPage() {
                   </span>
                 ))}
 
-                {filterValues.budget !== 'any' && (
+                {(filterValues.budget !== 'any' || filterValues.customMinPrice || filterValues.customMaxPrice) && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[#087ed9] border border-sky-200 font-medium">
                     <span>
-                      {activeBudgetOptions.find((b) => b.value === filterValues.budget)?.label || filterValues.budget}
+                      {activeBudgetOptions.find((b) => b.value === filterValues.budget)?.label ||
+                        (filterValues.customMinPrice && filterValues.customMaxPrice
+                          ? `₹${filterValues.customMinPrice.toLocaleString('en-IN')} – ₹${filterValues.customMaxPrice.toLocaleString('en-IN')}`
+                          : filterValues.customMinPrice
+                          ? `Above ₹${filterValues.customMinPrice.toLocaleString('en-IN')}`
+                          : filterValues.customMaxPrice
+                          ? `Under ₹${filterValues.customMaxPrice.toLocaleString('en-IN')}`
+                          : filterValues.budget)}
                     </span>
                     <button onClick={() => removeSingleFilter('budget')} className="hover:text-red-500 cursor-pointer">
                       <X size={12} />

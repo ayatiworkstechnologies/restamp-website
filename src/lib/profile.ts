@@ -1,6 +1,7 @@
-import { clearSession, getSession } from '@/lib/api/session';
+import { BackendRole, clearSession, getSession, Session } from '@/lib/api/session';
 
 export type Profile = {
+  userId?: number;
   mobile: string;
   role: 'buyer' | 'owner' | 'dealer';
   name: string;
@@ -11,22 +12,68 @@ export type Profile = {
 
 const KEY = 'restamp_profile';
 
+export function backendRoleToUi(role: BackendRole | null | undefined): 'buyer' | 'owner' | 'dealer' {
+  if (role === 'OWNER') return 'owner';
+  if (role === 'BROKER') return 'dealer';
+  return 'buyer';
+}
+
+function readStoredCityAndJoined(userId: number): { city: string; joinedAt: string } {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<Profile>;
+      if (parsed && (!parsed.userId || parsed.userId === userId)) {
+        return {
+          city: parsed.city || 'Chennai',
+          joinedAt: parsed.joinedAt || new Date().toISOString(),
+        };
+      }
+    }
+  } catch {}
+  return { city: 'Chennai', joinedAt: new Date().toISOString() };
+}
+
 /**
- * The signed-in user's local profile (UI details only; never authorization).
- * It counts only while this tab holds a valid backend session: once the JWT
- * expires, a request is refused with 401, or the user logs out, the site
- * shows the user as signed out. The stored profile itself is not deleted
- * here, because other tabs may still hold their own valid session
- * (sessions are per tab; the profile is shared).
+ * Derive the current user's profile from the active backend session, merged
+ * with non-sensitive local UI metadata (city). Never synthesizes a logged-in
+ * profile without a valid session or leaks a prior account's phone/email.
  */
 export function getProfile(): Profile | null {
   try {
-    if (!getSession()) return null;
+    const session = getSession();
+    if (!session) return null;
     const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as Profile) : null;
+    const cached = raw ? (JSON.parse(raw) as Partial<Profile>) : null;
+    const sameUser = cached && (!cached.userId || cached.userId === session.userId);
+    const meta = readStoredCityAndJoined(session.userId);
+    return {
+      userId: session.userId,
+      mobile: session.phone || '',
+      role: backendRoleToUi(session.role),
+      name: session.displayName || (sameUser && cached?.name) || '',
+      email: session.email || (sameUser && cached?.email) || '',
+      city: meta.city,
+      joinedAt: meta.joinedAt,
+    };
   } catch {
     return null;
   }
+}
+
+export function syncProfileFromSession(session: Session): Profile {
+  const meta = readStoredCityAndJoined(session.userId);
+  const profile: Profile = {
+    userId: session.userId,
+    mobile: session.phone || '',
+    role: backendRoleToUi(session.role),
+    name: session.displayName || '',
+    email: session.email || '',
+    city: meta.city,
+    joinedAt: meta.joinedAt,
+  };
+  saveProfile(profile);
+  return profile;
 }
 
 // Keep every profile listener (header, dashboards) in step with the backend
@@ -51,6 +98,14 @@ export function saveProfile(profile: Profile) {
   } catch {}
 }
 
+export function formatPhoneDisplay(phone: string | null | undefined): string {
+  const raw = (phone || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('+91') && raw.length > 3) return `+91 ${raw.slice(3).trim()}`;
+  if (/^\d{10}$/.test(raw)) return `+91 ${raw}`;
+  return raw;
+}
+
 // Every logout path calls this, so it also ends the backend session.
 export function clearProfile() {
   clearSession();
@@ -58,16 +113,4 @@ export function clearProfile() {
     localStorage.removeItem(KEY);
     window.dispatchEvent(new Event('profile-change'));
   } catch {}
-}
-
-// Logging in again with the same number keeps the saved details
-export function loginWithMobile(mobile: string, role: string): Profile {
-  const existing = getProfile();
-  const validRole = role === 'owner' || role === 'dealer' ? role : 'buyer';
-  const profile: Profile =
-    existing && existing.mobile === mobile
-      ? { ...existing, role: role ? validRole : existing.role }
-      : { mobile, role: validRole, name: '', email: '', city: 'Chennai', joinedAt: new Date().toISOString() };
-  saveProfile(profile);
-  return profile;
 }

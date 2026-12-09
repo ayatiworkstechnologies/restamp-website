@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { getProfile, saveProfile, type Profile } from '@/lib/profile';
+import { formatPhoneDisplay, getProfile, saveProfile, type Profile } from '@/lib/profile';
 import { apiPatch, errorMessage } from '@/lib/api/client';
 import { getSession, isPlaceholderName, updateSession } from '@/lib/api/session';
 import { toast } from '@/lib/notify';
-import { getSubscription, type OwnerSubscription } from '@/lib/ownerPlan';
+import { useBackendOwnerSubscription } from '@/lib/ownerPlan';
 import { card, shortDate } from '../ui';
 import {
   User,
@@ -30,7 +30,8 @@ const roleOptions: { value: Profile['role']; label: string }[] = [
 
 export default function OwnerProfilePage() {
   const [me, setMe] = useState<Profile | null>(null);
-  const [sub, setSub] = useState<OwnerSubscription | null>(null);
+  const plan = useBackendOwnerSubscription();
+  const sub = plan.state === 'ready' ? plan.sub : null;
   const [saved, setSaved] = useState(false);
 
   const [saving, setSaving] = useState(false);
@@ -40,7 +41,6 @@ export default function OwnerProfilePage() {
     // The name is the backend account's display name (GET /auth/me at login), unless it is still the phone number.
     const backendName = getSession()?.displayName;
     setMe(profile && backendName && !isPlaceholderName(backendName) ? { ...profile, name: backendName } : profile);
-    setSub(getSubscription());
   }, []);
 
   if (!me) return null;
@@ -181,7 +181,7 @@ export default function OwnerProfilePage() {
 
               <Field label="Mobile number (Verified)" icon={Smartphone}>
                 <input
-                  value={`+91 ${me.mobile}`}
+                  value={formatPhoneDisplay(me.mobile) || 'Not added'}
                   disabled
                   className="w-full bg-transparent text-sm text-slate-500 outline-none cursor-not-allowed"
                 />

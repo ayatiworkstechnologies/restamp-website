@@ -3,28 +3,37 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { AdminSession, AdminAuthContextType } from '@/types/admin-auth';
-import { apiGet, apiPost, errorMessage, isApiError } from '@/lib/api/client';
+import { apiPost, errorMessage, isApiError } from '@/lib/api/client';
 import { clearSession, getSession, saveSession } from '@/lib/api/session';
 import { getAdminMe, type AdminMe } from '@/lib/api/admin';
 
 /**
  * Admin sign-in on the real backend:
- *   POST /auth/otp/request -> POST /auth/otp/verify (JWT, per-tab session) -> GET /admin/me.
- * Admin rights exist only if GET /admin/me succeeds (admin_accounts row checked
- * server-side). A 403 means "not an admin": the session is cleared and access
- * refused. On load the stored session is re-confirmed with GET /admin/me, so an
- * expired, revoked or suspended account is signed out. No preset admins, no demo OTP.
+ *   POST /admin/auth/login ({ email, password }) -> Admin JWT (per-tab session) -> GET /admin/me.
+ * Only s.roshan0202@gmail.com is authorized; backend enforces email + scrypt password +
+ * admin_access JWT claims on every /admin/* request. On load the stored session is
+ * re-confirmed with GET /admin/me.
  */
+
+const AUTHORIZED_ADMIN_EMAIL = 's.roshan0202@gmail.com';
 
 const AdminAuthContext = createContext<AdminAuthContextType | undefined>(undefined);
 
-type TokenOut = { access_token: string; user_id: number; role: string | null; expires_in: number };
+type AdminLoginOut = {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  user_id: number;
+  admin_role: string;
+  role_label: string;
+  permissions: string[];
+};
 
-function toAdminSession(me: AdminMe): AdminSession {
+function toAdminSession(me: AdminMe, email = ''): AdminSession {
   return {
     id: String(me.user_id),
     name: me.display_name,
-    email: '',
+    email,
     mobile: '',
     role: me.role_label,
     adminRole: me.admin_role,
@@ -46,7 +55,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      setAdmin(toAdminSession(await getAdminMe()));
+      setAdmin(toAdminSession(await getAdminMe(), getSession()?.email || ''));
     } catch (e) {
       // 401 already cleared the session in the API client; 403 = not (or no longer) an admin.
       if (isApiError(e, 'denied')) clearSession();
@@ -65,36 +74,39 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('restamp-session-change', onSession);
   }, [confirm]);
 
-  const requestOtp = useCallback(async (mobile: string) => {
-    try {
-      const res = await apiPost<{ debug_code?: string | null }>('/auth/otp/request', { phone: `+91${mobile}` });
-      return { error: null, debugCode: res.debug_code || null };
-    } catch (e) {
-      return { error: errorMessage(e, 'Could not send the OTP. Please try again.'), debugCode: null };
+  const loginWithEmail = useCallback(async (email: string, password: string): Promise<string | null> => {
+    const normalized = email.trim().toLowerCase();
+    if (!normalized) {
+      return 'Enter your admin email address.';
     }
-  }, []);
-
-  const loginWithMobile = useCallback(async (mobile: string, otp: string): Promise<string | null> => {
+    if (normalized !== AUTHORIZED_ADMIN_EMAIL) {
+      return 'This email is not authorized for admin access.';
+    }
+    if (!password) {
+      return 'Enter your password.';
+    }
     try {
-      const tok = await apiPost<TokenOut>('/auth/otp/verify', { phone: `+91${mobile}`, code: otp });
+      const tok = await apiPost<AdminLoginOut>('/admin/auth/login', { email: normalized, password }, false);
       saveSession({
         token: tok.access_token,
         userId: tok.user_id,
         role: null,
         displayName: '',
+        email: normalized,
         isAdmin: false,
         expiresAt: Date.now() + tok.expires_in * 1000,
       });
     } catch (e) {
       clearSession();
-      return isApiError(e, 'login') ? 'Incorrect OTP. Please try again.' : errorMessage(e, 'Could not verify the OTP.');
+      if (isApiError(e, 'denied')) return 'This email is not authorized for admin access.';
+      if (isApiError(e, 'login')) return 'Invalid email or password.';
+      return errorMessage(e, 'Could not sign in. Please try again.');
     }
     try {
       const me = await getAdminMe();
-      const meUser = await apiGet<{ display_name: string; role: string | null }>('/auth/me').catch(() => null);
       const s = getSession();
-      if (s) saveSession({ ...s, isAdmin: true, displayName: meUser?.display_name || me.display_name, role: (meUser?.role as 'BUYER' | 'OWNER' | 'BROKER' | null) ?? null });
-      setAdmin(toAdminSession(me));
+      if (s) saveSession({ ...s, isAdmin: true, displayName: me.display_name, email: normalized, role: null });
+      setAdmin(toAdminSession(me, normalized));
       return null;
     } catch (e) {
       clearSession();
@@ -114,7 +126,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   return (
-    <AdminAuthContext.Provider value={{ admin, isAuthenticated: !!admin, isLoading, loginWithMobile, requestOtp, hasPermission, logout }}>
+    <AdminAuthContext.Provider value={{ admin, isAuthenticated: !!admin, isLoading, loginWithEmail, hasPermission, logout }}>
       {children}
     </AdminAuthContext.Provider>
   );

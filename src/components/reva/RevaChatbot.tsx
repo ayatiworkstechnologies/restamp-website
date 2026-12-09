@@ -641,10 +641,17 @@ export function RevaChatbot() {
 }
 
 function ListingBody({ p }: { p: Property }) {
+  const imageSrc = typeof p.image === 'string' && p.image.trim().length > 0 ? p.image.trim() : null;
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={p.image} alt="" className="h-[96px] w-full bg-slate-200 object-cover" loading="lazy" />
+      {imageSrc ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={imageSrc} alt="" className="h-[96px] w-full bg-slate-200 object-cover" loading="lazy" />
+      ) : (
+        <div aria-label="No photo available" className="flex h-[96px] w-full items-center justify-center bg-slate-200 text-xs text-slate-400">
+          No photo
+        </div>
+      )}
       <div className="p-2.5">
         <div className="truncate text-[13px] font-bold text-[#2563EB]">{p.price}</div>
         <div className="truncate text-[12.5px] font-semibold text-slate-900">{p.name}</div>

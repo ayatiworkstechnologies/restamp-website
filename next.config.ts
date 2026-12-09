@@ -1,7 +1,11 @@
 import type { NextConfig } from 'next';
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
 import path from 'path';
 
-const nextConfig: NextConfig = {
+const nextConfig = (phase: string): NextConfig => ({
+  // Isolate dev cache from production builds so concurrent `next dev` and `next build`
+  // never overwrite each other's webpack-runtime chunk manifest.
+  distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next',
   outputFileTracingRoot: path.resolve(__dirname),
   // 75 is the Next.js default; 85 is used by the homepage hero banners.
   images: { qualities: [75, 85] },
@@ -26,11 +30,8 @@ const nextConfig: NextConfig = {
       { source: '/agent', destination: '/dealer', permanent: true },
       { source: '/agent/:path*', destination: '/dealer/:path*', permanent: true },
       { source: '/admin-dashboard/users/agents', destination: '/admin-dashboard/users/dealers', permanent: true },
-      {
-        source: '/resale',
-        destination: '/buy?purpose=Resale',
-        permanent: false,
-      },
+      // Owner Studio's old profile URL: Owners now use the canonical account Profile.
+      { source: '/owner/dashboard/profile', destination: '/profile', permanent: false },
       {
         source: '/lease',
         destination: '/buy?purpose=Lease',
@@ -63,6 +64,6 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-};
+});
 
 export default nextConfig;

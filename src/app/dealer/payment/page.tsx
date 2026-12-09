@@ -1,96 +1,155 @@
 "use client";
 
-import { errorMessage as apiErrorMessage } from '@/lib/api/client';
-import { useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
-import { getProfile } from '@/lib/profile';
+import DealerPinSelector from '@/components/dealer/DealerPinSelector';
+import { fetchMe } from '@/lib/api/auth';
+import { errorMessage as apiErrorMessage, isApiError } from '@/lib/api/client';
 import {
-  activateAgentPlanViaBypass,
-  useLocationPackages,
-  PLACEHOLDER_PACKAGE,
-  getDraftPackage,
-  activateDealerPackage,
-  hasActiveDealerSubscription,
-  DEALER_PROMO_CODES,
-  calculateDealerPackageBill,
-  pincodePackage,
-  type DealerPincodePlanId,
-  type LocationPackage,
-} from '@/lib/dealerPlan';
+  completeDealerPinActivation,
+  getBrokerPricing,
+  getPaymentConfig,
+  type BrokerPinPricingItem,
+  type DealerPinActivationResult,
+  type PaymentConfigOut,
+} from '@/lib/api/subscriptions';
 import {
-  ShieldCheck,
-  CreditCard,
-  Smartphone,
-  Building,
-  CheckCircle2,
-  Check,
-  Lock,
-  ArrowRight,
-  ArrowLeft,
-  Tag,
+  fetchAgentLocationGroups,
+  formatAreaPinLabel,
+  isDealerPinGroupSelectable,
+  MAX_DEALER_PINCODES,
+  type AgentLocationGroup,
+} from '@/lib/agentLocations';
+import { syncDealerSubscription } from '@/lib/dealerPlan';
+import { getProfile, type Profile } from '@/lib/profile';
+import {
   AlertTriangle,
-  RotateCcw,
-  Sparkles,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Lock,
   MapPin,
-  Clock,
-  Download,
+  RefreshCw,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 
-type PaymentMethod = 'upi' | 'card' | 'netbanking';
-type PaymentState = 'idle' | 'processing' | 'success' | 'failed' | 'cancelled';
+type DurationDays = 30 | 60;
+
+function createIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `dk_${crypto.randomUUID()}`;
+  }
+  return `dk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function formatPaise(paise: number): string {
+  const rupees = paise / 100;
+  return `₹${rupees.toLocaleString('en-IN', {
+    minimumFractionDigits: rupees % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
 
 export default function DealerPaymentPage() {
   const router = useRouter();
 
-  // Authentication check
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfigOut | null>(null);
+  const [configError, setConfigError] = useState<string | null>(null);
 
-  // Selected package and locations from draft
-  // Live admin-managed price list; checkout always charges the current price.
-  const locationPackages = useLocationPackages();
-  const [pkgId, setPkgId] = useState<string>('');
-  const [rateId, setRateId] = useState<DealerPincodePlanId | undefined>(undefined);
-  const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
-  // Per-pincode plan: price = rate × pincodes chosen (see /pricing).
-  const pkg: LocationPackage = rateId
-    ? pincodePackage(rateId, selectedLocations.length, locationPackages)
-    : locationPackages.find((p) => p.id === pkgId) ??
-      locationPackages.find((p) => p.popular) ??
-      locationPackages[0] ??
-      PLACEHOLDER_PACKAGE;
+  // Backend Dealer PIN-code group catalogue (112 PIN groups; include_status=true)
+  const [groups, setGroups] = useState<AgentLocationGroup[]>([]);
+  const [groupsLoading, setGroupsLoading] = useState(true);
+  const [groupsError, setGroupsError] = useState<string | null>(null);
 
-  // Promo code & discount
-  const [promoCode, setPromoCode] = useState('');
-  const [discount, setDiscount] = useState(0);
-  const [promoMessage, setPromoMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // Backend authoritative per-area pricing (GET /broker/pricing; Rs 200 / Rs 300 today)
+  const [pricingItems, setPricingItems] = useState<BrokerPinPricingItem[]>([]);
+  const [pricingLoading, setPricingLoading] = useState(true);
+  const [pricingError, setPricingError] = useState<string | null>(null);
 
-  // Payment method selection
-  const [method, setMethod] = useState<PaymentMethod>('upi');
-  const [upiApp, setUpiApp] = useState('Google Pay');
-  const [upiId, setUpiId] = useState('');
+  // Selection state
+  const [durationDays, setDurationDays] = useState<DurationDays>(30);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
-  // Card fields
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardHolder, setCardHolder] = useState('');
-  const [expiry, setExpiry] = useState('');
-  const [cvv, setCvv] = useState('');
-
-  // Net banking bank
-  const [selectedBank, setSelectedBank] = useState('HDFC Bank');
-
-  // Payment submission state
-  const [paymentState, setPaymentState] = useState<PaymentState>('idle');
+  // Payment execution & confirmation state
+  const [paymentState, setPaymentState] = useState<'idle' | 'processing' | 'success'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
-  const [paymentResult, setPaymentResult] = useState<any>(null);
-  const [redirectCountdown, setRedirectCountdown] = useState(10);
+  const [successResult, setSuccessResult] = useState<{
+    result: DealerPinActivationResult;
+    locations: string[];
+  } | null>(null);
 
-  // Duplicate charge protection flag & idempotency key
   const isSubmittingRef = useRef(false);
-  const idempotencyKeyRef = useRef<string>(`IDEMP_${Date.now()}_${Math.random()}`);
+  const idempotencyKeyRef = useRef(createIdempotencyKey());
+
+  const loadLocations = useCallback(async () => {
+    setGroupsLoading(true);
+    setGroupsError(null);
+    try {
+      const valid = await fetchAgentLocationGroups(true, true);
+      setGroups(valid);
+      // Drop any previously selected IDs that are no longer selectable
+      const selectableSet = new Set(
+        valid.filter(isDealerPinGroupSelectable).map((g) => g.id).filter((id): id is number => id != null),
+      );
+      // "Renew" links pass ?renew=<group ids>; preselect those still purchasable.
+      const renew = typeof window !== 'undefined'
+        ? (new URLSearchParams(window.location.search).get('renew') || '')
+            .split(',')
+            .map((x) => Number(x))
+            .filter((x) => Number.isInteger(x) && selectableSet.has(x))
+        : [];
+      if (renew.length) setSelectedIds((prev) => Array.from(new Set([...prev, ...renew])));
+      setSelectedIds((prev) => prev.filter((id) => selectableSet.has(id)));
+      return valid;
+    } catch (e) {
+      setGroupsError(apiErrorMessage(e, 'Could not load available PIN-code groups. Please retry.'));
+      return null;
+    } finally {
+      setGroupsLoading(false);
+    }
+  }, []);
+
+  const loadPricing = useCallback(async () => {
+    setPricingLoading(true);
+    setPricingError(null);
+    try {
+      const res = await getBrokerPricing();
+      const valid = (res?.items || []).filter(
+        (i) =>
+          (i.duration_days === 30 || i.duration_days === 60) &&
+          i.is_active !== false &&
+          typeof i.price_per_pin_paise === 'number' &&
+          i.price_per_pin_paise > 0,
+      );
+      if (!valid.some((i) => i.duration_days === 30) || !valid.some((i) => i.duration_days === 60)) {
+        setPricingItems([]);
+        setPricingError('Dealer pricing is currently unavailable. Please retry.');
+      } else {
+        setPricingItems(valid);
+      }
+    } catch (e) {
+      setPricingItems([]);
+      setPricingError(apiErrorMessage(e, 'Could not load Dealer pricing. Please retry.'));
+    } finally {
+      setPricingLoading(false);
+    }
+  }, []);
+
+  const loadPaymentConfig = useCallback(async () => {
+    setConfigError(null);
+    try {
+      const cfg = await getPaymentConfig();
+      setPaymentConfig(cfg);
+    } catch (e) {
+      setPaymentConfig(null);
+      setConfigError(apiErrorMessage(e, 'Could not load payment gateway configuration.'));
+    }
+  }, []);
 
   useEffect(() => {
     const me = getProfile();
@@ -99,163 +158,144 @@ export default function DealerPaymentPage() {
       return;
     }
     setProfile(me);
+    void Promise.all([loadLocations(), loadPricing(), loadPaymentConfig()]);
+  }, [router, loadLocations, loadPricing, loadPaymentConfig]);
 
-    // Retrieve draft selection
-    const draft = getDraftPackage();
-    if (draft) {
-      setPkgId(draft.packageId);
-      setRateId(draft.rateId);
-      if (draft.selectedLocations && draft.selectedLocations.length > 0) {
-        setSelectedLocations(draft.selectedLocations);
+  const price30 = useMemo(
+    () => pricingItems.find((i) => i.duration_days === 30)?.price_per_pin_paise ?? null,
+    [pricingItems],
+  );
+  const price60 = useMemo(
+    () => pricingItems.find((i) => i.duration_days === 60)?.price_per_pin_paise ?? null,
+    [pricingItems],
+  );
+  const activeUnitPricePaise = durationDays === 60 ? price60 : price30;
+  const pricingReady = price30 != null && price60 != null && !pricingLoading && !pricingError;
+
+  const selectedGroups = useMemo(() => {
+    const byId = new Map(groups.filter((g) => g.id != null).map((g) => [g.id as number, g]));
+    return selectedIds.map((id) => byId.get(id)).filter((g): g is AgentLocationGroup => Boolean(g));
+  }, [groups, selectedIds]);
+
+  const totalPaise = activeUnitPricePaise != null ? selectedIds.length * activeUnitPricePaise : null;
+
+  const gatewayReady = Boolean(
+    paymentConfig &&
+      (paymentConfig.bypass_enabled === true ||
+        (paymentConfig.provider === 'razorpay' && Boolean(paymentConfig.razorpay_key_id))),
+  );
+
+  const canPay =
+    paymentState === 'idle' &&
+    pricingReady &&
+    gatewayReady &&
+    selectedIds.length > 0 &&
+    !groupsLoading;
+
+  const handleToggleGroup = (groupId: number) => {
+    setErrorMessage('');
+    const grp = groups.find((g) => g.id === groupId);
+    if (!grp || !isDealerPinGroupSelectable(grp)) return;
+    setSelectedIds((prev) => {
+      let next = prev;
+      if (prev.includes(groupId)) {
+        next = prev.filter((id) => id !== groupId);
+      } else if (prev.length < MAX_DEALER_PINCODES) {
+        next = [...prev, groupId];
       }
-    }
-  }, [router]);
+      if (next !== prev) idempotencyKeyRef.current = createIdempotencyKey();
+      return next;
+    });
+  };
 
-  // Auto redirect countdown on success
-  useEffect(() => {
-    if (paymentState !== 'success') return;
-    if (redirectCountdown <= 0) {
-      router.push('/dealer/dashboard');
+  const handleSelectDuration = (next: DurationDays) => {
+    if (next !== durationDays) {
+      setDurationDays(next);
+      setErrorMessage('');
+      idempotencyKeyRef.current = createIdempotencyKey();
+    }
+  };
+
+  const handleProcessPayment = async () => {
+    if (isSubmittingRef.current || paymentState !== 'idle') return;
+    if (!pricingReady) {
+      setErrorMessage('Authoritative Dealer pricing is unavailable right now. Please retry.');
       return;
     }
-    const timer = setInterval(() => {
-      setRedirectCountdown((prev) => prev - 1);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [paymentState, redirectCountdown, router]);
-
-  // Apply Promo
-  const handleApplyPromo = () => {
-    const clean = promoCode.trim().toUpperCase();
-    if (DEALER_PROMO_CODES[clean]) {
-      const discountValue = DEALER_PROMO_CODES[clean];
-      setDiscount(discountValue);
-      setPromoMessage({
-        ok: true,
-        text: `Promo code ${clean} applied! You saved ₹${discountValue}.00.`,
-      });
-    } else {
-      setDiscount(0);
-      setPromoMessage({
-        ok: false,
-        text: 'Invalid promo code. Try PARTNER500, RERAPRO, or GROWTH300.',
-      });
+    if (selectedIds.length === 0) {
+      setErrorMessage('Please select at least one PIN-code group to continue.');
+      return;
     }
-  };
-
-  // Bill calculations
-  const bill = calculateDealerPackageBill(pkg, discount);
-
-  // Card formatting
-  const handleCardNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
-    const formatted = digits.match(/.{1,4}/g)?.join(' ') || digits;
-    setCardNumber(formatted);
-  };
-
-  const handleExpiryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    let clean = e.target.value.replace(/\D/g, '').slice(0, 4);
-    if (clean.length >= 2) {
-      clean = clean.slice(0, 2) + '/' + clean.slice(2);
-    }
-    setExpiry(clean);
-  };
-
-  // Trigger payment execution
-  const handleProcessPayment = () => {
-    // Prevent duplicate activation / double charges
-    if (isSubmittingRef.current || paymentState === 'processing') return;
-    if (!pkg.id) {
-      setErrorMessage('Plans are still loading. Please try again in a moment.');
+    if (!gatewayReady) {
+      setErrorMessage('Online payment is unavailable right now. You can skip for now and continue to your dashboard.');
       return;
     }
 
-    // TEMPORARY payment bypass: online payment is not connected yet, so Continue activates the
-    // plan on the backend without payment (recorded as BYPASS, never as paid) and allocates the
-    // chosen localities. No card or UPI details are needed or sent.
     isSubmittingRef.current = true;
     setErrorMessage('');
     setPaymentState('processing');
-    activateAgentPlanViaBypass(pkg, selectedLocations)
-      .then(({ allocation }: Awaited<ReturnType<typeof activateAgentPlanViaBypass>>) => {
-        const notes = [
-          allocation.error,
-          allocation.unmatched.length ? `Not recognised: ${allocation.unmatched.join(', ')}` : '',
-          allocation.unavailable.length ? `Not available yet: ${allocation.unavailable.join(', ')}` : '',
-        ].filter(Boolean);
-        setPaymentResult({ paymentRecord: { transactionRef: 'Not paid (payment bypass)', id: '—' }, notes });
-        if (notes.length) console.warn('Dealer plan activated with notes:', notes.join(' · '));
-        // Plan confirmed: go straight to the Dealer Console.
-        router.push('/dealer/dashboard');
-      })
-      .catch((err: unknown) => {
+
+    try {
+      // Revalidate selected PIN group availability against the backend before checkout
+      const validLatest = await fetchAgentLocationGroups(true, true);
+      setGroups(validLatest);
+      const selectableIds = new Set(
+        validLatest.filter(isDealerPinGroupSelectable).map((g) => g.id).filter((id): id is number => id != null),
+      );
+      const blockedSelected = selectedIds.filter((id) => !selectableIds.has(id));
+      if (blockedSelected.length > 0) {
+        const nextSelected = selectedIds.filter((id) => selectableIds.has(id));
+        setSelectedIds(nextSelected);
         setPaymentState('idle');
-        setErrorMessage(apiErrorMessage(err, 'Could not activate the plan. Please try again.'));
-      })
-      .finally(() => {
-        isSubmittingRef.current = false;
-      });
-    return;
-
-    // Validate based on payment method
-    if (method === 'upi') {
-      if (upiId && !/^[\w.-]{2,}@[a-zA-Z]{2,}$/.test(upiId.trim())) {
-        setErrorMessage('Please enter a valid UPI VPA (e.g. dealer@okhdfcbank)');
+        setErrorMessage(
+          'One or more selected PIN-code groups are already active or no longer available. Selection has been updated; please review before paying.',
+        );
         return;
       }
-    } else if (method === 'card') {
-      const cleanDigits = cardNumber.replace(/\D/g, '');
-      if (cleanDigits.length < 15) {
-        setErrorMessage('Please enter a valid 16-digit card number');
-        return;
-      }
-      if (!cardHolder.trim()) {
-        setErrorMessage('Please enter the name printed on the card');
-        return;
-      }
-      if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) {
-        setErrorMessage('Please enter expiry date as MM/YY');
-        return;
-      }
-      if (cvv.length < 3) {
-        setErrorMessage('Please enter a valid 3-digit CVV');
-        return;
-      }
-    }
 
-    setErrorMessage('');
-    setPaymentState('processing');
-    isSubmittingRef.current = true;
+      const labelsSnapshot = selectedGroups.map((g) => formatAreaPinLabel(g));
 
-    // Process payment and activate subscription
-    setTimeout(() => {
-
-      // Simulated success: no gateway is integrated, so the payment is recorded as unverified (see PAYMENTS.md)
-      const methodLabel =
-        method === 'upi'
-          ? `UPI (${upiId ? upiId.trim() : upiApp})`
-          : method === 'card'
-          ? `Card (•••• ${cardNumber.replace(/\D/g, '').slice(-4)})`
-          : `Net Banking (${selectedBank})`;
-
-      const result = activateDealerPackage(pkg, selectedLocations, {
-        total: bill.total,
-        amount: bill.basePrice,
-        discount: bill.discount,
-        gst: bill.gst,
-        promoCode: discount ? promoCode.trim().toUpperCase() : undefined,
-        method: methodLabel,
-        dealerMobile: profile?.mobile,
-        dealerName: profile?.name || 'Verified Dealer',
-        firmName: 'Royal Realty Associates',
-        reraNumber: 'TN/DEALER/0491/2023',
+      const result = await completeDealerPinActivation({
+        durationDays,
+        groupIds: selectedIds,
         idempotencyKey: idempotencyKeyRef.current,
+        prefill: {
+          name: profile?.name || undefined,
+          email: profile?.email || undefined,
+          contact: profile?.mobile || undefined,
+        },
       });
 
-      isSubmittingRef.current = false;
-      setPaymentResult(result);
+      // Refresh authoritative backend plan, purchased locations, and auth/me
+      await Promise.all([syncDealerSubscription(), fetchMe().catch(() => null)]);
+      idempotencyKeyRef.current = createIdempotencyKey();
+      setSuccessResult({ result, locations: labelsSnapshot });
       setPaymentState('success');
-    }, 1600);
+    } catch (err: unknown) {
+      setPaymentState('idle');
+      const code = (err as { code?: string })?.code;
+      if (code === 'PAYMENT_CANCELLED') {
+        setErrorMessage('Payment was cancelled. No amount was charged.');
+      } else if (isApiError(err) && err.status === 409) {
+        setErrorMessage(
+          apiErrorMessage(
+            err,
+            'One or more selected locations already have an active subscription on your account.',
+          ),
+        );
+        void loadLocations();
+      } else if (isApiError(err) && (err.status === 401 || err.status === 403)) {
+        setErrorMessage(apiErrorMessage(err, 'Please sign in as a Dealer to complete activation.'));
+      } else if (isApiError(err) && err.status === 429) {
+        setErrorMessage('Too many payment requests. Please wait a moment and try again.');
+      } else {
+        setErrorMessage(
+          apiErrorMessage(err, err instanceof Error ? err.message : 'Could not complete activation. Please try again.'),
+        );
+      }
+    } finally {
+      isSubmittingRef.current = false;
+    }
   };
 
   return (
@@ -270,11 +310,6 @@ export default function DealerPaymentPage() {
               <span>1. Dealer Verification</span>
             </span>
             <span className="text-slate-300">&rarr;</span>
-            <span className="flex items-center gap-1.5 text-emerald-600">
-              <CheckCircle2 size={16} className="text-emerald-500" />
-              <span>2. Package &amp; Locations</span>
-            </span>
-            <span className="text-slate-300">&rarr;</span>
             <span
               className={`flex items-center gap-1.5 ${
                 paymentState === 'success'
@@ -286,549 +321,346 @@ export default function DealerPaymentPage() {
                 <CheckCircle2 size={16} className="text-emerald-500" />
               ) : (
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#087ed9] text-white text-[11px]">
-                  3
+                  2
                 </span>
               )}
-              <span>3. Payment Confirmation</span>
+              <span>2. Select Locations &amp; Pay</span>
             </span>
             <span className="text-slate-300">&rarr;</span>
             <span
               className={`flex items-center gap-1.5 ${
                 paymentState === 'success'
-                  ? 'text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200'
+                  ? 'text-[#087ed9] bg-sky-50 px-3 py-1 rounded-full border border-sky-200'
                   : 'text-slate-400'
               }`}
             >
               <span
                 className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${
-                  paymentState === 'success'
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-200 text-slate-600'
+                  paymentState === 'success' ? 'bg-[#087ed9] text-white' : 'bg-slate-200 text-slate-600'
                 }`}
               >
-                4
+                3
               </span>
-              <span>4. Dealer Portal</span>
+              <span>3. Dealer Portal</span>
             </span>
           </div>
 
           {/* Heading */}
-          {paymentState !== 'success' && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <Link
-                  href="/pricing"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-[#087ed9] transition mb-2"
-                >
-                  <ArrowLeft size={14} /> Back to Package Selection
-                </Link>
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
-                  Secure Syndicate Payment
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                  Activate your {pkg.name} subscription across {selectedLocations.length} chosen micro-markets.
-                </p>
-              </div>
-
-              {/* Security Badge */}
-              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 rounded-full self-start sm:self-auto">
-                <ShieldCheck size={16} className="text-emerald-600" />
-                <span>256-Bit Encrypted Payment Desk</span>
-              </div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <Link
+                href="/login?mode=select-role"
+                data-testid="dealer-payment-back-btn"
+                className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-[#087ed9] transition mb-2"
+              >
+                <ArrowLeft size={14} /> Back to Role Selection
+              </Link>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                Activate Dealer Area Coverage
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                Choose your areas and subscription duration{profile?.name ? ` for ${profile.name}` : ''}.
+              </p>
             </div>
-          )}
 
-          {/* SUCCESS STATE - 2 Column Split Layout matching Reference Mockup */}
-          {paymentState === 'success' && paymentResult && (
-            <div className="max-w-4xl mx-auto bg-white rounded-[32px] sm:rounded-[36px] shadow-2xl shadow-slate-200/80 border border-slate-100 p-6 sm:p-9 lg:p-10 animate-fadeIn">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-                {/* LEFT COLUMN: Confirmation Icon, Heading, Buttons & Auto-Redirect */}
-                <div className="md:col-span-6 flex flex-col justify-between items-center text-center px-2 sm:px-4 py-2">
-                  <div className="w-full flex flex-col items-center">
-                    {/* Glowing Circular Success Icon */}
-                    <div className="relative mb-6">
-                      <div className="w-20 h-20 rounded-full bg-emerald-100/70 flex items-center justify-center shadow-inner">
-                        <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#10b981] flex items-center justify-center text-white shadow-lg shadow-emerald-500/30">
-                          <Check className="w-7 h-7 sm:w-8 sm:h-8 text-white stroke-[3.2]" />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Verified Badge */}
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200/80 mb-3 inline-flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Plan Active · Payment Not Taken
-                    </span>
-
-                    {/* Headline */}
-                    <h2 className="text-2xl sm:text-[26px] font-extrabold text-slate-900 tracking-tight leading-snug">
-                      Welcome to Restamp Dealer Hub!
-                    </h2>
-
-                    {/* Subtitle / Description */}
-                    <p className="text-xs sm:text-sm text-slate-500 mt-2.5 max-w-xs mx-auto leading-relaxed">
-                      Your <strong className="text-slate-800 font-semibold">{pkg.name}</strong> subscription has been successfully activated.
-                    </p>
-                  </div>
-
-                  {/* Buttons & Countdown */}
-                  <div className="w-full max-w-xs space-y-3 mt-8">
-                    {/* Primary Button */}
-                    <Link
-                      href="/dealer/dashboard"
-                      className="w-full py-3.5 px-6 rounded-2xl bg-[#005f3e] hover:bg-[#004e33] text-white font-bold text-sm tracking-wide transition duration-150 shadow-md shadow-emerald-950/10 flex items-center justify-center gap-2"
-                    >
-                      <span>Open Dealer Console Now</span>
-                      <ArrowRight size={16} />
-                    </Link>
-
-                    {/* Secondary Button */}
-                    <Link
-                      href="/pricing"
-                      className="w-full py-3.5 px-6 rounded-2xl bg-[#f3f4f6] hover:bg-slate-200/80 text-slate-700 font-semibold text-sm transition duration-150 flex items-center justify-center"
-                    >
-                      <span>View Chennai Micro-Markets</span>
-                    </Link>
-
-                    {/* Auto Redirect Banner */}
-                    <div className="pt-2 text-[11px] sm:text-xs text-slate-500 flex items-center justify-center gap-1.5">
-                      <Clock size={13} className="text-emerald-600 animate-spin" />
-                      <span>
-                        Redirecting to your Dealer Portal in{' '}
-                        <strong className="text-slate-800 font-bold">{redirectCountdown} seconds...</strong>
-                      </span>
-                    </div>
-                  </div>
+            {paymentState !== 'success' && (
+              <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 rounded-full">
+                  <ShieldCheck size={16} className="text-emerald-600" />
+                  <span>Backend-Verified Activation</span>
                 </div>
-
-                {/* RIGHT COLUMN: Payment Summary Soft-Gray Card */}
-                <div className="md:col-span-6 bg-[#f8f9fa] rounded-[24px] sm:rounded-[28px] p-6 sm:p-7 border border-slate-200/60 flex flex-col justify-between relative text-left">
-                  {/* Top-Right Close Button */}
-                  <Link
-                    href="/dealer/dashboard"
-                    className="absolute top-5 right-5 text-slate-400 hover:text-slate-700 transition p-1.5 rounded-full hover:bg-slate-200/60"
-                    title="Close"
-                  >
-                    <X size={16} />
-                  </Link>
-
-                  <div>
-                    {/* Header */}
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight mb-4">
-                      Payment Summary
-                    </h3>
-
-                    {/* Subscriber & Tier Metadata */}
-                    <div className="space-y-3.5 mb-5">
-                      <div>
-                        <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">
-                          Subscriber
-                        </span>
-                        <span className="text-xs sm:text-sm font-semibold text-slate-900 mt-0.5 block">
-                          {profile?.name || 'Verified Dealer'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">
-                          Subscribed Tier
-                        </span>
-                        <span className="text-xs sm:text-sm font-semibold text-slate-900 mt-0.5 block">
-                          {pkg.name} ({pkg.badge})
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Inner White Card with Rows & Dividers */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-4.5 space-y-2.5 shadow-xs">
-                      <div className="flex items-center justify-between text-xs py-1 border-b border-slate-100">
-                        <span className="text-slate-500">Transaction ID:</span>
-                        <span className="font-mono font-bold text-slate-800 text-[11px] sm:text-xs">
-                          {paymentResult.paymentRecord.transactionRef}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs py-1 border-b border-slate-100">
-                        <span className="text-slate-500">Payment Reference:</span>
-                        <span className="font-mono font-bold text-slate-800 text-[11px] sm:text-xs">
-                          {paymentResult.paymentRecord.id}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs py-1 border-b border-slate-100">
-                        <span className="text-slate-500">Active Micro-Markets:</span>
-                        <span className="font-bold text-[#087ed9] text-[11px] sm:text-xs">
-                          {selectedLocations.length} Locations Activated
-                          {paymentResult.notes?.length ? ` · ${paymentResult.notes.join(' · ')}` : ''}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs py-1">
-                        <span className="text-slate-500">Syndication Access:</span>
-                        <span className="font-semibold text-slate-700 text-[11px] sm:text-xs">
-                          90 Days Full Access
-                        </span>
-                      </div>
-                      <div className="pt-2 border-t border-slate-100 flex justify-end">
-                        <span className="text-xs font-bold text-[#059669]">
-                          Total {selectedLocations.length} Micro-Markets
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Bill Breakdown Rows */}
-                    <div className="mt-4 space-y-1.5 text-xs">
-                      <div className="flex justify-between text-slate-600">
-                        <span>Base Subscription</span>
-                        <span className="font-semibold text-slate-900">
-                          ₹{bill.basePrice.toLocaleString('en-IN')}
-                        </span>
-                      </div>
-                      {bill.discount > 0 && (
-                        <div className="flex justify-between text-emerald-600 font-medium">
-                          <span>Promo Discount</span>
-                          <span>- ₹{bill.discount.toLocaleString('en-IN')}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Bottom Right Amount Paid */}
-                  <div className="mt-6 pt-4 border-t border-slate-200/80 flex flex-col items-end text-right">
-                    <span className="text-xs font-semibold text-[#059669] tracking-wider uppercase">
-                      Amount Paid
-                    </span>
-                    <span className="text-2xl sm:text-3xl font-extrabold text-[#059669] tracking-tight mt-0.5">
-                      ₹{bill.total.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* MAIN CHECKOUT FORM (when not in success state) */}
-          {paymentState !== 'success' && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              {/* LEFT 7 COLS: PAYMENT METHODS */}
-              <div className="lg:col-span-7 bg-white rounded-[32px] p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
-                <div>
-                  <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
-                    Select Payment Gateway
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Choose your preferred payment method. An invoice is generated automatically.
-                  </p>
-                </div>
-
-                {/* Gateway Tabs */}
-                <div className="grid grid-cols-3 gap-2.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMethod('upi');
-                      setErrorMessage('');
-                    }}
-                    className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                      method === 'upi'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <Smartphone size={16} className={method === 'upi' ? 'text-[#087ed9]' : ''} />
-                    <span>UPI / QR</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMethod('card');
-                      setErrorMessage('');
-                    }}
-                    className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                      method === 'card'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <CreditCard size={16} className={method === 'card' ? 'text-[#087ed9]' : ''} />
-                    <span>Card</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMethod('netbanking');
-                      setErrorMessage('');
-                    }}
-                    className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                      method === 'netbanking'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <Building size={16} className={method === 'netbanking' ? 'text-[#087ed9]' : ''} />
-                    <span>Net Banking</span>
-                  </button>
-                </div>
-
-                {/* TAB 1: UPI */}
-                {method === 'upi' && (
-                  <div className="space-y-4 pt-2">
-                    <p className="text-xs font-bold text-slate-700">Choose Instant UPI App:</p>
-                    <div className="grid grid-cols-3 gap-3">
-                      {['Google Pay', 'PhonePe', 'Paytm'].map((app) => (
-                        <div
-                          key={app}
-                          onClick={() => setUpiApp(app)}
-                          className={`p-3 rounded-xl border text-center transition cursor-pointer text-xs font-bold ${
-                            upiApp === app
-                              ? 'border-[#087ed9] bg-sky-50 text-[#087ed9] ring-2 ring-[#087ed9]/20'
-                              : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
-                          }`}
-                        >
-                          {app}
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="pt-2">
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Or Enter UPI ID / VPA
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. yourname@okhdfcbank"
-                        value={upiId}
-                        onChange={(e) => setUpiId(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:border-[#087ed9] outline-none transition"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {/* TAB 2: CREDIT / DEBIT CARD */}
-                {method === 'card' && (
-                  <div className="space-y-3.5 pt-2">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Card Number</label>
-                      <input
-                        type="text"
-                        maxLength={19}
-                        placeholder="4532 •••• •••• 8892"
-                        value={cardNumber}
-                        onChange={handleCardNumberChange}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-xs sm:text-sm font-mono font-medium text-slate-800 placeholder:text-slate-400 focus:border-[#087ed9] outline-none transition"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Cardholder Name</label>
-                      <input
-                        type="text"
-                        placeholder="Name as printed on card"
-                        value={cardHolder}
-                        onChange={(e) => setCardHolder(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:border-[#087ed9] outline-none transition"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">Expiry (MM/YY)</label>
-                        <input
-                          type="text"
-                          maxLength={5}
-                          placeholder="MM/YY"
-                          value={expiry}
-                          onChange={handleExpiryChange}
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-xs sm:text-sm font-mono font-medium text-slate-800 placeholder:text-slate-400 focus:border-[#087ed9] outline-none transition"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">CVV / CVC</label>
-                        <input
-                          type="password"
-                          maxLength={4}
-                          placeholder="•••"
-                          value={cvv}
-                          onChange={(e) => setCvv(e.target.value.replace(/\D/g, ''))}
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-xs sm:text-sm font-mono font-medium text-slate-800 placeholder:text-slate-400 focus:border-[#087ed9] outline-none transition"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* TAB 3: NET BANKING */}
-                {method === 'netbanking' && (
-                  <div className="space-y-3 pt-2">
-                    <p className="text-xs font-bold text-slate-700">Popular Indian Commercial Banks:</p>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {['HDFC Bank', 'ICICI Bank', 'State Bank of India', 'Axis Bank', 'Kotak Mahindra'].map(
-                        (bank) => (
-                          <div
-                            key={bank}
-                            onClick={() => setSelectedBank(bank)}
-                            className={`p-3 rounded-xl border text-xs font-bold transition cursor-pointer flex items-center justify-between ${
-                              selectedBank === bank
-                                ? 'border-[#087ed9] bg-sky-50 text-[#087ed9]'
-                                : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
-                            }`}
-                          >
-                            <span>{bank}</span>
-                            {selectedBank === bank && <Check size={14} />}
-                          </div>
-                        )
-                      )}
-                    </div>
-                  </div>
-                )}
-
-
-
-                {/* Errors & Status Warnings */}
-                {errorMessage && (
-                  <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-center gap-2.5 text-xs font-semibold text-rose-800 animate-fadeIn">
-                    <AlertTriangle size={16} className="text-rose-600 shrink-0" />
-                    <span>{errorMessage}</span>
-                  </div>
-                )}
-
-                {/* Submit Action Button */}
                 <button
                   type="button"
-                  onClick={handleProcessPayment}
-                  disabled={paymentState === 'processing'}
-                  className="w-full h-11 rounded-2xl bg-[#087ed9] hover:bg-sky-600 disabled:opacity-50 text-white font-extrabold text-sm transition shadow-lg hover:shadow-sky-500/25 active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+                  data-testid="dealer-payment-skip-btn"
+                  onClick={() => router.push('/dealer/dashboard')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 h-9 text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                 >
-                  {paymentState === 'processing' ? (
-                    <div className="flex items-center gap-2">
-                      <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Verifying with Banking Network...</span>
-                    </div>
-                  ) : (
-                    <>
-                      <Lock size={16} />
-                      <span>Continue</span>
-                    </>
-                  )}
+                  Skip for now <ArrowRight size={14} />
                 </button>
+              </div>
+            )}
+          </div>
 
-                <p className="text-[11px] text-center text-slate-400">
-                  By clicking Pay, you agree to Restamp RERA compliance terms. Duplicate charges are automatically blocked.
+          {/* SUCCESS CONFIRMATION STATE */}
+          {paymentState === 'success' && successResult ? (
+            <section
+              data-testid="dealer-payment-success"
+              className="mx-auto max-w-2xl rounded-[32px] border border-emerald-200 bg-white p-8 shadow-sm text-center space-y-5"
+            >
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                <CheckCircle2 size={36} />
+              </div>
+              <div>
+                <h2 className="text-2xl font-extrabold text-slate-900">
+                  Dealer Locations Activated
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Your {successResult.result.durationDays}-day subscription for {successResult.locations.length}{' '}
+                  {successResult.locations.length === 1 ? 'area' : 'areas'} is now active.
                 </p>
               </div>
 
-              {/* RIGHT 5 COLS: ORDER BREAKDOWN & LOCATIONS */}
-              <div className="lg:col-span-5 space-y-6">
+              <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 text-left text-xs space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Amount</span>
+                  <span className="font-bold text-slate-900">
+                    {formatPaise(successResult.result.amountPaise)}
+                  </span>
+                </div>
+                {successResult.result.transactionId && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Transaction ID</span>
+                    <span className="font-mono font-semibold text-slate-800">
+                      {successResult.result.transactionId}
+                    </span>
+                  </div>
+                )}
+                <div className="pt-2 border-t border-slate-200">
+                  <p className="font-bold text-slate-700 mb-1.5">Activated Locations</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {successResult.locations.map((loc) => (
+                      <span
+                        key={loc}
+                        className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+                      >
+                        <MapPin size={11} className="text-[#087ed9]" />
+                        {loc}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                data-testid="dealer-success-dashboard-btn"
+                onClick={() => router.push('/dealer/dashboard')}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-[#087ed9] px-6 text-sm font-extrabold text-white hover:bg-sky-600 transition cursor-pointer"
+              >
+                Go to Dealer Dashboard <ArrowRight size={16} />
+              </button>
+            </section>
+          ) : (
+            /* MAIN SELECTION & CHECKOUT GRID */
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* LEFT 7 COLS: DURATION + PIN PICKER */}
+              <div className="lg:col-span-7 bg-white rounded-[32px] p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+                {/* Duration Selector */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+                      Choose Subscription Duration
+                    </h2>
+                    {pricingError && (
+                      <button
+                        type="button"
+                        onClick={() => void loadPricing()}
+                        data-testid="dealer-pricing-retry-btn"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#087ed9] hover:underline cursor-pointer"
+                      >
+                        <RefreshCw size={12} /> Retry pricing
+                      </button>
+                    )}
+                  </div>
+
+                  {pricingError && (
+                    <div
+                      data-testid="dealer-pricing-error"
+                      className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700"
+                    >
+                      {pricingError}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-3">
+                    {([30, 60] as const).map((days) => {
+                      const paise = days === 30 ? price30 : price60;
+                      const selected = durationDays === days;
+                      return (
+                        <button
+                          key={days}
+                          type="button"
+                          onClick={() => handleSelectDuration(days)}
+                          data-testid={`dealer-duration-${days}`}
+                          className={`rounded-2xl border p-4 text-left transition cursor-pointer ${
+                            selected
+                              ? 'border-[#087ed9] bg-sky-50/70 ring-1 ring-[#087ed9]'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                            {days} Days
+                          </p>
+                          <p className="mt-1 text-xl font-black text-slate-900">
+                            {pricingLoading ? '…' : paise != null ? formatPaise(paise) : 'Unavailable'}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-500">per PIN group</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-100 pt-6">
+                  <DealerPinSelector
+                    groups={groups}
+                    loading={groupsLoading}
+                    error={groupsError}
+                    onRetry={() => void loadLocations()}
+                    selectedIds={selectedIds}
+                    onToggle={handleToggleGroup}
+                    unitPricePaise={activeUnitPricePaise}
+                  />
+                </div>
+              </div>
+
+              {/* RIGHT 5 COLS: PURCHASE SUMMARY & PAYMENT */}
+              <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
                 <div className="bg-white rounded-[32px] p-6 sm:p-7 border border-slate-200 shadow-sm space-y-5">
                   <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                     <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
-                      Order Summary
+                      Purchase Summary
                     </h3>
                     <span className="text-xs font-bold text-[#087ed9] bg-sky-50 px-2.5 py-0.5 rounded-full">
-                      {pkg.badge}
+                      {durationDays} Days
                     </span>
                   </div>
 
+                  {/* Selected PIN groups */}
                   <div>
-                    <h4 className="text-xl font-black text-slate-900">{pkg.name}</h4>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {pkg.validityDays} Days Validity • Up to {pkg.mandateLimit} Property Posts
+                    <p className="text-xs font-bold text-slate-700 mb-2" data-testid="summary-selected-count">
+                      Selected PIN Groups ({selectedGroups.length})
                     </p>
-                  </div>
-
-                  {/* Locations Covered List */}
-                  <div>
-                    <div className="flex items-center justify-between text-xs mb-2">
-                      <span className="font-bold text-slate-700">
-                        Covered Micro-Markets ({selectedLocations.length}):
-                      </span>
-                      <Link
-                        href="/pricing"
-                        className="text-[#087ed9] font-bold hover:underline"
-                      >
-                        Edit
-                      </Link>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
-                      {selectedLocations.map((loc) => (
-                        <span
-                          key={loc}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg"
-                        >
-                          <MapPin size={10} className="text-[#087ed9]" />
-                          <span>{loc}</span>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Promo Code Box */}
-                  <div className="pt-2">
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Have a Syndicate Promo Code?
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="e.g. PARTNER500"
-                        value={promoCode}
-                        onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                        className="flex-1 rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-mono font-bold text-slate-800 placeholder:text-slate-400 focus:border-[#087ed9] outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleApplyPromo}
-                        className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer"
-                      >
-                        Apply
-                      </button>
-                    </div>
-
-                    {promoMessage && (
-                      <p
-                        className={`text-[11px] font-semibold mt-1.5 ${
-                          promoMessage.ok ? 'text-emerald-600' : 'text-rose-600'
-                        }`}
-                      >
-                        {promoMessage.text}
+                    {selectedGroups.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-3 py-4 text-center text-xs text-slate-500">
+                        Select one or more PIN-code groups to continue.
                       </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1" data-testid="summary-selected-list">
+                        {selectedGroups.map((g) => (
+                          <span
+                            key={g.id ?? g.pincode}
+                            className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-sky-50 text-slate-800 border border-sky-100 px-2.5 py-1 rounded-lg"
+                          >
+                            <MapPin size={11} className="text-[#087ed9] shrink-0" />
+                            <span>
+                              PIN {g.pincode} · {g.primary_name}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => g.id != null && handleToggleGroup(g.id)}
+                              aria-label={`Remove PIN ${g.pincode}`}
+                              data-testid={`remove-selected-pin-${g.pincode}`}
+                              className="rounded p-0.5 text-slate-400 hover:bg-sky-100 hover:text-slate-700 cursor-pointer"
+                            >
+                              <X size={11} />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
                     )}
                   </div>
 
                   {/* Price Breakdown */}
                   <div className="pt-3 border-t border-slate-100 space-y-2 text-xs">
                     <div className="flex justify-between text-slate-600">
-                      <span>Package Base Subscription:</span>
-                      <span className="font-semibold text-slate-900">
-                        ₹{bill.basePrice.toLocaleString('en-IN')}.00
+                      <span>Duration</span>
+                      <span className="font-semibold text-slate-900">{durationDays} Days</span>
+                    </div>
+                    <div className="flex justify-between text-slate-600">
+                      <span>Price per PIN</span>
+                      <span className="font-semibold text-slate-900" data-testid="summary-unit-price">
+                        {activeUnitPricePaise != null ? formatPaise(activeUnitPricePaise) : 'Unavailable'}
                       </span>
                     </div>
-
-                    {discount > 0 && (
-                      <div className="flex justify-between text-emerald-600 font-semibold">
-                        <span>Promo Discount ({promoCode.trim().toUpperCase()}):</span>
-                        <span>-₹{discount.toLocaleString('en-IN')}.00</span>
-                      </div>
-                    )}
-
+                    <div className="flex justify-between text-slate-600">
+                      <span>PIN groups selected</span>
+                      <span className="font-semibold text-slate-900">{selectedGroups.length}</span>
+                    </div>
+                    <div className="flex justify-between text-slate-600">
+                      <span>Taxes (GST)</span>
+                      <span className="font-semibold text-slate-700">Included</span>
+                    </div>
                     <div className="pt-2 border-t border-slate-200 flex justify-between text-sm sm:text-base font-black text-slate-900">
-                      <span>Total Payable:</span>
-                      <span className="text-[#087ed9]">
-                        ₹{bill.total.toLocaleString('en-IN')}.00
+                      <span>Total Payable</span>
+                      <span className="text-[#087ed9]" data-testid="summary-total-price">
+                        {totalPaise != null ? formatPaise(totalPaise) : '—'}
                       </span>
                     </div>
                   </div>
-                </div>
 
-                {/* Assurance Card */}
-                <div className="rounded-2xl bg-sky-50 border border-sky-100 p-4 text-xs space-y-1.5 text-sky-950">
-                  <p className="font-bold flex items-center gap-1.5">
-                    <CheckCircle2 size={14} className="text-[#087ed9]" />
-                    <span>Instant Syndicate Activation</span>
-                  </p>
-                  <p className="text-[11px] text-sky-800 leading-relaxed">
-                    Once payment confirmation is received, your verified RERA dealer credentials and 100% commission deal rights unlock immediately.
+                  {/* Payment Config Status */}
+                  {paymentConfig?.provider === 'razorpay' && !paymentConfig.bypass_enabled ? (
+                    <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-3.5 text-xs text-slate-700 space-y-1">
+                      <p className="font-bold text-slate-900">Razorpay Secure Checkout</p>
+                      <p className="leading-relaxed">
+                        Supports UPI, Cards, and Net Banking. Your locations activate only after server verification.
+                      </p>
+                    </div>
+                  ) : paymentConfig?.bypass_enabled ? (
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-900 space-y-1">
+                      <p className="font-bold">Environment Payment Bypass Active</p>
+                      <p className="leading-relaxed">
+                        Activates your selected areas directly via backend bypass in this environment.
+                      </p>
+                    </div>
+                  ) : configError || (paymentConfig && !paymentConfig.bypass_enabled && paymentConfig.provider === 'none') ? (
+                    <div
+                      data-testid="dealer-payment-unavailable"
+                      className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800 space-y-1"
+                    >
+                      <p className="font-bold">Online Payment Unavailable</p>
+                      <p className="leading-relaxed">
+                        {configError ||
+                          'No payment gateway or bypass is active on this environment. You can skip for now and explore your Dealer Console.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
+                      Checking payment gateway configuration…
+                    </div>
+                  )}
+
+                  {/* Errors */}
+                  {errorMessage && (
+                    <div
+                      role="alert"
+                      className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-2.5 text-xs font-semibold text-rose-800"
+                    >
+                      <AlertTriangle size={16} className="text-rose-600 shrink-0 mt-0.5" />
+                      <span>{errorMessage}</span>
+                    </div>
+                  )}
+
+                  {/* Submit Button */}
+                  <button
+                    type="button"
+                    data-testid="dealer-payment-submit-btn"
+                    onClick={handleProcessPayment}
+                    disabled={!canPay}
+                    className="w-full h-11 rounded-2xl bg-[#087ed9] hover:bg-sky-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-sm transition shadow-lg hover:shadow-sky-500/25 active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {paymentState === 'processing' ? (
+                      <div className="flex items-center gap-2">
+                        <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        <span>Confirming with Backend...</span>
+                      </div>
+                    ) : (
+                      <>
+                        <Lock size={16} />
+                        <span>
+                          {paymentConfig?.bypass_enabled
+                            ? 'Activate Locations & Continue'
+                            : paymentConfig?.provider === 'razorpay'
+                            ? 'Proceed to Pay'
+                            : 'Payment Unavailable'}
+                        </span>
+                      </>
+                    )}
+                  </button>
+
+                  <p className="text-[11px] text-center text-slate-400">
+                    Authoritative pricing and subscription activation are verified strictly by the Restamp backend.
                   </p>
                 </div>
               </div>

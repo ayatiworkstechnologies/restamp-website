@@ -9,5 +9,11 @@ export default async function RentIndexPage({
   if (params?.role === 'owner' || params?.owner === 'true') {
     redirect('/sell?purpose=Rent');
   }
-  redirect('/buy?purpose=Rent');
+  const next = new URLSearchParams();
+  for (const [k, v] of Object.entries(params || {})) {
+    if (typeof v === 'string' && v) next.set(k, v);
+    else if (Array.isArray(v) && v[0]) next.set(k, v[0]);
+  }
+  next.set('purpose', 'Rent');
+  redirect(`/buy?${next.toString()}`);
 }

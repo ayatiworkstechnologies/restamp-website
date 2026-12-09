@@ -1,179 +1,356 @@
 "use client";
 
-import { toast } from '@/lib/notify';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { getDealerSubscription } from '@/lib/dealerPlan';
-import { getDealerCatalogProperties, type DealerPropertyItem } from '@/lib/dealer-data';
-import { useDealerLeads } from '@/lib/dealerLeads';
-import MatchModal from '@/components/dealer/MatchModal';
+import PropertyCard from '@/components/property/PropertyCard';
+import { errorMessage } from '@/lib/api/client';
+import { cardToProperty } from '@/lib/api/mappers';
+import { listBrokerListings } from '@/lib/api/broker';
+import { getBrokerPurchasedLocations, type DealerPurchasedLocationOut } from '@/lib/api/subscriptions';
+import { formatAreaPinLabel } from '@/lib/agentLocations';
+import type { Property } from '@/data/properties';
 import { dealerCard } from '@/app/dealer/dashboard/ui';
-import { BadgeCheck, BedDouble, MapPin, Ruler, Search, Users } from 'lucide-react';
+import { Building2, Loader2, RefreshCw, Search, X } from 'lucide-react';
 
-const PURPOSES = ['All', 'Buy', 'Rent', 'Lease'] as const;
-const TYPES = ['All Types', 'Apartment', 'Villa', 'House', 'Commercial', 'Plot'];
-const BHKS = ['All BHK', '1', '2', '3', '4+'];
+const PURPOSES = [
+  { label: 'All', value: '' },
+  { label: 'Buy', value: 'BUY' },
+  { label: 'Rent', value: 'RENT' },
+  { label: 'Resale', value: 'RESALE' },
+  { label: 'Lease', value: 'LEASE' },
+] as const;
 
-const select = 'h-11 cursor-pointer rounded-[16px] border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none';
+const TYPES = [
+  { label: 'All Types', value: '' },
+  { label: 'Apartment', value: 'APARTMENT' },
+  { label: 'Home / Villa', value: 'HOME_VILLA' },
+  { label: 'House', value: 'HOUSE' },
+  { label: 'Commercial', value: 'COMMERCIAL' },
+  { label: 'Plot', value: 'PLOT' },
+] as const;
+
+const BHKS = [
+  { label: 'All BHK', value: '' },
+  { label: '1 BHK', value: '1' },
+  { label: '2 BHK', value: '2' },
+  { label: '3 BHK', value: '3' },
+  { label: '4+ BHK', value: '4+' },
+] as const;
+
+const SORTS = [
+  { label: 'Relevance', value: 'relevance' },
+  { label: 'Price: Low to High', value: 'price_asc' },
+  { label: 'Price: High to Low', value: 'price_desc' },
+] as const;
+
+const selectCls =
+  'h-11 cursor-pointer rounded-[16px] border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none';
+
+const PAGE_SIZE = 20;
 
 export default function SalesProperties() {
-  const [all, setAll] = useState<DealerPropertyItem[]>([]);
-  const [coverage, setCoverage] = useState<string[]>([]);
-  const [purpose, setPurpose] = useState<(typeof PURPOSES)[number]>('All');
-  const [type, setType] = useState('All Types');
-  const [bhk, setBhk] = useState('All BHK');
-  const [loc, setLoc] = useState('All Locations');
+  const [coveredPins, setCoveredPins] = useState<DealerPurchasedLocationOut[]>([]);
+  const [items, setItems] = useState<Property[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [deal, setDeal] = useState('');
+  const [propertyType, setPropertyType] = useState('');
+  const [bhk, setBhk] = useState('');
+  const [selectedPin, setSelectedPin] = useState('');
+  const [sort, setSort] = useState<'relevance' | 'price_asc' | 'price_desc'>('relevance');
   const [query, setQuery] = useState('');
-  const [matching, setMatching] = useState<DealerPropertyItem | null>(null);
-  const { leads } = useDealerLeads();
+  const [debouncedQuery, setDebouncedQuery] = useState('');
 
   useEffect(() => {
-    setAll(getDealerCatalogProperties());
-    setCoverage(getDealerSubscription()?.selectedLocations || []);
+    const t = window.setTimeout(() => setDebouncedQuery(query.trim()), 250);
+    return () => window.clearTimeout(t);
+  }, [query]);
+
+  useEffect(() => {
+    getBrokerPurchasedLocations()
+      .then((res) => setCoveredPins(res.active || []))
+      .catch(() => setCoveredPins([]));
   }, []);
 
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return all.filter((p) => {
-      const purposeOf = p.purpose === 'Rent' ? 'Rent' : 'Buy';
-      if (purpose !== 'All' && !(purpose === 'Lease' ? p.purpose === 'Commercial' : purposeOf === purpose)) return false;
-      if (type !== 'All Types' && !p.type.toLowerCase().includes(type.toLowerCase())) return false;
-      if (bhk !== 'All BHK') {
-        const n = parseInt(p.bhk) || 0;
-        if (bhk === '4+' ? n < 4 : n !== parseInt(bhk)) return false;
+  const fetchPage = useCallback(
+    async (targetPage: number, append: boolean) => {
+      if (append) setLoadingMore(true);
+      else setLoading(true);
+      setError(null);
+
+      try {
+        const res = await listBrokerListings({
+          page: targetPage,
+          page_size: PAGE_SIZE,
+          deal: (deal || undefined) as 'BUY' | 'RESALE' | 'RENT' | 'LEASE' | undefined,
+          property_type: (propertyType || undefined) as
+            | 'APARTMENT'
+            | 'HOME_VILLA'
+            | 'HOUSE'
+            | 'COMMERCIAL'
+            | 'PLOT'
+            | undefined,
+          pincodes: selectedPin ? [selectedPin] : undefined,
+          bedrooms: bhk && bhk !== '4+' ? Number(bhk) : undefined,
+          bedrooms_min: bhk === '4+' ? 4 : undefined,
+          q: debouncedQuery || undefined,
+          sort,
+        });
+        const mapped = (res.items || []).map(cardToProperty);
+        setItems((prev) => (append ? [...prev, ...mapped] : mapped));
+        setTotal(res.total || 0);
+        setPage(targetPage);
+      } catch (e) {
+        setError(errorMessage(e, 'Could not load properties in your covered locations.'));
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
       }
-      if (loc !== 'All Locations' && !p.locality.toLowerCase().includes(loc.toLowerCase().split(' ')[0])) return false;
-      if (q && ![p.title, p.bhk, p.locality, p.type].join(' ').toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [all, purpose, type, bhk, loc, query]);
+    },
+    [deal, propertyType, selectedPin, bhk, debouncedQuery, sort],
+  );
+
+  useEffect(() => {
+    void fetchPage(1, false);
+  }, [fetchPage]);
+
+  const hasFilters = useMemo(
+    () => Boolean(deal || propertyType || bhk || selectedPin || debouncedQuery || sort !== 'relevance'),
+    [deal, propertyType, bhk, selectedPin, debouncedQuery, sort],
+  );
 
   const reset = () => {
-    setPurpose('All');
-    setType('All Types');
-    setBhk('All BHK');
-    setLoc('All Locations');
+    setDeal('');
+    setPropertyType('');
+    setBhk('');
+    setSelectedPin('');
+    setSort('relevance');
     setQuery('');
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-testid="dealer-my-ads">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Properties</h1>
-          <p className="mt-1 text-sm text-slate-500">Owner-listed properties in your covered locations.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">My Ads</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Live owner-listed properties across your active PIN-code coverage.
+          </p>
         </div>
-        <p className="text-sm text-slate-500">
-          Coverage: <span className="font-semibold text-slate-900">{coverage.length} Localities</span>
+        <p className="text-sm text-slate-500" data-testid="dealer-coverage-count">
+          Coverage:{' '}
+          <span className="font-semibold text-slate-900">
+            {coveredPins.length} {coveredPins.length === 1 ? 'PIN Location' : 'PIN Locations'}
+          </span>
         </p>
       </div>
 
+      {/* Search & Filters */}
       <div className="space-y-3">
         <div className="flex flex-col gap-3 lg:flex-row">
-          <label className="flex h-11 flex-1 items-center gap-2 rounded-[16px] border border-slate-200 bg-white px-4">
-            <Search size={17} className="text-slate-400" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search properties, BHK, or localities..." className="w-full bg-transparent text-sm outline-none" />
+          <label className="relative flex h-11 flex-1 items-center gap-2 rounded-[16px] border border-slate-200 bg-white px-4">
+            <Search size={17} className="text-slate-400 shrink-0" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by locality, PIN code, title or BHK..."
+              data-testid="dealer-ads-search"
+              className="w-full bg-transparent text-sm outline-none pr-6"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="Clear search"
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+            )}
           </label>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:flex">
-            <select aria-label="Location" value={loc} onChange={(e) => setLoc(e.target.value)} className={select}>
-              <option>All Locations</option>
-              {coverage.map((c) => (
-                <option key={c}>{c}</option>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:flex">
+            <select
+              aria-label="Covered Location"
+              value={selectedPin}
+              onChange={(e) => setSelectedPin(e.target.value)}
+              data-testid="dealer-ads-pin-filter"
+              className={selectCls}
+            >
+              <option value="">All Covered PINs</option>
+              {coveredPins.map((c) => (
+                <option key={c.subscription_record_id} value={c.pincode}>
+                  {formatAreaPinLabel(c)}
+                </option>
               ))}
             </select>
-            <select aria-label="Property type" value={type} onChange={(e) => setType(e.target.value)} className={select}>
+
+            <select
+              aria-label="Property type"
+              value={propertyType}
+              onChange={(e) => setPropertyType(e.target.value)}
+              data-testid="dealer-ads-type-filter"
+              className={selectCls}
+            >
               {TYPES.map((t) => (
-                <option key={t}>{t}</option>
+                <option key={t.label} value={t.value}>
+                  {t.label}
+                </option>
               ))}
             </select>
-            <select aria-label="BHK" value={bhk} onChange={(e) => setBhk(e.target.value)} className={select}>
+
+            <select
+              aria-label="BHK"
+              value={bhk}
+              onChange={(e) => setBhk(e.target.value)}
+              data-testid="dealer-ads-bhk-filter"
+              className={selectCls}
+            >
               {BHKS.map((b) => (
-                <option key={b} value={b}>
-                  {b === 'All BHK' ? b : `${b} BHK`}
+                <option key={b.label} value={b.value}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Sort"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as typeof sort)}
+              data-testid="dealer-ads-sort"
+              className={selectCls}
+            >
+              {SORTS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
                 </option>
               ))}
             </select>
           </div>
         </div>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {PURPOSES.map((p) => (
               <button
-                key={p}
+                key={p.label}
                 type="button"
-                onClick={() => setPurpose(p)}
-                className={`cursor-pointer rounded-full px-4 py-2 text-sm font-semibold transition ${
-                  purpose === p ? 'bg-[#087ed9] text-white' : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                onClick={() => setDeal(p.value)}
+                data-testid={`dealer-ads-deal-${p.label.toLowerCase()}`}
+                className={`cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                  deal === p.value
+                    ? 'bg-[#087ed9] text-white'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300'
                 }`}
               >
-                {p}
+                {p.label}
               </button>
             ))}
           </div>
-          <p className="text-sm text-slate-500">Showing {shown.length} properties</p>
+          <p className="text-sm text-slate-500">
+            Showing <span className="font-semibold text-slate-900">{items.length}</span> of{' '}
+            <span className="font-semibold text-slate-900">{total}</span> properties
+          </p>
         </div>
       </div>
 
-      {shown.length === 0 ? (
-        <div className={`${dealerCard} py-16 text-center`}>
-          <p className="font-semibold text-slate-900">No properties available in your selected locations.</p>
-          <p className="mt-1 text-sm text-slate-500">Try clearing your filters or select a different locality from your covered areas.</p>
-          <button type="button" onClick={reset} className="mt-5 inline-flex h-11 cursor-pointer items-center rounded-[16px] bg-[#087ed9] px-6 text-sm font-semibold text-white hover:bg-sky-600">
-            Reset Filters
-          </button>
-        </div>
-      ) : (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {shown.map((p) => (
-            <article key={p.id} className={`${dealerCard} flex flex-col overflow-hidden`}>
-              {/* Fixed 16:10 frame; the photo is positioned inside so a tall image can't stretch the card. */}
-              <div className="relative aspect-[16/10] shrink-0 overflow-hidden bg-slate-100">
-                <img src={p.image} alt={p.title} className="absolute inset-0 h-full w-full object-cover" />
-                <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
-                  {p.purpose === 'Rent' ? 'Available for Rent' : p.purpose === 'Commercial' ? 'Available for Lease' : 'Available for Buy'}
-                </span>
-                {p.verified && (
-                  <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-md bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#087ed9]">
-                    <BadgeCheck size={13} /> Owner Verified
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-1 flex-col p-5">
-                <p className="text-lg font-bold text-slate-900">{p.price}</p>
-                <h3 className="mt-0.5 truncate text-sm font-semibold text-slate-800">{p.title}</h3>
-                <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-slate-500">
-                  <MapPin size={13} className="shrink-0" /> {p.locality}, {p.city}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-600">
-                  <span className="flex items-center gap-1"><BedDouble size={13} /> {p.bhk}</span>
-                  <span className="flex items-center gap-1"><Ruler size={13} /> {p.sqft}</span>
-                  <span className="flex items-center gap-1"><Users size={13} /> {p.leadCount} leads</span>
-                </div>
-                <div className="mt-auto grid grid-cols-2 gap-3 pt-5">
-                  <Link href={`/properties/${p.id}`} className="inline-flex h-11 items-center justify-center rounded-[16px] bg-slate-100 text-sm font-semibold text-slate-900 hover:bg-slate-200">
-                    View Details
-                  </Link>
-                  <button type="button" onClick={() => setMatching(p)} className="inline-flex h-11 cursor-pointer items-center justify-center rounded-[16px] bg-[#087ed9] text-sm font-semibold text-white hover:bg-sky-600">
-                    Match Lead
-                  </button>
-                </div>
-              </div>
-            </article>
+      {/* Loading */}
+      {loading && (
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3" data-testid="dealer-ads-loading">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className={`${dealerCard} h-72 animate-pulse bg-slate-100`} />
           ))}
         </div>
       )}
 
-      {matching && (
-        <MatchModal
-          mode="property-to-lead"
-          property={matching}
-          leads={leads}
-          onClose={() => setMatching(null)}
-          onDone={(msg) => {
-            setMatching(null);
-            toast.success('Property matched', { description: msg });
-          }}
-        />
+      {/* Error */}
+      {!loading && error && (
+        <div
+          data-testid="dealer-ads-error"
+          className={`${dealerCard} p-8 text-center space-y-3`}
+        >
+          <p className="font-semibold text-rose-700">{error}</p>
+          <button
+            type="button"
+            onClick={() => void fetchPage(1, false)}
+            data-testid="dealer-ads-retry-btn"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#087ed9] px-4 py-2 text-xs font-bold text-white hover:bg-sky-600 cursor-pointer"
+          >
+            <RefreshCw size={13} /> Retry
+          </button>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {!loading && !error && items.length === 0 && (
+        <div className={`${dealerCard} py-16 px-4 text-center space-y-3`} data-testid="dealer-ads-empty">
+          <Building2 size={32} className="mx-auto text-slate-300" />
+          <p className="font-semibold text-slate-900">
+            {coveredPins.length === 0
+              ? 'No active PIN-code coverage yet'
+              : 'No properties match your filters'}
+          </p>
+          <p className="text-sm text-slate-500 max-w-md mx-auto">
+            {coveredPins.length === 0
+              ? 'Purchase Area – PIN Code coverage to browse live owner properties in your selected micro-markets.'
+              : 'Try clearing filters or searching another locality in your covered PINs.'}
+          </p>
+          {coveredPins.length === 0 ? (
+            <Link
+              href="/dealer/payment"
+              className="inline-flex h-10 items-center rounded-xl bg-[#087ed9] px-5 text-xs font-bold text-white hover:bg-sky-600"
+            >
+              Choose PIN Locations
+            </Link>
+          ) : (
+            hasFilters && (
+              <button
+                type="button"
+                onClick={reset}
+                data-testid="dealer-ads-reset-btn"
+                className="text-sm font-semibold text-[#087ed9] hover:underline cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )
+          )}
+        </div>
+      )}
+
+      {/* Results Grid */}
+      {!loading && !error && items.length > 0 && (
+        <>
+          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3" data-testid="dealer-ads-grid">
+            {items.map((p) => (
+              <PropertyCard key={p.id} property={p} />
+            ))}
+          </div>
+
+          {items.length < total && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={() => void fetchPage(page + 1, true)}
+                data-testid="dealer-ads-load-more"
+                className="inline-flex h-11 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-6 text-sm font-bold text-slate-800 hover:border-sky-300 hover:text-[#087ed9] disabled:opacity-50 cursor-pointer"
+              >
+                {loadingMore ? (
+                  <>
+                    <Loader2 size={15} className="animate-spin" /> Loading more…
+                  </>
+                ) : (
+                  `Load more (${items.length} of ${total})`
+                )}
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

@@ -83,8 +83,8 @@ export function SeedTag() {
   );
 }
 
-export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`rounded-[18px] border border-[#e9edf4] bg-white shadow-[0_3px_18px_#15223d06] ${className}`}>{children}</div>;
+export function Card({ children, className = "", "data-testid": testId }: { children: React.ReactNode; className?: string; "data-testid"?: string }) {
+  return <div data-testid={testId} className={`rounded-[18px] border border-[#e9edf4] bg-white shadow-[0_3px_18px_#15223d06] ${className}`}>{children}</div>;
 }
 
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {

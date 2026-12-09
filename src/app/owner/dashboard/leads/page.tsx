@@ -1,138 +1,257 @@
 "use client";
 
-import { useMemo, useState } from 'react';
-import { activeVisitFor, formatVisit, LEAD_STATUSES, proposeVisit, timeAgo, updateLeadStatus, useOwnerLeads, type LeadStatus, type OwnerLead } from '@/lib/ownerLeads';
+/**
+ * Owner Leads (mobile OwnerLeadsScreen parity), fully backend-driven:
+ *   GET /owner/leads (all pages, optional ?listing=<id> → property_listing_id),
+ *   GET /owner/visits (for the Visit tab + visit summary), GET /owner/listings
+ *   (property picker + "why can't I propose a visit").
+ * Tabs: All / New / Contacted / Visit / Closed. Mobile's "Negotiating" and
+ * "Views" have no backend data, so they are not shown (no fake numbers).
+ */
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { CalendarClock, ChevronRight, Loader2, MessageSquareText, Search, X } from 'lucide-react';
+import { errorMessage } from '@/lib/api/client';
+import {
+  listAllOwnerLeads,
+  listAllOwnerListings,
+  listAllOwnerVisits,
+  type OwnerLeadOut,
+  type OwnerListingOut,
+  type OwnerVisitOut,
+} from '@/lib/api/owner';
+import { buyerName, formatDateTime, openVisitFor, sourceLabel, visitBlockedReason, visitLabel } from '@/lib/leadCore';
+import { CloseLeadDialog, ContactActions, ProposeVisitDialog, primaryBtn, secondaryBtn } from '@/components/owner/leads/LeadDialogs';
 import { card } from '../ui';
-import { CalendarClock, MessageSquareText, Phone, Search, X } from 'lucide-react';
 
-const statusTone: Record<LeadStatus, string> = {
-  New: 'bg-sky-50 text-[#087ed9]',
-  Contacted: 'bg-violet-50 text-violet-700',
-  Visit: 'bg-amber-50 text-amber-700',
-  Closed: 'bg-emerald-50 text-emerald-700',
+type Tab = 'All' | 'New' | 'Contacted' | 'Visit' | 'Closed';
+const TABS: Tab[] = ['All', 'New', 'Contacted', 'Visit', 'Closed'];
+type Sort = 'recent' | 'oldest' | 'activity';
+const PAGE = 12;
+
+const statusTone: Record<string, string> = {
+  NEW: 'bg-sky-50 text-[#087ed9]',
+  CONTACTED: 'bg-violet-50 text-violet-700',
+  CLOSED: 'bg-emerald-50 text-emerald-700',
 };
+const statusText = (s: string) => (s === 'NEW' ? 'New' : s === 'CONTACTED' ? 'Contacted' : s === 'CLOSED' ? 'Closed' : s);
+const ts = (v: string | null) => (v ? Date.parse(/[zZ]|[+-]\d{2}:\d{2}$/.test(v) ? v : `${v}Z`) || 0 : 0);
 
 export default function OwnerLeadsPage() {
-  const { leads, visits } = useOwnerLeads();
-  const [tab, setTab] = useState<'All' | LeadStatus>('All');
+  return (
+    <Suspense fallback={null}>
+      <OwnerLeadsView />
+    </Suspense>
+  );
+}
+
+function OwnerLeadsView() {
+  const router = useRouter();
+  const rawListing = useSearchParams().get('listing');
+  const parsed = rawListing ? Number(rawListing) : NaN;
+  const listingId = Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+
+  const [leads, setLeads] = useState<OwnerLeadOut[]>([]);
+  const [visits, setVisits] = useState<OwnerVisitOut[]>([]);
+  const [listings, setListings] = useState<OwnerListingOut[]>([]);
+  const [state, setState] = useState<{ kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready' }>({ kind: 'loading' });
+  const [tab, setTab] = useState<Tab>('All');
   const [query, setQuery] = useState('');
-  const [proposing, setProposing] = useState<OwnerLead | null>(null);
-  const [when, setWhen] = useState('');
-  const [note, setNote] = useState('');
-  const [error, setError] = useState('');
+  const [sort, setSort] = useState<Sort>('recent');
+  const [page, setPage] = useState(1);
+  const [closing, setClosing] = useState<OwnerLeadOut | null>(null);
+  const [proposing, setProposing] = useState<OwnerLeadOut | null>(null);
+
+  const reload = useCallback(async () => {
+    setState({ kind: 'loading' });
+    try {
+      const [l, v, p] = await Promise.all([
+        listAllOwnerLeads(listingId),
+        listAllOwnerVisits(listingId),
+        listAllOwnerListings().catch(() => [] as OwnerListingOut[]),
+      ]);
+      setLeads(l);
+      setVisits(v);
+      setListings(p);
+      setState({ kind: 'ready' });
+    } catch (e) {
+      setState({ kind: 'error', message: errorMessage(e, 'Could not load your leads.') });
+    }
+  }, [listingId]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  useEffect(() => setPage(1), [tab, query, sort, listingId]);
+
+  const listingById = useMemo(() => new Map(listings.map((l) => [l.listing_id, l])), [listings]);
+  const inTab = useCallback(
+    (l: OwnerLeadOut, t: Tab) =>
+      t === 'All' ||
+      (t === 'New' && l.status === 'NEW') ||
+      (t === 'Contacted' && l.status === 'CONTACTED') ||
+      (t === 'Closed' && l.status === 'CLOSED') ||
+      (t === 'Visit' && l.status !== 'CLOSED' && !!openVisitFor(l, visits)),
+    [visits],
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return leads.filter(
+    const out = leads.filter(
       (l) =>
-        (tab === 'All' || l.status === tab) &&
-        (!q || [l.customerName, l.phone, l.message, l.propertyTitle].join(' ').toLowerCase().includes(q)),
+        inTab(l, tab) &&
+        (!q ||
+          [buyerName(l), l.message, l.last_message, l.listing?.title, l.listing?.locality]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+            .includes(q)),
     );
-  }, [leads, tab, query]);
+    const key = (l: OwnerLeadOut) => (sort === 'activity' ? Math.max(ts(l.last_message_at), ts(l.created_at)) : ts(l.created_at));
+    return out.sort((a, b) => (sort === 'oldest' ? key(a) - key(b) : key(b) - key(a)));
+  }, [leads, tab, query, sort, inTab]);
 
-  const count = (t: 'All' | LeadStatus) => (t === 'All' ? leads.length : leads.filter((l) => l.status === t).length);
-
-  const openPropose = (l: OwnerLead) => {
-    const existing = activeVisitFor(l.id, visits);
-    setProposing(l);
-    setWhen(existing ? existing.scheduledAt.slice(0, 16) : '');
-    setNote(existing?.note || '');
-    setError('');
-  };
-
-  const submitPropose = () => {
-    if (!proposing) return;
-    const date = new Date(when);
-    if (!when || isNaN(date.getTime()) || date.getTime() <= Date.now()) return setError('Please choose a future date and time.');
-    proposeVisit(proposing, date.toISOString(), note.trim() || undefined);
-    setProposing(null);
-  };
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  const shown = filtered.slice((page - 1) * PAGE, page * PAGE);
+  const filterTitle = listingId ? listingById.get(listingId)?.title || leads[0]?.listing?.title || `Listing #${listingId}` : null;
+  const replaceLead = (u: OwnerLeadOut) => setLeads((xs) => xs.map((x) => (x.id === u.id ? { ...x, ...u } : x)));
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Leads</h1>
-        <p className="mt-1 text-sm text-slate-500">Everyone who enquired about your properties.</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Leads</h1>
+          <p className="mt-1 text-sm text-slate-500">Buyers and dealers who enquired about your properties.</p>
+        </div>
+        <select
+          aria-label="Filter by property"
+          data-testid="leads-property-select"
+          value={listingId ?? ''}
+          onChange={(e) => router.push(e.target.value ? `/owner/dashboard/leads?listing=${e.target.value}` : '/owner/dashboard/leads')}
+          className="h-11 max-w-xs cursor-pointer rounded-[16px] border border-slate-200 bg-white px-3 text-sm outline-none"
+        >
+          <option value="">All properties</option>
+          {listings.map((l) => (
+            <option key={l.listing_id} value={l.listing_id}>{l.title}</option>
+          ))}
+          {listingId && !listingById.has(listingId) && <option value={listingId}>{filterTitle}</option>}
+        </select>
       </div>
 
+      {listingId && (
+        <div data-testid="leads-property-filter" className={`${card} flex flex-wrap items-center justify-between gap-3 p-4`}>
+          <p className="text-sm text-slate-700">
+            Showing leads for <span className="font-semibold">{filterTitle}</span>
+          </p>
+          <Link href="/owner/dashboard/leads" className="inline-flex items-center gap-1 text-sm font-semibold text-[#087ed9] hover:underline">
+            <X size={14} /> Show all leads
+          </Link>
+        </div>
+      )}
+
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {(['All', ...LEAD_STATUSES] as const).map((t) => (
+        <div className="flex gap-2 overflow-x-auto pb-1" role="tablist">
+          {TABS.map((t) => (
             <button
               key={t}
               type="button"
+              role="tab"
+              aria-selected={tab === t}
+              data-testid={`leads-tab-${t.toLowerCase()}`}
               onClick={() => setTab(t)}
-              className={`shrink-0 cursor-pointer rounded-full px-4 py-2 text-sm font-semibold transition ${
-                tab === t ? 'bg-[#087ed9] text-white' : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-              }`}
+              className={`shrink-0 cursor-pointer rounded-full px-4 py-2 text-sm font-semibold transition ${tab === t ? 'bg-[#087ed9] text-white' : 'bg-white text-slate-600 hover:bg-slate-100'}`}
             >
-              {t} <span className={tab === t ? 'text-sky-100' : 'text-slate-400'}>{count(t)}</span>
+              {t} <span className={tab === t ? 'text-sky-100' : 'text-slate-400'}>{leads.filter((l) => inTab(l, t)).length}</span>
             </button>
           ))}
         </div>
-        <label className="flex h-11 items-center gap-2 rounded-[16px] border border-slate-200 bg-white px-4 lg:w-80">
-          <Search size={17} className="text-slate-400" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, phone, message…" className="w-full bg-transparent text-sm outline-none" />
-        </label>
+        <div className="flex gap-3">
+          <label className="flex h-11 items-center gap-2 rounded-[16px] border border-slate-200 bg-white px-4 lg:w-72">
+            <Search size={17} className="text-slate-400" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, message or property..." className="w-full bg-transparent text-sm outline-none" />
+          </label>
+          <select aria-label="Sort leads" value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="h-11 cursor-pointer rounded-[16px] border border-slate-200 bg-white px-3 text-sm outline-none">
+            <option value="recent">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="activity">Recent activity</option>
+          </select>
+        </div>
       </div>
 
-      {filtered.length === 0 ? (
-        <div className={`${card} py-16 text-center`}>
-          <p className="font-semibold text-slate-900">{tab === 'All' ? 'No Leads Yet' : `No ${tab} Leads`}</p>
+      {state.kind === 'loading' ? (
+        <div data-testid="leads-loading" className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
+          <Loader2 size={18} className="animate-spin" /> Loading leads…
+        </div>
+      ) : state.kind === 'error' ? (
+        <div role="alert" data-testid="leads-error" className={`${card} flex flex-wrap items-center justify-between gap-3 border-rose-100 p-4`}>
+          <p className="text-sm font-medium text-rose-600">{state.message}</p>
+          <button type="button" onClick={() => void reload()} className="cursor-pointer text-sm font-semibold text-[#087ed9] hover:underline">Retry</button>
+        </div>
+      ) : shown.length === 0 ? (
+        <div data-testid="leads-empty" className={`${card} p-10 text-center`}>
+          <MessageSquareText size={28} className="mx-auto text-slate-300" />
+          <p className="mt-3 font-semibold text-slate-900">{leads.length === 0 ? 'No leads yet' : 'No leads match'}</p>
           <p className="mt-1 text-sm text-slate-500">
-            {tab === 'All'
-              ? 'As soon as prospective buyers or tenants express interest in your listings, their enquiries will appear here.'
-              : `There are currently no leads categorized under "${tab}".`}
+            {leads.length === 0 ? 'When buyers enquire about your properties, they will appear here.' : 'Try another tab or search.'}
           </p>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {filtered.map((l) => {
-            const visit = activeVisitFor(l.id, visits);
+        <div className="grid gap-5 lg:grid-cols-2">
+          {shown.map((l) => {
+            const visit = openVisitFor(l, visits);
+            const blocked = visitBlockedReason(l, listingById.get(l.property_listing_id));
+            const closed = l.status === 'CLOSED';
             return (
-              <article key={l.id} className={`${card} flex flex-col p-5`}>
+              <article key={l.id} data-testid={`lead-card-${l.id}`} className={`${card} flex flex-col p-5`}>
                 <div className="flex items-start gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky-50 font-bold text-[#087ed9]">{l.customerName.charAt(0)}</span>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky-50 font-bold text-[#087ed9]">{buyerName(l).charAt(0)}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-slate-900">{l.customerName}</p>
+                    <p className="font-semibold text-slate-900">{buyerName(l)}</p>
                     <p className="truncate text-xs text-slate-500">
-                      {l.phone || 'Phone not provided'} · {timeAgo(l.createdAt)}
+                      <span className="mr-1 rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">{sourceLabel(l.source_role)}</span>
+                      Enquired {formatDateTime(l.created_at)}
                     </p>
                   </div>
-                  <select
-                    value={l.status}
-                    onChange={(e) => updateLeadStatus(l.id, e.target.value as LeadStatus)}
-                    aria-label="Lead status"
-                    className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold outline-none ${statusTone[l.status]}`}
-                  >
-                    {LEAD_STATUSES.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
+                  <span data-testid={`lead-status-${l.id}`} className={`rounded-full px-3 py-1 text-xs font-semibold ${statusTone[l.status] || 'bg-slate-100 text-slate-600'}`}>
+                    {statusText(l.status)}
+                  </span>
                 </div>
                 <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Buyer enquiry · {l.propertyTitle}, {l.locality}
+                  {l.listing?.title}
+                  {l.listing?.locality ? `, ${l.listing.locality}` : ''}
+                  {l.listing_removed ? ' · Listing removed' : ''}
                 </p>
-                <p className="mt-1.5 text-sm text-slate-700">{l.message || 'No message provided.'}</p>
+                <p className="mt-1.5 line-clamp-2 text-sm text-slate-700">{l.last_message || l.message || 'No message provided.'}</p>
                 <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
-                  <MessageSquareText size={13} /> {l.messageCount} {l.messageCount === 1 ? 'message' : 'messages'}
+                  <MessageSquareText size={13} /> {l.message_count} {l.message_count === 1 ? 'message' : 'messages'}
+                  {l.last_message_at ? ` · last ${formatDateTime(l.last_message_at)}` : ''}
                 </p>
-                {visit && (
-                  <p className="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
-                    <CalendarClock size={14} /> Visit {visit.status.toLowerCase()} · {formatVisit(visit.scheduledAt)}
+                {closed && l.closing_reason && <p className="mt-2 text-xs font-semibold text-emerald-700">Closed · {l.closing_reason}</p>}
+                {visit ? (
+                  <p data-testid={`lead-visit-${l.id}`} className="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                    <CalendarClock size={14} /> {visitLabel(visit)} · {formatDateTime(visit.scheduled_at)}
                   </p>
+                ) : (
+                  blocked && !closed && <p data-testid={`lead-blocked-${l.id}`} className="mt-3 text-xs text-slate-500">{blocked}</p>
                 )}
-                <div className="mt-auto grid grid-cols-2 gap-3 pt-5">
-                  {l.phone ? (
-                    <a href={`tel:${l.phone.replace(/\s/g, '')}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-[16px] bg-slate-100 text-sm font-semibold text-slate-900 transition hover:bg-slate-200">
-                      <Phone size={16} /> Call
-                    </a>
-                  ) : (
-                    <span className="inline-flex h-11 items-center justify-center rounded-[16px] bg-slate-50 text-xs text-slate-400">Phone unavailable</span>
-                  )}
-                  <button type="button" onClick={() => openPropose(l)} className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[16px] bg-[#087ed9] text-sm font-semibold text-white transition hover:bg-sky-600">
-                    <CalendarClock size={16} /> {visit ? 'Update Visit' : 'Propose a Visit'}
-                  </button>
+                <div className="mt-auto space-y-3 pt-5">
+                  <ContactActions lead={l} onContacted={replaceLead} />
+                  <div className="grid grid-cols-2 gap-3">
+                    {!closed && !visit && !blocked && (
+                      <button type="button" data-testid={`propose-visit-${l.id}`} onClick={() => setProposing(l)} className={primaryBtn}>
+                        <CalendarClock size={16} /> Propose a Visit
+                      </button>
+                    )}
+                    {!closed && (
+                      <button type="button" data-testid={`close-lead-${l.id}`} onClick={() => setClosing(l)} className={secondaryBtn}>
+                        Close Lead
+                      </button>
+                    )}
+                    <Link href={`/owner/dashboard/leads/${l.id}`} data-testid={`lead-open-${l.id}`} className={`${secondaryBtn} col-span-2`}>
+                      View Details <ChevronRight size={16} />
+                    </Link>
+                  </div>
                 </div>
               </article>
             );
@@ -140,29 +259,34 @@ export default function OwnerLeadsPage() {
         </div>
       )}
 
-      {proposing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setProposing(null)}>
-          <div className="w-full max-w-md rounded-[20px] bg-white p-6" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">Propose a Visit</h2>
-                <p className="text-sm text-slate-500">{proposing.customerName} · {proposing.propertyTitle}</p>
-              </div>
-              <button type="button" aria-label="Close" onClick={() => setProposing(null)} className="cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-100">
-                <X size={18} />
-              </button>
-            </div>
-            <label className="mt-5 block text-xs font-semibold text-slate-600">Date & time</label>
-            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="mt-1.5 h-11 w-full rounded-[16px] border border-slate-200 px-4 text-sm outline-none focus:border-[#087ed9]" />
-            <label className="mt-4 block text-xs font-semibold text-slate-600">Note (optional)</label>
-            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} className="mt-1.5 w-full rounded-[16px] border border-slate-200 px-4 py-3 text-sm outline-none focus:border-[#087ed9]" />
-            {error && <p className="mt-2 text-xs font-semibold text-red-500">{error}</p>}
-            <p className="mt-3 text-xs text-slate-400">The buyer can confirm or decline the proposed time.</p>
-            <button type="button" onClick={submitPropose} className="mt-5 inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-[16px] bg-[#087ed9] text-sm font-semibold text-white hover:bg-sky-600">
-              Send proposal
-            </button>
-          </div>
+      {state.kind === 'ready' && pages > 1 && (
+        <div className="flex items-center justify-center gap-3" data-testid="leads-pagination">
+          <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className={secondaryBtn}>Previous</button>
+          <span className="text-sm text-slate-500">Page {page} of {pages}</span>
+          <button type="button" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className={secondaryBtn}>Next</button>
         </div>
+      )}
+
+      {closing && (
+        <CloseLeadDialog
+          lead={closing}
+          onClose={() => setClosing(null)}
+          onClosed={(u) => {
+            setClosing(null);
+            replaceLead(u);
+            void reload(); // closing cancels the lead's open visits server-side
+          }}
+        />
+      )}
+      {proposing && (
+        <ProposeVisitDialog
+          lead={proposing}
+          onClose={() => setProposing(null)}
+          onProposed={() => {
+            setProposing(null);
+            void reload();
+          }}
+        />
       )}
     </div>
   );

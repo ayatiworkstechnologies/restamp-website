@@ -43,6 +43,13 @@ export type OwnerListing = {
   houseNo: string;
   landmark: string;
 
+  // Verification & photo upload tracking from backend
+  verificationStatus?: string;
+  listingStatus?: string;
+  photoUploadPending?: boolean;
+  photosExpected?: number;
+  propertySubtype?: string;
+
   // Property details
   propertyName?: string;
   bedrooms: string;
@@ -207,11 +214,11 @@ function syncUsage() {
 const PURPOSE_FROM_DEAL: Record<string, ListingPurpose> = { BUY: 'Sell', RESALE: 'Resale', RENT: 'Rent', LEASE: 'Lease' };
 const TYPE_LABEL: Record<string, string> = {
   APARTMENT: 'Apartment',
-  VILLA: 'Villa',
-  HOUSE: 'House',
-  COMMERCIAL: 'Commercial',
+  VILLA: 'Home / Villa',
+  HOUSE: 'Builder Floor',
+  COMMERCIAL: 'Office',
   PLOT: 'Plot',
-  AGRICULTURAL_LAND: 'Agricultural Land',
+  AGRICULTURAL_LAND: 'Land',
 };
 
 /**
@@ -245,11 +252,16 @@ function fromBackend(o: OwnerListingOut): OwnerListing {
     ...emptyListing(),
     id: String(o.listing_id),
     status: ownerStatusOf(o),
+    verificationStatus: o.verification_status,
+    listingStatus: o.listing_status,
+    photoUploadPending: Boolean(o.photo_upload_pending),
+    photosExpected: o.photos_expected ?? 0,
+    propertySubtype: o.property_subtype || undefined,
     createdAt: created,
     updatedAt: created,
     purpose: PURPOSE_FROM_DEAL[o.transaction_type] || 'Sell',
     category: o.property_type === 'COMMERCIAL' ? 'Commercial' : 'Residential',
-    propertyType: TYPE_LABEL[o.property_type] || o.property_type,
+    propertyType: o.property_subtype || TYPE_LABEL[o.property_type] || o.property_type,
     bhk: o.bedrooms ? `${o.bedrooms} BHK` : '',
     city: o.city,
     district: o.district || '',
@@ -258,6 +270,8 @@ function fromBackend(o: OwnerListingOut): OwnerListing {
     subLocality: o.sub_locality || '',
     society: o.society_name || '',
     houseNo: o.house_no || '',
+    landmark: o.landmark || '',
+    propertyName: o.title || '',
     bedrooms: o.bedrooms != null ? String(o.bedrooms) : '',
     bathrooms: o.bathrooms != null ? String(o.bathrooms) : '',
     balconies: o.balconies != null ? String(o.balconies) : '',

@@ -1,9 +1,15 @@
-import { toPlanChoice } from '@/lib/agentLocations';
+import { formatAreaPinLabel } from '@/lib/agentLocations';
 import { useEffect, useState } from 'react';
 import { apiGet, apiPost, errorMessage, isApiError } from '@/lib/api/client';
 import { getProfile } from '@/lib/profile';
 import { withRole } from '@/lib/api/auth';
-import { bypassActivate, listPublicPlans, type PublicPlan } from '@/lib/api/subscriptions';
+import {
+  completePlanActivation,
+  getBrokerPurchasedLocations,
+  listPublicPlans,
+  type DealerPurchasedLocationsResponse,
+  type PublicPlan,
+} from '@/lib/api/subscriptions';
 import { useMemo } from 'react';
 import type { SubscriptionPlan } from '@/types/subscription';
 import { getPlan as getStorePlan, recordCheckout, usePublicPlans } from '@/lib/subscription-store';
@@ -668,31 +674,36 @@ type BrokerPlanStatus = {
 const isoZ = (v?: string | null) => (v ? (v.endsWith('Z') || v.includes('+') ? v : `${v}Z`) : null);
 
 export async function syncDealerSubscription(): Promise<DealerSubscription | null> {
-  const st = await withRole('BROKER', () => apiGet<BrokerPlanStatus>('/broker/plan'));
+  const [st, purchased] = await Promise.all([
+    withRole('BROKER', () => apiGet<BrokerPlanStatus>('/broker/plan')),
+    getBrokerPurchasedLocations().catch((): DealerPurchasedLocationsResponse | null => null),
+  ]);
   try {
-    if (!st.has_plan || !st.plan_code) {
-      // Keep a plan activated on this browser (server didn't have the plan) for the same number.
-      const local = getDealerSubscription();
-      if (local?.localOnly && local.dealerMobile && local.dealerMobile === getProfile()?.mobile) return local;
+    const activePins = purchased?.active || [];
+    if (!st.has_plan && activePins.length === 0) {
       clearDealerSubscription();
       return null;
     }
     const prev = getDealerSubscription();
+    const activeLabels =
+      activePins.length > 0
+        ? activePins.map((p) => formatAreaPinLabel(p))
+        : st.localities || [];
     const sub: DealerSubscription = {
-      planId: st.plan_code,
-      planName: st.plan_name || st.plan_code,
+      planId: st.plan_code || (activePins[0]?.duration_days === 60 ? 'RESTAMP_AGENT_PIN_60' : 'RESTAMP_AGENT_PIN_30'),
+      planName: st.plan_name || st.plan_code || 'Dealer PIN Plan',
       badge: prev?.badge || '',
       category: prev?.category || 'Dealer',
-      locationLimit: st.locality_limit ?? 0,
-      selectedLocations: st.localities || [],
+      locationLimit: Math.max(st.locality_limit ?? 0, activeLabels.length),
+      selectedLocations: activeLabels,
       listingLimit: prev?.listingLimit ?? 999,
       price: Math.round((st.price_paise ?? 0) / 100),
       discount: 0,
       gst: 0,
       totalPaid: 0,
       paymentStatus: 'verified',
-      startedAt: isoZ(st.start_date) || new Date().toISOString(),
-      expiresAt: isoZ(st.valid_until) || null,
+      startedAt: isoZ(st.start_date) || activePins[0]?.purchased_at || new Date().toISOString(),
+      expiresAt: isoZ(st.valid_until) || activePins[0]?.expires_at || null,
     };
     saveDealerSubscription(sub);
     return sub;
@@ -708,86 +719,6 @@ export async function syncDealerSubscription(): Promise<DealerSubscription | nul
  *  3. the dealer's plan is re-read from the backend.
  */
 /** Backend dealer plan codes by locality limit (used if the plan list can't be read). */
-const BACKEND_DEALER_CODES: [number, string][] = [
-  [5, 'RESTAMP_AGENT_STARTER'],
-  [10, 'RESTAMP_AGENT_PRO'],
-  [15, 'RESTAMP_AGENT_ELITE'],
-];
-
-/**
- * The website's dealer packages have their own ids (e.g. "loc-5"); the backend
- * only knows its plan codes. Pick the smallest purchasable backend BROKER plan
- * that covers `count` localities.
- */
-async function backendDealerCode(count: number): Promise<string> {
-  try {
-    const plans = (await listPublicPlans('BROKER'))
-      .filter((p) => (p.location_limit ?? 0) > 1 && p.price_paise > 0)
-      .sort((a, b) => (a.location_limit ?? 0) - (b.location_limit ?? 0));
-    const fit = plans.find((p) => (p.location_limit ?? 0) >= count) ?? plans[plans.length - 1];
-    if (fit) return fit.code;
-  } catch {
-    /* fall back to the known codes */
-  }
-  const fit = BACKEND_DEALER_CODES.find(([limit]) => limit >= count) ?? BACKEND_DEALER_CODES[BACKEND_DEALER_CODES.length - 1];
-  return fit[1];
-}
-
-/** Activate the package on this browser only, tied to the signed-in number (server couldn't activate it). */
-function activateDealerPlanLocally(pkg: LocationPackage, localities: string[]): DealerSubscription {
-  const now = Date.now();
-  const sub: DealerSubscription = {
-    planId: pkg.id,
-    planName: pkg.name,
-    badge: pkg.badge,
-    category: 'Dealer',
-    locationLimit: pkg.locationLimit,
-    selectedLocations: localities,
-    listingLimit: pkg.mandateLimit,
-    price: 0,
-    discount: 0,
-    gst: 0,
-    totalPaid: 0,
-    paymentStatus: 'pending',
-    startedAt: new Date(now).toISOString(),
-    expiresAt: new Date(now + pkg.validityDays * 864e5).toISOString(),
-    dealerMobile: getProfile()?.mobile,
-    localOnly: true,
-  };
-  saveDealerSubscription(sub);
-  return sub;
-}
-
-type Allocation = { unmatched: string[]; unavailable: string[]; error: string | null };
-
-export async function activateAgentPlanViaBypass(pkg: LocationPackage, localities: string[]) {
-  let allocation: Allocation = { unmatched: [], unavailable: [], error: null };
-  try {
-    const code = await backendDealerCode(Math.max(1, localities.length));
-    await bypassActivate('BROKER', code);
-    if (localities.length) {
-      try {
-        // Agent Location Master labels go as stable group ids (older names as names).
-        const choice = await toPlanChoice(localities);
-        const r = await withRole('BROKER', () =>
-          apiPost<{ unmatched_localities?: string[]; unavailable_localities?: string[] }>('/broker/plan/localities', choice),
-        );
-        allocation = { unmatched: r.unmatched_localities || [], unavailable: r.unavailable_localities || [], error: null };
-      } catch (e) {
-        allocation.error = errorMessage(e, 'Your plan is active, but the localities could not be added.');
-      }
-    }
-    const sub = await syncDealerSubscription();
-    if (sub && sub.planId === code && sub.selectedLocations.length > 0) return { sub, allocation };
-  } catch (e) {
-    // Signed out / session expired: the user must log in again.
-    if (isApiError(e, 'login')) throw e;
-  }
-  // The server refused or couldn't confirm it (plan not on the server, bypass disabled,
-  // role not allowed, network): activate on this browser so Continue still opens the console.
-  return { sub: activateDealerPlanLocally(pkg, localities), allocation: { unmatched: [], unavailable: [], error: null } as Allocation };
-}
-
 /**
  * Checks if the currently active dealer has a verified, unexpired paid subscription.
  * Existing paid dealers won't be forced to pay again.
@@ -815,100 +746,6 @@ export function saveDealerPayment(record: DealerPaymentRecord) {
     const existing = getDealerPayments();
     localStorage.setItem(DEALER_PAYMENTS_KEY, JSON.stringify([record, ...existing]));
   } catch {}
-}
-
-/**
- * Activates a dealer package upon verified payment confirmation.
- * Enforces idempotency via transactionRef and prevents duplicate charges.
- */
-export function activateDealerPackage(
-  pkg: LocationPackage,
-  selectedLocations: string[],
-  payment: {
-    total: number;
-    amount: number;
-    discount: number;
-    gst: number;
-    promoCode?: string;
-    method: string;
-    dealerMobile?: string;
-    dealerName?: string;
-    firmName?: string;
-    reraNumber?: string;
-    /** Stable per checkout attempt; repeated submits with the same key do not create a second payment. */
-    idempotencyKey?: string;
-  }
-): { sub: DealerSubscription; paymentRecord: DealerPaymentRecord } {
-  const now = new Date();
-  if (payment.idempotencyKey) {
-    const prior = getDealerPayments().find((p) => p.transactionRef === payment.idempotencyKey);
-    const existingSub = getDealerSubscription();
-    if (prior && existingSub) return { sub: existingSub, paymentRecord: prior };
-  }
-  const paymentId = `PAY-AGNT-${now.getTime()}-${Math.floor(100 + Math.random() * 900)}`;
-  const transactionRef = payment.idempotencyKey ?? `TXN-RST-${now.getTime()}`;
-
-  const paymentRecord: DealerPaymentRecord = {
-    id: paymentId,
-    packageId: pkg.id,
-    packageName: pkg.name,
-    locationsCount: selectedLocations.length,
-    locations: selectedLocations,
-    amount: payment.amount,
-    discount: payment.discount,
-    gst: payment.gst,
-    total: payment.total,
-    promoCode: payment.promoCode,
-    method: payment.method,
-    status: 'success',
-    paidAt: now.toISOString(),
-    transactionRef,
-  };
-
-  saveDealerPayment(paymentRecord);
-
-  const sub: DealerSubscription = {
-    planId: pkg.id,
-    planName: pkg.name,
-    badge: pkg.badge,
-    category: 'Dealer',
-    locationLimit: pkg.locationLimit,
-    selectedLocations,
-    listingLimit: pkg.mandateLimit,
-    price: payment.amount,
-    discount: payment.discount,
-    gst: payment.gst,
-    totalPaid: payment.total,
-    paymentId,
-    paymentMethod: payment.method,
-    // No gateway is integrated, so the payment cannot be verified (see PAYMENTS.md).
-    paymentStatus: 'pending',
-    startedAt: now.toISOString(),
-    expiresAt: new Date(now.getTime() + pkg.validityDays * 864e5).toISOString(),
-    dealerMobile: payment.dealerMobile,
-    dealerName: payment.dealerName,
-    firmName: payment.firmName,
-    reraNumber: payment.reraNumber,
-  };
-
-  saveDealerSubscription(sub);
-  clearDraftPackage();
-
-  recordCheckout({
-    role: 'dealer',
-    planId: pkg.id,
-    subscriberName: payment.dealerName || payment.firmName || 'Dealer',
-    subscriberPhone: payment.dealerMobile || '',
-    baseAmount: payment.amount,
-    discount: payment.discount,
-    gst: payment.gst,
-    total: payment.total,
-    method: payment.method,
-    transactionRef,
-    usage: { locationsUsed: selectedLocations.length },
-  });
-
-  return { sub, paymentRecord };
 }
 
 /**

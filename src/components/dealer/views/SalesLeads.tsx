@@ -5,51 +5,60 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { MapPin, Settings2 } from 'lucide-react';
 import { ACTIVITY_TABS, SalesActivityPanel, useSalesActivity, type ActivityTab } from '@/components/dealer/views/SalesActivity';
-import { getDealerSubscription } from '@/lib/dealerPlan';
-import { matchesLocation, useLocations } from '@/lib/locations';
+import { getBrokerPurchasedLocations, type DealerPurchasedLocationOut } from '@/lib/api/subscriptions';
+import { formatAreaPinLabel } from '@/lib/agentLocations';
 import type { Property } from '@/data/properties';
 
-const inLocation = (name: string, p: Property) => matchesLocation(name, p.locality, p.area, p.address);
+function inLocation(loc: DealerPurchasedLocationOut, p: Property): boolean {
+  const hay = [p.locality, p.area, p.address, p.city].filter(Boolean).join(' ').toLowerCase();
+  if (loc.pincode && hay.includes(loc.pincode.toLowerCase())) return true;
+  if (loc.primary_name && hay.includes(loc.primary_name.toLowerCase())) return true;
+  return (loc.localities || []).some((l) => l && hay.includes(l.toLowerCase()));
+}
 
-/** Sales Hub: the dealer's activity with owner properties in their areas, as in the Restamp app. */
+/** Dealer Leads & My Activity: mirrors mobile DealerLeadsScreen -> SavedScreen. */
 export default function SalesLeads() {
-  const { lists } = useSalesActivity();
-  const locations = useLocations();
+  const {
+    lists,
+    activityStatus,
+    activityError,
+    reloadActivity,
+    wishlistState,
+    wishlistError,
+    retryWishlist,
+  } = useSalesActivity();
   const initial = useSearchParams().get('tab');
   const [tab, setTab] = useState<ActivityTab>(ACTIVITY_TABS.some((t) => t.key === initial) ? (initial as ActivityTab) : 'wishlist');
-  const [myAreas, setMyAreas] = useState<string[]>([]);
-  const [area, setArea] = useState<string>('all');
+  const [activePins, setActivePins] = useState<DealerPurchasedLocationOut[]>([]);
+  const [selectedPin, setSelectedPin] = useState<string>('all');
 
   useEffect(() => {
-    setMyAreas(getDealerSubscription()?.selectedLocations ?? []);
+    getBrokerPurchasedLocations()
+      .then((res) => setActivePins(res.active || []))
+      .catch(() => setActivePins([]));
   }, []);
 
-  // Areas from the dealer's package; an area admin has since hidden is flagged.
-  const areas = useMemo(
-    () =>
-      myAreas.map((name) => {
-        const loc = locations.find((l) => l.name.toLowerCase() === name.toLowerCase());
-        return { name, hidden: !!loc && !loc.active };
-      }),
-    [myAreas, locations],
+  const selectedLoc = useMemo(
+    () => activePins.find((p) => p.pincode === selectedPin) || null,
+    [activePins, selectedPin],
   );
 
   const filtered = useMemo(() => {
-    if (area === 'all') return lists;
+    if (!selectedLoc) return lists;
     return {
-      wishlist: lists.wishlist.filter((p) => inLocation(area, p)),
-      calls: lists.calls.filter((e) => inLocation(area, e.property)),
-      messages: lists.messages.filter((e) => inLocation(area, e.property)),
-      visits: lists.visits.filter((e) => inLocation(area, e.property)),
-      viewed: lists.viewed.filter((e) => inLocation(area, e.property)),
+      wishlist: lists.wishlist.filter((p) => inLocation(selectedLoc, p)),
+      calls: lists.calls.filter((e) => inLocation(selectedLoc, e.property)),
+      messages: lists.messages.filter((e) => inLocation(selectedLoc, e.property)),
+      visits: lists.visits.filter((e) => inLocation(selectedLoc, e.property)),
+      viewed: lists.viewed.filter((e) => inLocation(selectedLoc, e.property)),
     };
-  }, [lists, area]);
+  }, [lists, selectedLoc]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-testid="dealer-leads-activity">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Leads</h1>
-        <p className="mt-1 text-sm text-slate-500">Your activity with owner properties in your areas.</p>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Leads &amp; Activity</h1>
+        <p className="mt-1 text-sm text-slate-500">Your saved homes, calls, messages, visits and viewed properties across covered PINs.</p>
       </div>
 
       {/* My locations */}
@@ -57,21 +66,20 @@ export default function SalesLeads() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-2 text-sm font-bold text-slate-900">
             <MapPin size={16} className="text-[#087ed9]" /> My locations
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500">{areas.length}</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500">{activePins.length}</span>
           </p>
-          <Link href="/pricing" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#087ed9] hover:underline">
-            <Settings2 size={13} /> {areas.length ? 'Change locations' : 'Choose locations'}
+          <Link href="/dealer/payment" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#087ed9] hover:underline">
+            <Settings2 size={13} /> {activePins.length ? 'Add / Manage locations' : 'Choose locations'}
           </Link>
         </div>
-        {areas.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500">You haven&apos;t picked any Chennai locations yet. Choose a locality package to get leads from those areas.</p>
+        {activePins.length === 0 ? (
+          <p className="mt-2 text-xs text-slate-500">You have no active PIN-code coverage yet. Choose Area – PIN Code locations to filter activity by area.</p>
         ) : (
           <div className="mt-3 flex flex-wrap gap-2">
-            <Chip on={area === 'all'} onClick={() => setArea('all')}>All my areas</Chip>
-            {areas.map((a) => (
-              <Chip key={a.name} on={area === a.name} onClick={() => setArea(a.name)} title={a.hidden ? 'Paused by Restamp admin' : undefined}>
-                {a.name}
-                {a.hidden && <span className="ml-1 text-[10px] font-bold text-amber-600">paused</span>}
+            <Chip on={selectedPin === 'all'} onClick={() => setSelectedPin('all')}>All my areas</Chip>
+            {activePins.map((a) => (
+              <Chip key={a.subscription_record_id} on={selectedPin === a.pincode} onClick={() => setSelectedPin(a.pincode)}>
+                {formatAreaPinLabel(a)}
               </Chip>
             ))}
           </div>
@@ -100,7 +108,16 @@ export default function SalesLeads() {
         </div>
       </div>
 
-      <SalesActivityPanel tab={tab} lists={filtered} />
+      <SalesActivityPanel
+        tab={tab}
+        lists={filtered}
+        activityStatus={activityStatus}
+        activityError={activityError}
+        onRetryActivity={reloadActivity}
+        wishlistState={wishlistState}
+        wishlistError={wishlistError}
+        onRetryWishlist={retryWishlist}
+      />
     </div>
   );
 }

@@ -22,7 +22,7 @@ import type {
   UserSubscription,
 } from "@/types/subscription";
 import { BILLING_LABEL } from "@/types/subscription";
-import { SEED_PLANS, buildSeedSubscriptions } from "@/lib/subscription-seed";
+import { SEED_PLANS } from "@/lib/subscription-seed";
 
 const KEYS = {
   plans: "restamp_sub_plans_v1",
@@ -110,21 +110,37 @@ function ensureSeeded() {
     }
   } catch {}
 
+  // 1b. Remove sample subscribers/payments an older build wrote (source "seed",
+  // ids SUB-SEED-* / PAY-SEED-*: invented names and phone numbers). Real
+  // checkout records in this browser are kept untouched.
+  try {
+    const isSeed = (r: { id?: string; source?: string }) =>
+      r?.source === "seed" || /^(SUB|PAY)-SEED-/.test(r?.id || "");
+    for (const key of [KEYS.subs, KEYS.payments]) {
+      const rows = read<{ id?: string; source?: string }[]>(key, []);
+      if (Array.isArray(rows) && rows.some(isSeed)) write(key, rows.filter((r) => !isSeed(r)));
+    }
+  } catch {}
+
+  // First run: only the plan CATALOGUE is initialised (admin plan editor and
+  // the offline fallback for plan cards). No subscriptions or payments are
+  // ever generated: real subscription state comes from the backend
+  // (GET /subscriptions/me, GET /broker/plan). Existing keys are never
+  // overwritten.
   const seeded = localStorage.getItem(KEYS.seeded);
   if (!seeded) {
     try {
       const now = new Date().toISOString();
-      const plans = SEED_PLANS.map((p) => ({ ...p, createdAt: now, updatedAt: now, updatedBy: "System seed" }));
-      const { subs, payments } = buildSeedSubscriptions(plans);
-      write(KEYS.plans, plans);
-      write(KEYS.subs, subs);
-      write(KEYS.payments, payments);
-      write(KEYS.history, []);
-      write(KEYS.audit, []);
+      if (!localStorage.getItem(KEYS.plans)) {
+        write(KEYS.plans, SEED_PLANS.map((p) => ({ ...p, createdAt: now, updatedAt: now, updatedBy: "System seed" })));
+      }
+      for (const key of [KEYS.subs, KEYS.payments, KEYS.history, KEYS.audit]) {
+        if (!localStorage.getItem(key)) write(key, []);
+      }
       localStorage.setItem(KEYS.seeded, now);
       return;
-    } catch (e) {
-      console.error("Failed to seed subscription store", e);
+    } catch {
+      // Storage refused (private mode / quota): readers fall back to empty lists.
     }
   }
 

@@ -1,38 +1,62 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, Crown, MapPin } from 'lucide-react';
 import {
-  getDealerPayments,
   getDealerSubscription,
   findLocationPackage,
-  type DealerPaymentRecord,
   type DealerSubscription,
 } from '@/lib/dealerPlan';
+import {
+  getBrokerPurchasedLocations,
+  getPaymentHistory,
+  type DealerPurchasedLocationsResponse,
+  type PaymentHistoryItem,
+} from '@/lib/api/subscriptions';
+import { errorMessage } from '@/lib/api/client';
+import PurchasedLocationsPanel from '@/components/dealer/PurchasedLocationsPanel';
 import { dealerCard as card } from '../ui';
 
-const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
-const statusStyle: Record<DealerPaymentRecord['status'], string> = {
-  success: 'bg-green-50 text-green-700',
-  pending: 'bg-amber-50 text-amber-700',
-  failed: 'bg-red-50 text-red-700',
-  cancelled: 'bg-slate-100 text-slate-600',
+const statusStyle: Record<string, string> = {
+  SUCCESS: 'bg-green-50 text-green-700',
+  INITIATED: 'bg-amber-50 text-amber-700',
+  FAILED: 'bg-red-50 text-red-700',
 };
 
 export default function DealerPaymentsPage() {
   const [sub, setSub] = useState<DealerSubscription | null>(null);
-  const [payments, setPayments] = useState<DealerPaymentRecord[]>([]);
+  const [purchased, setPurchased] = useState<DealerPurchasedLocationsResponse | null>(null);
+  const [purchasedLoading, setPurchasedLoading] = useState(true);
+  const [purchasedError, setPurchasedError] = useState<string | null>(null);
+  const [history, setHistory] = useState<PaymentHistoryItem[]>([]);
   const [loaded, setLoaded] = useState(false);
+
+  const loadPurchased = useCallback(async () => {
+    setPurchasedLoading(true);
+    setPurchasedError(null);
+    try {
+      const res = await getBrokerPurchasedLocations();
+      setPurchased(res);
+    } catch (e) {
+      setPurchasedError(errorMessage(e, 'Could not load purchased PIN locations.'));
+    } finally {
+      setPurchasedLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     setSub(getDealerSubscription());
-    setPayments(getDealerPayments());
-    setLoaded(true);
-  }, []);
+    void loadPurchased();
+    getPaymentHistory()
+      .then(setHistory)
+      .catch(() => setHistory([]))
+      .finally(() => setLoaded(true));
+  }, [loadPurchased]);
 
   if (!loaded) return null;
   const pkg = sub ? findLocationPackage(sub.planId) : undefined;
@@ -73,65 +97,73 @@ export default function DealerPaymentsPage() {
               </ul>
             )}
           </div>
-          <Link href="/pricing" className="rounded-xl border border-[#087ed9] px-4 py-2.5 text-sm font-semibold text-[#087ed9] hover:bg-sky-50 transition">
-            Change plan
+          <Link href="/dealer/payment" className="rounded-xl border border-[#087ed9] px-4 py-2.5 text-sm font-semibold text-[#087ed9] hover:bg-sky-50 transition">
+            Add Locations
           </Link>
         </section>
       ) : (
         <section className={`${card} flex flex-wrap items-center justify-between gap-4 p-6`}>
           <div>
             <h2 className="text-lg font-bold text-slate-900">No active plan</h2>
-            <p className="mt-1 text-sm text-slate-500">Choose a location package to unlock owner properties and buyer enquiries.</p>
+            <p className="mt-1 text-sm text-slate-500">Choose Area – PIN Code locations to unlock owner properties and buyer enquiries.</p>
           </div>
-          <Link href="/pricing" className="rounded-xl bg-[#087ed9] px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-600 transition">
-            View plans
+          <Link href="/dealer/payment" className="rounded-xl bg-[#087ed9] px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-600 transition">
+            Choose Locations
           </Link>
         </section>
       )}
 
+      <section className={card}>
+        <div className="flex items-center justify-between px-6 pt-5 pb-2 border-b border-slate-100">
+          <h2 className="font-bold text-slate-900">Purchased PIN Locations</h2>
+          <Link href="/dealer/payment" className="text-xs font-bold text-[#087ed9] hover:underline">
+            Buy more PINs
+          </Link>
+        </div>
+        <PurchasedLocationsPanel
+          data={purchased}
+          loading={purchasedLoading}
+          error={purchasedError}
+          onRetry={() => void loadPurchased()}
+        />
+      </section>
+
       <section className={`${card} overflow-x-auto`}>
         <h2 className="px-6 pt-5 font-bold text-slate-900">Payment history</h2>
-        {payments.length === 0 ? (
+        {history.length === 0 ? (
           <p className="px-6 py-8 text-sm text-slate-500">No payments yet.</p>
         ) : (
-          <table className="mt-3 w-full min-w-[820px] text-left text-sm">
+          <table className="mt-3 w-full min-w-[760px] text-left text-sm">
             <thead className="border-y border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
               <tr>
                 <th className="px-6 py-3 font-semibold">Transaction ID</th>
                 <th className="px-6 py-3 font-semibold">Plan</th>
                 <th className="px-6 py-3 font-semibold">Date</th>
-                <th className="px-6 py-3 font-semibold">Method</th>
+                <th className="px-6 py-3 font-semibold">Provider</th>
                 <th className="px-6 py-3 font-semibold">Status</th>
                 <th className="px-6 py-3 text-right font-semibold">Amount</th>
-                <th className="px-6 py-3 text-right font-semibold">Invoice</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {payments.map((p) => (
-                <tr key={p.id}>
-                  <td className="px-6 py-3 font-mono text-xs text-slate-600">{p.transactionRef || p.id}</td>
+              {history.map((p) => (
+                <tr key={p.payment_id}>
+                  <td className="px-6 py-3 font-mono text-xs text-slate-600">
+                    {p.provider_payment_id || p.provider_order_id || `#${p.payment_id}`}
+                  </td>
+                  <td className="px-6 py-3 font-semibold text-slate-900">
+                    {p.plan_name || p.plan_code || 'Dealer Plan'}
+                  </td>
+                  <td className="px-6 py-3 text-slate-600">
+                    {p.paid_at || p.created_at ? shortDate((p.paid_at || p.created_at) as string) : '—'}
+                  </td>
+                  <td className="px-6 py-3 text-slate-600">{p.provider}</td>
                   <td className="px-6 py-3">
-                    <span className="font-semibold text-slate-900">{p.packageName}</span>
-                    <span className="block text-[11px] text-slate-400">{p.locationsCount} locations</span>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyle[p.status] || 'bg-slate-100 text-slate-600'}`}>
+                      {p.status}
+                    </span>
                   </td>
-                  <td className="px-6 py-3 text-slate-600">{shortDate(p.paidAt)}</td>
-                  <td className="px-6 py-3 text-slate-600">{p.method}</td>
-                  <td className="px-6 py-3">
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusStyle[p.status]}`}>{p.status}</span>
-                  </td>
-                  <td className="px-6 py-3 text-right">
-                    <span className="font-semibold text-slate-900">{rupees(p.total)}</span>
-                    {p.discount ? <span className="block text-[11px] text-slate-400">{rupees(p.discount)} off</span> : null}
-                  </td>
-                  <td className="px-6 py-3 text-right">
-                    <a
-                      href={`/invoice/${encodeURIComponent(p.transactionRef || p.id)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs font-semibold text-[#087ed9] hover:underline"
-                    >
-                      View / PDF
-                    </a>
+                  <td className="px-6 py-3 text-right font-semibold text-slate-900">
+                    {rupees(p.amount_paise)}
                   </td>
                 </tr>
               ))}

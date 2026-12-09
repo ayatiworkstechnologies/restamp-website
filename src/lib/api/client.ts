@@ -11,7 +11,15 @@
  * - The bearer token is read from the session module; this file never
  *   stores or logs it.
  */
-import { getSessionToken, handleUnauthorized } from './session';
+import {
+  BackendRole,
+  getRefreshToken,
+  getSession,
+  getSessionToken,
+  handleUnauthorized,
+  isAccessTokenExpired,
+  saveSession,
+} from './session';
 
 const DEFAULT_PROD_API_URL = 'https://api.restamp.in';
 
@@ -39,6 +47,8 @@ export type ApiErrorKind =
   | 'login'
   | 'denied'
   | 'missing'
+  | 'conflict'
+  | 'rate_limit'
   | 'validation'
   | 'retry'
   | 'timeout'
@@ -48,12 +58,23 @@ export class ApiError extends Error {
   kind: ApiErrorKind;
   status: number;
   detail?: string;
+  code?: string;
+  retryAfter?: number;
 
-  constructor(kind: ApiErrorKind, status: number, message: string, detail?: string) {
+  constructor(
+    kind: ApiErrorKind,
+    status: number,
+    message: string,
+    detail?: string,
+    code?: string,
+    retryAfter?: number,
+  ) {
     super(message);
     this.kind = kind;
     this.status = status;
     this.detail = detail;
+    this.code = code;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -65,6 +86,8 @@ function kindForStatus(status: number): ApiErrorKind {
   if (status === 401) return 'login';
   if (status === 403) return 'denied';
   if (status === 404) return 'missing';
+  if (status === 409) return 'conflict';
+  if (status === 429) return 'rate_limit';
   if (status === 400 || status === 422) return 'validation';
   return 'retry';
 }
@@ -78,9 +101,13 @@ export function errorMessage(e: unknown, fallback = 'Something went wrong. Pleas
     case 'timeout':
       return 'The server took too long to respond. Please try again.';
     case 'login':
-      return 'Your session has ended. Please log in again.';
+      return e.detail && e.detail !== 'Unauthorized' ? e.detail : 'Your session has ended. Please log in again.';
     case 'denied':
-      return "You don't have permission to do that.";
+      return e.detail || "You don't have permission to do that.";
+    case 'conflict':
+      return e.detail || 'This action conflicts with your account state.';
+    case 'rate_limit':
+      return e.detail || 'Too many requests. Please wait a moment and try again.';
     case 'missing':
       // FastAPI's own "Not Found" means the route itself does not exist on this server.
       if (!e.detail || e.detail === 'Not Found') return 'This service is not available right now. Please try again later or contact support.';
@@ -91,7 +118,7 @@ export function errorMessage(e: unknown, fallback = 'Something went wrong. Pleas
       break;
   }
   if (e.status === 402 && e.detail) return e.detail;
-  if (e.status === 503) return 'The service is temporarily unavailable. Please try again in a few minutes.';
+  if (e.status === 503) return e.detail || 'The service is temporarily unavailable. Please try again in a few minutes.';
   if (e.status >= 500) return 'Something went wrong on our side. Please try again.';
   return fallback;
 }
@@ -117,15 +144,86 @@ type RequestOptions = {
   headers?: Record<string, string>;
 };
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', query, body, auth = true, signal } = options;
+let refreshInFlight: Promise<string | null> | null = null;
+
+function parseRoles(raw: unknown): BackendRole[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((r): r is BackendRole => r === 'BUYER' || r === 'OWNER' || r === 'BROKER');
+}
+
+function asBackendRole(role: unknown): BackendRole | null {
+  return role === 'BUYER' || role === 'OWNER' || role === 'BROKER' ? role : null;
+}
+
+/**
+ * Single-flight access-token refresh using the stored backend refresh token.
+ * Concurrent expired-token requests share one POST /auth/refresh call.
+ */
+export async function refreshAccessToken(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight;
+
+  const currentRefreshToken = getRefreshToken();
+  if (!currentRefreshToken) return null;
+
+  refreshInFlight = (async () => {
+    try {
+      const response = await fetch(buildUrl('/auth/refresh'), {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: currentRefreshToken }),
+      });
+
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) handleUnauthorized();
+        return null;
+      }
+
+      const data = await response.json();
+      const prev = getSession();
+      const nextToken = typeof data?.access_token === 'string' ? data.access_token : '';
+      if (!nextToken) return null;
+
+      saveSession({
+        token: nextToken,
+        refreshToken: typeof data?.refresh_token === 'string' ? data.refresh_token : currentRefreshToken,
+        userId: typeof data?.user_id === 'number' ? data.user_id : (prev?.userId ?? 0),
+        role: asBackendRole(data?.role) ?? prev?.role ?? null,
+        displayName: prev?.displayName ?? '',
+        email: prev?.email ?? null,
+        phone: prev?.phone ?? null,
+        profileCompleted: typeof data?.profile_completed === 'boolean' ? data.profile_completed : !!prev?.profileCompleted,
+        availableRoles: Array.isArray(data?.available_roles) ? parseRoles(data.available_roles) : (prev?.availableRoles ?? []),
+        ownerPaymentPromptSeenAt: data?.owner_payment_prompt_seen_at !== undefined ? data.owner_payment_prompt_seen_at : (prev?.ownerPaymentPromptSeenAt ?? null),
+        dealerPaymentPromptSeenAt: data?.dealer_payment_prompt_seen_at !== undefined ? data.dealer_payment_prompt_seen_at : (prev?.dealerPaymentPromptSeenAt ?? null),
+        isAdmin: prev?.isAdmin ?? false,
+        expiresAt: Date.now() + ((typeof data?.expires_in === 'number' ? data.expires_in : 1800) * 1000),
+      });
+      return nextToken;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+const SKIP_REFRESH_PATHS = new Set([
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/email/otp/request',
+  '/auth/email/otp/verify',
+  '/auth/otp/request',
+  '/auth/otp/verify',
+]);
+
+async function executeFetch(path: string, options: RequestOptions, token: string | null): Promise<Response> {
+  const { method = 'GET', query, body, signal } = options;
   const headers: Record<string, string> = { Accept: 'application/json', ...(options.headers || {}) };
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
-  if (auth) {
-    const token = getSessionToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   const controller = new AbortController();
   let timedOut = false;
@@ -136,9 +234,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const onCallerAbort = () => controller.abort();
   signal?.addEventListener('abort', onCallerAbort, { once: true });
 
-  let response: Response;
   try {
-    response = await fetch(buildUrl(path, query), {
+    return await fetch(buildUrl(path, query), {
       method,
       headers,
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
@@ -153,6 +250,35 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     clearTimeout(timer);
     signal?.removeEventListener('abort', onCallerAbort);
   }
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { auth = true } = options;
+  const canRefresh = auth && !SKIP_REFRESH_PATHS.has(path);
+
+  let sentToken: string | null = null;
+  if (auth) {
+    const existing = getSession();
+    if (canRefresh && existing && isAccessTokenExpired(existing) && existing.refreshToken) {
+      sentToken = await refreshAccessToken();
+    } else {
+      sentToken = getSessionToken();
+    }
+  }
+
+  let response = await executeFetch(path, options, sentToken);
+
+  if (response.status === 401 && canRefresh && getRefreshToken()) {
+    const existing = getSession();
+    const alreadyRefreshed =
+      existing && !isAccessTokenExpired(existing) && existing.token && existing.token !== sentToken
+        ? existing.token
+        : await refreshAccessToken();
+
+    if (alreadyRefreshed) {
+      response = await executeFetch(path, options, alreadyRefreshed);
+    }
+  }
 
   if (response.ok) {
     if (response.status === 204) return undefined as T;
@@ -161,22 +287,43 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   let detail: string | undefined;
+  let code: string | undefined;
   try {
     const data = await response.json();
-    if (data && typeof data.detail === 'string') detail = data.detail;
-    // Structured 402s (plan limits) carry a user-facing message.
-    else if (data && data.detail && typeof data.detail.message === 'string') detail = data.detail.message;
+    if (data && typeof data.detail === 'string') {
+      detail = data.detail;
+    } else if (data && data.detail && typeof data.detail === 'object') {
+      if (typeof data.detail.code === 'string') code = data.detail.code;
+      if (typeof data.detail.message === 'string') detail = data.detail.message;
+      else if (Array.isArray(data.detail)) {
+        const msgs = data.detail.map((item: { msg?: string }) => item?.msg).filter(Boolean);
+        if (msgs.length) detail = msgs.join('; ');
+      }
+    }
   } catch {
     // Non-JSON error body: keep the generic message.
   }
-  // An authenticated request that comes back 401 means the token is no
-  // longer accepted (expired or revoked): end the local session.
-  if (response.status === 401 && auth && getSessionToken()) handleUnauthorized();
-  throw new ApiError(kindForStatus(response.status), response.status, `Request failed (${response.status}).`, detail);
+
+  const retryHeader = response.headers.get('Retry-After');
+  const parsedRetry = retryHeader ? Number.parseInt(retryHeader, 10) : NaN;
+  const retryAfter = Number.isFinite(parsedRetry) && parsedRetry > 0 ? parsedRetry : undefined;
+
+  // An authenticated request that still fails 401 after refresh means the session ended.
+  if (response.status === 401 && auth && !SKIP_REFRESH_PATHS.has(path) && (getSessionToken() || getRefreshToken())) {
+    handleUnauthorized();
+  }
+  throw new ApiError(
+    kindForStatus(response.status),
+    response.status,
+    `Request failed (${response.status}).`,
+    detail,
+    code,
+    retryAfter,
+  );
 }
 
 export const apiGet = <T>(path: string, query?: Query, auth = true) => apiRequest<T>(path, { query, auth });
-export const apiPost = <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'POST', body });
+export const apiPost = <T>(path: string, body?: unknown, auth = true) => apiRequest<T>(path, { method: 'POST', body, auth });
 export const apiPatch = <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'PATCH', body });
 export const apiDelete = <T = void>(path: string) => apiRequest<T>(path, { method: 'DELETE' });
 
@@ -200,12 +347,12 @@ export const apiGetBuyerPlan = <T>(auth = true) => apiRequest<T>('/buyer/plan', 
 export const apiPostBuyerPlanSubscribe = <T>(code: string, body: unknown, auth = true) => apiRequest<T>(`/buyer/plans/${code}/subscribe`, { method: 'POST', body, auth });
 
 // Contact credits API endpoints
-export const apiGetContactCredits = <T>() => apiGet<T>('/contact-credits', undefined, true);
+export const apiGetContactCredits = <T>() => apiGet<T>('/buyer/contact-credits', undefined, true);
 export const apiGetContactCreditHistory = <T>(page?: number, pageSize?: number) =>
-  apiGet<T>(`/contact-credits/history?page=${page ?? 1}&page_size=${pageSize ?? 20}`, undefined, true);
+  apiGet<T>(`/buyer/contact-credits/history?page=${page ?? 1}&page_size=${pageSize ?? 20}`, undefined, true);
 export const apiGetContactUnlocks = <T>(page?: number, pageSize?: number) =>
-  apiGet<T>(`/unlocks?page=${page ?? 1}&page_size=${pageSize ?? 20}`, undefined, true);
-export const apiGetContactUnlock = <T>(listing_id: number) => apiGet<T>(`/unlocks/${listing_id}`, undefined, true);
+  apiGet<T>(`/buyer/unlocks?page=${page ?? 1}&page_size=${pageSize ?? 20}`, undefined, true);
+export const apiGetContactUnlock = <T>(listing_id: number) => apiGet<T>(`/buyer/unlocks/${listing_id}`, undefined, true);
 
 // Conversation API endpoints
 export const apiPostConversation = <T>(body: { other_user_id: number; conversation_type: string; property_listing_id?: number }) =>

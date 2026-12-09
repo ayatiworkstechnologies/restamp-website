@@ -6,7 +6,7 @@ import { fetchOwnerListings, type OwnerListing } from '@/lib/ownerListings';
 import { loadLatestDraft } from '@/lib/ownerDrafts';
 import { errorMessage } from '@/lib/api/client';
 import { toast } from '@/lib/notify';
-import { getSubscription, type OwnerSubscription } from '@/lib/ownerPlan';
+import { useBackendOwnerSubscription } from '@/lib/ownerPlan';
 import { getProfile } from '@/lib/profile';
 import { timeAgo, useOwnerLeads, visitBucket } from '@/lib/ownerLeads';
 import { card, rupees, shortDate } from './ui';
@@ -34,29 +34,35 @@ function Metric({ label, value, icon: Icon, href }: { label: string; value: stri
 
 export default function OwnerDashboardPage() {
   const [listings, setListings] = useState<OwnerListing[]>([]);
-  const [sub, setSub] = useState<OwnerSubscription | null>(null);
+  const plan = useBackendOwnerSubscription();
+  const sub = plan.state === 'ready' ? plan.sub : null;
   const [hasDraft, setHasDraft] = useState(false);
   const [firstName, setFirstName] = useState('');
   const { leads, visits } = useOwnerLeads();
+
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     // Real listings (GET /owner/listings), newest first.
     fetchOwnerListings()
       .then(setListings)
       .catch((e) => toast.error(errorMessage(e, 'Could not load your properties.')));
-    setSub(getSubscription());
     // Unfinished draft from the backend (/owner/drafts), so drafts saved on any device show here.
     loadLatestDraft()
       .then((d) => setHasDraft(!!d))
       .catch(() => setHasDraft(false));
     setFirstName((getProfile()?.name || '').split(' ')[0]);
+    setReady(true);
   }, []);
 
-  if (!sub) return null;
+  if (!ready) return null;
 
   const primary = listings[0];
-  const used = listings.length;
-  const quotaPct = sub.listingLimit ? Math.min(100, Math.round((used / sub.listingLimit) * 100)) : 0;
+  // Quota comes from the backend's own usage count (GET /subscriptions/me), not a client tally.
+  const usage = plan.state === 'ready' ? plan.usage : null;
+  const used = usage?.listings_used ?? listings.filter((l) => l.status === 'Live' || l.status === 'Pending Verification').length;
+  const limit = usage?.listing_limit ?? sub?.listingLimit ?? null;
+  const quotaPct = limit && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   const upcomingVisits = visits.filter((v) => visitBucket(v) !== 'Completed').length;
 
   return (
@@ -110,8 +116,7 @@ export default function OwnerDashboardPage() {
                   {(primary.purpose === 'Rent' || primary.purpose === 'Lease') && <span className="text-sm font-medium text-slate-500"> /month</span>}
                 </p>
                 <div className="mt-auto flex gap-6 border-t border-slate-100 pt-4 text-sm text-slate-600">
-                  <span className="flex items-center gap-1.5"><Eye size={15} /> — Views</span>
-                  <span className="flex items-center gap-1.5"><MessageSquareText size={15} /> {leads.length} Enquiries</span>
+                  <span className="flex items-center gap-1.5"><MessageSquareText size={15} /> {leads.filter((l) => String(l.listingId) === primary.id).length} Enquiries</span>
                 </div>
               </div>
             </Link>
@@ -135,17 +140,17 @@ export default function OwnerDashboardPage() {
             <Crown size={14} /> Owner Plan
           </p>
           <div className="mt-4 space-y-3 text-sm">
-            <div className="flex justify-between"><span className="text-slate-500">Current Plan</span><span className="font-semibold">{sub.planName}</span></div>
-            <div className="flex justify-between"><span className="text-slate-500">Validity</span><span className="font-semibold">{sub.expiresAt ? shortDate(sub.expiresAt) : 'Until deal closed'}</span></div>
+            <div className="flex justify-between"><span className="text-slate-500">Current Plan</span><span className="font-semibold" data-testid="dashboard-plan-name">{plan.state === 'loading' ? 'Loading…' : plan.state === 'error' ? 'Unavailable' : sub ? sub.planName : 'No active plan'}</span></div>
+            <div className="flex justify-between"><span className="text-slate-500">Validity</span><span className="font-semibold">{!sub ? '—' : sub.expiresAt ? shortDate(sub.expiresAt) : 'Until deal closed'}</span></div>
             <div>
-              <div className="flex justify-between"><span className="text-slate-500">Listing Quota</span><span className="font-semibold">{used} of {sub.listingLimit >= 999 ? '∞' : sub.listingLimit} used</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Listing Quota</span><span className="font-semibold">{sub ? `${used} of ${limit === null || limit >= 999 ? '∞' : limit} used` : plan.state === 'ready' ? 'Plan required' : '—'}</span></div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
                 <div className="h-full rounded-full bg-[#087ed9]" style={{ width: `${quotaPct}%` }} />
               </div>
             </div>
           </div>
-          <Link href="/pricing" className="mt-6 inline-flex h-11 items-center justify-center rounded-[16px] bg-white text-sm font-semibold text-slate-900 transition hover:bg-sky-50">
-            Manage Subscription
+          <Link href={sub ? '/owner/dashboard/payments' : '/owner/payment'} className="mt-6 inline-flex h-11 items-center justify-center rounded-[16px] bg-white text-sm font-semibold text-slate-900 transition hover:bg-sky-50">
+            {sub ? 'Manage Subscription' : 'Activate Plan'}
           </Link>
         </section>
       </div>
@@ -153,8 +158,8 @@ export default function OwnerDashboardPage() {
       {/* Metrics */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Metric label="Total inquiries" value={String(leads.length)} icon={MessageSquareText} href="/owner/dashboard/leads" />
-        <Metric label="Property views" value="—" icon={Eye} href="/owner/dashboard/properties" />
-        <Metric label="Site visits" value={String(upcomingVisits)} icon={CalendarCheck} href="/owner/dashboard/visits" />
+        <Metric label="Properties listed" value={String(listings.length)} icon={Eye} href="/owner/dashboard/properties" />
+        <Metric label="Open site visits" value={String(upcomingVisits)} icon={CalendarCheck} href="/owner/dashboard/leads" />
       </div>
 
       {/* List a new property */}

@@ -110,14 +110,26 @@ function RecentCard({ p, liked, verified }: { p: Property; liked: boolean; verif
       </Link>
       <div className="mx-3 mt-5 border-t border-slate-100" />
       <div className="px-3 pb-2 pt-4">
-        <button
-          type="button"
-          onClick={() => (contact.phone ? setHide((h) => !h) : void contact.reveal())}
-          className="inline-flex w-full h-11 cursor-pointer items-center justify-center gap-2 rounded-[100px] bg-slate-100 px-5 text-sm font-semibold text-slate-900 transition hover:bg-slate-200"
-        >
-          <Phone size={16} />
-          {shown || 'View Number'}
-        </button>
+        {contact.phone ? (
+          <a
+            href={`tel:${contact.phone.replace(/\s+/g, '')}`}
+            onClick={() => contact.initiateCall()}
+            className="inline-flex w-full h-11 cursor-pointer items-center justify-center gap-2 rounded-[100px] bg-slate-100 px-5 text-sm font-semibold text-slate-900 transition hover:bg-slate-200"
+          >
+            <Phone size={16} />
+            {contact.phone}
+          </a>
+        ) : (
+          <button
+            type="button"
+            disabled={contact.loading}
+            onClick={() => void contact.reveal()}
+            className="inline-flex w-full h-11 cursor-pointer items-center justify-center gap-2 rounded-[100px] bg-slate-100 px-5 text-sm font-semibold text-slate-900 transition hover:bg-slate-200 disabled:opacity-60"
+          >
+            <Phone size={16} />
+            {contact.loading ? 'Loading...' : 'View Number'}
+          </button>
+        )}
       </div>
     </article>
   );

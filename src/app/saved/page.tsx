@@ -14,7 +14,7 @@ type Filter = (typeof filters)[number];
 
 export default function SavedPage() {
   // Saved listings come from the backend (GET /buyer/saved), most recent first.
-  const { items: saved, state, error } = useSavedListings();
+  const { items: saved, state, error, retry } = useSavedListings();
   const [filter, setFilter] = useState<Filter>('All');
   const [confirmClear, setConfirmClear] = useState(false);
   const visible = filter === 'All' ? saved : saved.filter((p) => p.purpose === filter);
@@ -92,17 +92,26 @@ export default function SavedPage() {
           )}
 
           {state !== 'ready' ? (
-            <p className="mt-10 text-center text-sm text-slate-500">
+            <div className="mt-10 text-center text-sm text-slate-500">
               {state === 'loading' ? (
                 'Loading your saved homes…'
               ) : state === 'error' ? (
-                error
+                <div className="space-y-3">
+                  <p className="text-red-600 font-medium">{error}</p>
+                  <button
+                    type="button"
+                    onClick={retry}
+                    className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:border-slate-300 transition cursor-pointer"
+                  >
+                    Try again
+                  </button>
+                </div>
               ) : (
                 <Link href={loginHref('/saved')} className="font-semibold text-[#087ed9] hover:underline">
                   Log in to see your saved homes
                 </Link>
               )}
-            </p>
+            </div>
           ) : saved.length === 0 ? (
             <div className="mt-10 rounded-2xl border border-slate-100 bg-white px-6 py-16 text-center shadow-[0_12px_45px_-10px_rgba(0,0,0,0.1)]">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-red-500">

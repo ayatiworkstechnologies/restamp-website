@@ -26,8 +26,13 @@ const EVENT = 'wishlist-change';
 const SESSION_EVENT = 'restamp-session-change';
 
 let savedIds: number[] = [];
-let loadedFor: number | null = null; // userId the ids were loaded for
+let loadedFor: string | null = null; // `${userId}:${role}` the ids were loaded for
 let loading: Promise<void> | null = null;
+
+function sessionCacheKey(): string | null {
+  const session = getSession();
+  return session ? `${session.userId}:${session.role}` : null;
+}
 
 function emit() {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENT));
@@ -38,23 +43,23 @@ function setIds(ids: number[]) {
   emit();
 }
 
-/** Load the signed-in buyer's saved ids once per account (background: never switches role). */
-function ensureLoaded(): Promise<void> {
-  const session = getSession();
-  if (!session) {
+/** Load the signed-in buyer's saved ids once per account+role (background: never switches OWNER). */
+function ensureLoaded(force = false): Promise<void> {
+  const key = sessionCacheKey();
+  if (!key) {
     loadedFor = null;
     if (savedIds.length) setIds([]);
     return Promise.resolve();
   }
-  if (loadedFor === session.userId) return Promise.resolve();
-  if (loading) return loading;
+  if (!force && loadedFor === key) return Promise.resolve();
+  if (loading && !force) return loading;
   loading = listSaved(1, 100, { passive: true })
     .then((page) => {
-      loadedFor = session.userId;
+      loadedFor = key;
       setIds(page.items.map((c) => c.listing_id));
     })
     .catch(() => {
-      // Not in buyer mode or offline: show nothing as saved rather than guessing.
+      // Not in buyer/broker mode or offline: keep empty ids without latching stale cache on error.
     })
     .finally(() => {
       loading = null;
@@ -144,7 +149,7 @@ export function useWishlist() {
       localStorage.removeItem(LEGACY_KEY);
     } catch {}
     const sync = () => setState(savedIds);
-    const onSession = () => void ensureLoaded();
+    const onSession = () => void ensureLoaded(true);
     sync();
     void ensureLoaded();
     window.addEventListener(EVENT, sync);
@@ -164,20 +169,29 @@ export function useSavedListings() {
   const [items, setItems] = useState<Property[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'guest' | 'error'>('loading');
   const [error, setError] = useState('');
+  const [refreshTick, setRefreshTick] = useState(0);
 
-  const key = ids.join(',');
+  const idsKey = ids.join(',');
   useEffect(() => {
-    if (!getSession()) {
+    const session = getSession();
+    if (!session) {
       setItems([]);
       setState('guest');
       return;
     }
     let cancelled = false;
-    listSaved(1, 100)
+    setError('');
+    listSaved(1, 100, { passive: false })
       .then((page) => {
         if (cancelled) return;
-        setItems(page.items.map(cardToProperty));
+        const mapped = page.items.map(cardToProperty);
+        setItems(mapped);
         setState('ready');
+        loadedFor = `${session.userId}:${getSession()?.role || session.role}`;
+        const nextIds = page.items.map((c) => c.listing_id);
+        if (nextIds.join(',') !== savedIds.join(',')) {
+          setIds(nextIds);
+        }
       })
       .catch((e) => {
         if (cancelled) return;
@@ -187,7 +201,7 @@ export function useSavedListings() {
     return () => {
       cancelled = true;
     };
-  }, [key]);
+  }, [idsKey, refreshTick]);
 
-  return { items, state, error };
+  return { items, state, error, retry: () => setRefreshTick((t) => t + 1) };
 }

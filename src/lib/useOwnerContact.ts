@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { isBuyerPlanRequired, recordCall, revealContact } from '@/lib/api/buyer';
-import { errorMessage, isApiError, apiGetContactCredits, apiGetContactUnlocks } from '@/lib/api/client';
+import { getContactCredits, isBuyerPlanRequired, recordCall, revealContact, type ContactEntitlement } from '@/lib/api/buyer';
+import { errorMessage, isApiError } from '@/lib/api/client';
 import { getSession, loginHref } from '@/lib/api/session';
 import { isBackendProperty } from '@/lib/api/mappers';
 import { snackbar, toast } from '@/lib/notify';
@@ -13,31 +13,30 @@ export function formatIndianPhone(phone: string): string {
 }
 
 /**
- * Existing "View Number" buttons: reveal the owner's real phone through the
- * audited backend endpoint POST /buyer/listings/{id}/contact. Guests are sent
- * to log in; failures (including the 402 buyer-plan quota) use the existing
- * toast, and the button keeps saying "View Number" — no number is ever
- * shown unless the backend returned it.
- *
- * Additionally fetches and displays the caller's contact credit summary
- * (free unlocks remaining, credit balance, permanently unlocked properties)
- * from the backend, so the UI can show entitlement information.
+ * "View Number" reveals the owner's phone via POST /buyer/listings/{id}/contact
+ * without recording a call tap. Call events (POST /buyer/listings/{id}/call-events)
+ * are recorded only when initiateCall() is invoked from an actual Call action.
  */
 export function useOwnerContact(property: Property) {
   const [phone, setPhone] = useState<string | null>(null);
   const [ownerName, setOwnerName] = useState<string | null>(null);
+  const [ownListing, setOwnListing] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [creditSummary, setCreditSummary] = useState<any | null>(null);
+  const [creditSummary, setCreditSummary] = useState<ContactEntitlement | null>(null);
 
-  // Fetch contact credit summary from backend on mount
   useEffect(() => {
-    if (!getSession()) return;
-    apiGetContactCredits()
-      .then((res) => setCreditSummary(res))
-      .catch((e) => {
-        if (!isApiError(e, 'missing')) toast.error(errorMessage(e, 'Could not load contact entitlement.'));
-      });
-  }, [getSession()]);
+    const session = getSession();
+    if (!session || session.role !== 'BUYER') return;
+    let cancelled = false;
+    getContactCredits()
+      .then((res) => {
+        if (!cancelled) setCreditSummary(res);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const reveal = async () => {
     if (phone || loading) return;
@@ -45,7 +44,8 @@ export function useOwnerContact(property: Property) {
       toast.error('Contact details are not available for this property.');
       return;
     }
-    if (!getSession()) {
+    const session = getSession();
+    if (!session) {
       window.location.assign(loginHref(window.location.pathname + window.location.search));
       return;
     }
@@ -54,9 +54,12 @@ export function useOwnerContact(property: Property) {
       const revealed = await revealContact(property.id);
       setPhone(formatIndianPhone(revealed.phone));
       setOwnerName(revealed.ownerName);
-      // "View Number" is this site's call button: record the backend "call button tapped"
-      // event for Activity > Calls (not on the owner's own listing; failures are ignored).
-      if (!revealed.ownListing) recordCall(property.id).catch(() => undefined);
+      setOwnListing(revealed.ownListing);
+      if (session.role === 'BUYER') {
+        getContactCredits()
+          .then((res) => setCreditSummary(res))
+          .catch(() => undefined);
+      }
     } catch (e) {
       if (isBuyerPlanRequired(e)) {
         snackbar("You've used all the free owner-number reveals on your current plan.", {
@@ -75,5 +78,11 @@ export function useOwnerContact(property: Property) {
     }
   };
 
-  return { phone, ownerName, loading, reveal, creditSummary };
+  /** Record a call-button tap only when the user actually taps Call/tel:. */
+  const initiateCall = () => {
+    if (!phone || !isBackendProperty(property) || ownListing || !getSession()) return;
+    recordCall(property.id).catch(() => undefined);
+  };
+
+  return { phone, ownerName, ownListing, loading, reveal, initiateCall, creditSummary };
 }

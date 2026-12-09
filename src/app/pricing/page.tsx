@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
+import { useSession } from '@/lib/api/session';
 
 /**
  * Public pricing page. Plans are the business's published price list
@@ -301,7 +302,7 @@ function Faqs() {
   );
 }
 
-function FinalCta() {
+function FinalCta({ signedIn }: { signedIn: boolean }) {
   return (
     <section className="container-site pb-14 sm:pb-20">
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#087ed9] to-[#0369a1] px-6 py-10 text-center text-white sm:px-12 sm:py-14">
@@ -310,14 +311,14 @@ function FinalCta() {
         <div className="relative">
           <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Ready to get started?</h2>
           <p className="mx-auto mt-2 max-w-xl text-sm text-sky-100 sm:text-base">
-            Log in with your mobile number, choose Buyer, Owner or Dealer, and pick the plan that fits you.
+            Log in with your email address, choose Buyer, Owner or Dealer, and pick the plan that fits you.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
-              href="/login"
+              href={signedIn ? '/login?mode=select-role' : '/login'}
               className="inline-flex items-center gap-2 rounded-[100px] bg-white px-6 py-3 text-sm font-semibold text-[#087ed9] hover:bg-sky-50"
             >
-              Login / Register <ArrowRight size={16} />
+              {signedIn ? 'Choose Workspace' : 'Login / Register'} <ArrowRight size={16} />
             </Link>
             <Link
               href="/contact"
@@ -333,9 +334,21 @@ function FinalCta() {
 }
 
 export default function PricingPage() {
+  const { session } = useSession();
   const [tab, setTab] = useState<Tab>('buyer');
   const current = TABS.find((t) => t.id === tab)!;
-  const cta = current.cta;
+  const cta =
+    tab === 'buyer'
+      ? current.cta
+      : !session
+      ? `/login?role=${tab}`
+      : tab === 'owner'
+      ? session.availableRoles.includes('OWNER')
+        ? '/owner/payment'
+        : '/login?mode=select-role'
+      : session.availableRoles.includes('BROKER')
+      ? '/dealer/payment'
+      : '/login?mode=select-role';
 
   return (
     <>
@@ -464,7 +477,7 @@ export default function PricingPage() {
         <HowItWorks tab={tab} />
         <ComparePlans tab={tab} />
         <Faqs />
-        <FinalCta />
+        <FinalCta signedIn={!!session} />
       </main>
       <Footer hideProjects />
     </>

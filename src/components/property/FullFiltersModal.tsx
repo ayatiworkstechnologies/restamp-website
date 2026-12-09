@@ -100,6 +100,7 @@ const propertyTypes = [
   { label: 'Apartments', icon: Building2 },
   { label: 'Villas', icon: Home },
   { label: 'Plots', icon: MapPin },
+  { label: 'Land', icon: MapPin },
   { label: 'Commercial', icon: Briefcase },
 ];
 
@@ -108,6 +109,7 @@ const bhkOptions = [
   { label: '2 BHK', value: '2' },
   { label: '3 BHK', value: '3' },
   { label: '4 BHK', value: '4' },
+  { label: '4+ BHK', value: '4+' },
   { label: '5+ BHK', value: '5' },
 ];
 
@@ -130,7 +132,7 @@ const rentBudgets = [
 
 const furnishingOptions = ['Fully Furnished', 'Semi-Furnished', 'Unfurnished'];
 const facingOptions = ['East', 'North', 'North-East', 'West', 'South'];
-const statusBadges = ['New launch', 'Under construction', 'Ready to Move', 'Verified Resale'];
+const statusBadges = ['New Launch', 'Under Construction', 'Ready to Move'];
 
 const amenityOptions = [
   { key: 'pool', label: 'Swimming Pool', icon: Waves },
@@ -199,9 +201,13 @@ export function filterPropertiesWithValues(list: Property[], f: FilterValues): P
       } else if (typeLower === 'plots') {
         const isPlot =
           prop.propertyCategory === 'Plots' ||
-          prop.propertyType?.toLowerCase().includes('plot') ||
-          prop.propertyType?.toLowerCase().includes('land');
+          prop.propertyType?.toLowerCase().includes('plot');
         if (!isPlot) return false;
+      } else if (typeLower === 'land' || typeLower === 'farmhouse' || typeLower === 'agricultural land') {
+        const isLand =
+          prop.type === 'AGRICULTURAL_LAND' ||
+          prop.propertyType?.toLowerCase().includes('land');
+        if (!isLand) return false;
       } else if (typeLower === 'commercial') {
         const isCommercial =
           prop.propertyCategory === 'Commercial' ||
@@ -219,7 +225,10 @@ export function filterPropertiesWithValues(list: Property[], f: FilterValues): P
         if (val === '5') {
           return propBhk.includes('5') || (prop.bhkCount && prop.bhkCount >= 5);
         }
-        return propBhk.includes(val) || (prop.bhkCount && prop.bhkCount.toString() === val);
+        if (val === '4+') {
+          return prop.bhkCount ? prop.bhkCount >= 4 : propBhk.includes('4') || propBhk.includes('5');
+        }
+        return (prop.bhkCount && prop.bhkCount.toString() === val) || propBhk.startsWith(`${val} `);
       });
       if (!bhkMatches) return false;
     }
@@ -228,13 +237,25 @@ export function filterPropertiesWithValues(list: Property[], f: FilterValues): P
     if (f.budget !== 'any') {
       const min = prop.priceMin || 0;
       const max = prop.priceMax || min;
+      if (f.budget === 'under-30l' && min > 3000000) return false;
+      if (f.budget === '30l-50l' && (max < 3000000 || min > 5000000)) return false;
+      if (f.budget === '50l-1.5cr' && (max < 5000000 || min > 15000000)) return false;
+      if (f.budget === 'above-1.5cr' && max < 15000000) return false;
+      if (f.budget === 'under-50l' && min > 5000000) return false;
+      if (f.budget === '50l-1cr' && (max < 5000000 || min > 10000000)) return false;
+      if (f.budget === '1cr-2cr' && (max < 10000000 || min > 20000000)) return false;
       if (f.budget === 'under-75l' && min > 7500000) return false;
       if (f.budget === '75l-1.25cr' && (max < 7500000 || min > 12500000)) return false;
       if (f.budget === '1.25cr-2cr' && (max < 12500000 || min > 20000000)) return false;
+      if (f.budget === 'above-2cr' && max < 20000000) return false;
       if (f.budget === '2cr-5cr' && (max < 20000000 || min > 50000000)) return false;
       if (f.budget === 'above-5cr' && max < 50000000) return false;
 
       // Rent
+      if (f.budget === 'under-25k' && min > 25000) return false;
+      if (f.budget === '25k-50k' && (max < 25000 || min > 50000)) return false;
+      if (f.budget === '50k-1l' && (max < 50000 || min > 100000)) return false;
+      if (f.budget === 'above-1l' && max < 100000) return false;
       if (f.budget === 'under-30k' && min > 30000) return false;
       if (f.budget === '30k-60k' && (max < 30000 || min > 60000)) return false;
       if (f.budget === '60k-1.5l' && (max < 60000 || min > 150000)) return false;
@@ -249,27 +270,27 @@ export function filterPropertiesWithValues(list: Property[], f: FilterValues): P
       return false;
     }
 
-    // Furnishing
-    if (f.furnishing && f.furnishing.length > 0) {
-      const propFurn = (prop.furnishing || '').toLowerCase().replace(/[- ]/g, '');
+    // Furnishing (already applied on backend when selected)
+    if (f.furnishing && f.furnishing.length > 0 && prop.furnishing) {
+      const propFurn = prop.furnishing.toLowerCase().replace(/[- ]/g, '');
       const match = f.furnishing.some((furn) => {
         const target = furn.toLowerCase().replace(/[- ]/g, '');
-        return propFurn.includes(target) || (target.includes('furnished') && propFurn.includes('furnished'));
+        return propFurn === target || propFurn.includes(target);
       });
       if (!match) return false;
     }
 
     // Facing
-    if (f.facing && f.facing.length > 0) {
-      const propFacing = (prop.facing || '').toLowerCase();
+    if (f.facing && f.facing.length > 0 && prop.facing) {
+      const propFacing = prop.facing.toLowerCase();
       const match = f.facing.some((fc) => propFacing.includes(fc.toLowerCase()));
       if (!match) return false;
     }
 
-    // Badges / Status
+    // Construction Status & Badges
     if (f.badges && f.badges.length > 0) {
-      const badgeStr = `${prop.badge || ''} ${prop.statusTag || ''}`.toLowerCase();
-      const match = f.badges.some((b) => badgeStr.includes(b.toLowerCase()));
+      const statusText = `${prop.launchType || ''} ${prop.badge || ''} ${prop.statusTag || ''}`.toLowerCase();
+      const match = f.badges.some((b) => statusText.includes(b.toLowerCase()));
       if (!match) return false;
     }
 

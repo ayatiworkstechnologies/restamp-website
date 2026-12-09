@@ -11,7 +11,7 @@
  * are not sold until an admin reviews and publishes them.
  */
 
-import type { PaymentRecord, SubscriptionPlan, UserSubscription } from "@/types/subscription";
+import type { SubscriptionPlan } from "@/types/subscription";
 
 type SeedPlan = Omit<SubscriptionPlan, "createdAt" | "updatedAt" | "updatedBy">;
 
@@ -154,76 +154,3 @@ export const SEED_PLANS: SeedPlan[] = [
     sortOrder: 2,
   },
 ];
-
-/**
- * Sample subscriptions for the seed users in users-data.ts so the admin
- * screens have something to show. They are flagged source "seed" and their
- * payments are "unverified" with provider "Seed data"; the UI labels both.
- */
-export function buildSeedSubscriptions(plans: SubscriptionPlan[]) {
-  const day = 864e5;
-  const now = Date.now();
-  const rows: [string, string, string, string, number, number, UserSubscription["usage"]][] = [
-    // id suffix, name, phone, planId, startedDaysAgo, discount, usage
-    ["0941", "Arun Kumar", "+91 98401 23456", "owner-super", 12, 0, {}],
-    ["0812", "Priya S", "+91 94440 98765", "owner-startup", 40, 0, {}],
-    ["0995", "Siddharth Malhotra", "+91 98200 88990", "owner-business", 25, 0, {}],
-    ["0518", "Karthik P", "+91 98840 77889", "owner-premium", 56, 300, {}],
-    ["0734", "Dinesh Ramesh", "+91 97909 11223", "loc-10", 14, 500, { locationsUsed: 10 }],
-    ["0104", "Vikram Rathore", "+91 91760 11999", "loc-5", 120, 0, { locationsUsed: 5 }],
-  ];
-  const subs: UserSubscription[] = [];
-  const payments: PaymentRecord[] = [];
-  for (const [suffix, name, phone, planId, ago, discount, usage] of rows) {
-    const plan = plans.find((p) => p.id === planId)!;
-    const role = plan.role;
-    const start = now - ago * day;
-    const after = plan.price - discount;
-    const gst = Math.round(after * 0.18);
-    const subId = `SUB-SEED-${suffix}`;
-    const payId = `PAY-SEED-${suffix}`;
-    payments.push({
-      id: payId,
-      transactionRef: `SEED-TXN-${suffix}`,
-      subscriptionId: subId,
-      role,
-      subscriberName: name,
-      subscriberPhone: phone,
-      planId,
-      planName: plan.name,
-      baseAmount: plan.price,
-      discount,
-      gst,
-      total: after + gst,
-      currency: "INR",
-      method: "—",
-      provider: "Seed data",
-      verification: "unverified",
-      createdAt: new Date(start).toISOString(),
-      source: "seed",
-    });
-    subs.push({
-      id: subId,
-      role,
-      subscriberName: name,
-      subscriberPhone: phone,
-      planId,
-      snapshot: {
-        name: plan.name,
-        price: plan.price,
-        billingCycle: plan.billingCycle,
-        validityDays: plan.validityDays,
-        limits: { ...plan.limits },
-        version: plan.version,
-      },
-      amountPaid: after + gst,
-      currency: "INR",
-      activatedAt: new Date(start).toISOString(),
-      expiresAt: plan.validityDays ? new Date(start + plan.validityDays * day).toISOString() : null,
-      paymentId: payId,
-      usage,
-      source: "seed",
-    });
-  }
-  return { subs, payments };
-}

@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { isApiError } from '@/lib/api/client';
-import { bypassActivate, getMySubscriptions, listPublicPlans, type PublicPlan } from '@/lib/api/subscriptions';
+import { errorMessage, isApiError } from '@/lib/api/client';
+import { completePlanActivation, getMySubscriptions, listPublicPlans, type PublicPlan } from '@/lib/api/subscriptions';
 import { getSession } from '@/lib/api/session';
 import type { SubscriptionPlan } from '@/types/subscription';
 import { BILLING_LABEL } from '@/types/subscription';
-import { getPlan as getStorePlan, recordCheckout, usePublicPlans } from '@/lib/subscription-store';
+import { getPlan as getStorePlan, usePublicPlans } from '@/lib/subscription-store';
 import { getProfile } from '@/lib/profile';
-import { getOwnerListings } from '@/lib/ownerListings';
 
 export type OwnerPlan = {
   id: string;
@@ -101,20 +100,49 @@ export function useOwnerPlans(): Record<'Residential' | 'Commercial', OwnerPlan[
 }
 
 /**
+ * Owner plans for PURCHASE: GET /subscriptions/plans?role=OWNER only. Unlike
+ * useOwnerPlans there is no fallback to locally stored plans: a plan the
+ * backend did not list cannot be bought, so a failure is reported (with a
+ * reload counter for Retry) instead of substituted.
+ */
+export function useBackendOwnerPlans(): { plans: OwnerPlan[] | null; failed: boolean; reload: () => void } {
+  const [plans, setPlans] = useState<OwnerPlan[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setPlans(null);
+    setFailed(false);
+    listPublicPlans('OWNER')
+      .then((items) => {
+        if (cancelled) return;
+        ownerPlanCache = items.map(fromBackend);
+        setPlans(ownerPlanCache);
+      })
+      .catch(() => !cancelled && setFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+  return { plans, failed, reload: () => setAttempt((n) => n + 1) };
+}
+
+/**
  * Re-read the owner's current plan from the backend (GET /subscriptions/me) and keep
  * the existing local copy in step with it (the backend is the source of truth; the
  * copy only lets existing synchronous screens read it). Resolves to the plan or null.
  */
 export async function syncOwnerSubscription(): Promise<OwnerSubscription | null> {
-  if (!getSession()) return getSubscription();
-  const me = await getMySubscriptions();
+  if (!getSession()) return null;
+  return applyOwnerSubscription(await getMySubscriptions());
+}
+
+/** Map a /subscriptions/me answer to the Owner plan and keep the local display copy in step. */
+function applyOwnerSubscription(me: Awaited<ReturnType<typeof getMySubscriptions>>): OwnerSubscription | null {
   const entry = me.subscriptions.OWNER;
   const s = entry?.subscription;
   try {
     if (!s) {
-      // Keep a plan activated on this browser (server didn't have the plan) for the same number.
-      const local = getSubscription();
-      if (local?.localOnly && local.mobile && local.mobile === getProfile()?.mobile) return local;
       localStorage.removeItem(SUB_KEY);
       return null;
     }
@@ -129,44 +157,32 @@ export async function syncOwnerSubscription(): Promise<OwnerSubscription | null>
     };
     localStorage.setItem(SUB_KEY, JSON.stringify(sub));
     return sub;
-  } catch {
+  } catch (e) {
+    if (isApiError(e, 'login')) {
+      localStorage.removeItem(SUB_KEY);
+      throw e;
+    }
     return null;
   }
 }
 
-/**
- * Continue on the payment page (TEMPORARY payment bypass): the backend activates the
- * plan without payment (POST /subscriptions/bypass, recorded as BYPASS, never as paid),
- * then the current plan is re-read from the backend.
- */
-/** Activate `plan` on this browser only, tied to the signed-in number (server couldn't activate it). */
-function activateOwnerPlanLocally(plan: OwnerPlan): OwnerSubscription {
-  const now = Date.now();
-  const sub: OwnerSubscription = {
-    planId: plan.id,
-    planName: plan.name,
-    listingLimit: plan.listingLimit,
-    startedAt: new Date(now).toISOString(),
-    expiresAt: plan.validityDays ? new Date(now + plan.validityDays * 864e5).toISOString() : null,
-    localOnly: true,
-    mobile: getProfile()?.mobile,
-  };
-  localStorage.setItem(SUB_KEY, JSON.stringify(sub));
-  return sub;
-}
-
-export async function activateOwnerPlan(plan: OwnerPlan): Promise<{ sub: OwnerSubscription }> {
-  try {
-    await bypassActivate('OWNER', plan.id);
-    const sub = await syncOwnerSubscription();
-    if (sub && sub.planId === plan.id) return { sub };
-  } catch (e) {
-    // Signed out / session expired: the user must log in again.
-    if (isApiError(e, 'login')) throw e;
+export async function activateOwnerPlan(plan: OwnerPlan): Promise<{ sub: OwnerSubscription; mode: 'bypass' | 'razorpay' }> {
+  const me = getProfile();
+  const res = await completePlanActivation({
+    role: 'OWNER',
+    kind: 'owner',
+    planCode: plan.id,
+    prefill: {
+      name: me?.name || undefined,
+      email: me?.email || undefined,
+      contact: me?.mobile || undefined,
+    },
+  });
+  const sub = await syncOwnerSubscription();
+  if (!sub) {
+    throw new Error(errorMessage(null, 'Plan was processed, but the server did not confirm an active subscription yet.'));
   }
-  // The server refused or couldn't confirm it (plan not on the server, bypass disabled,
-  // role not allowed, network): activate on this browser so Continue still opens the dashboard.
-  return { sub: activateOwnerPlanLocally(plan) };
+  return { sub, mode: res.mode };
 }
 
 /** Plan prices include GST; nothing is added at checkout. */
@@ -230,40 +246,46 @@ export function getPayments(): Payment[] {
   }
 }
 
-export function activatePlan(plan: OwnerPlan, payment?: Omit<Payment, 'id' | 'paidAt' | 'planId' | 'planName'>) {
-  const now = new Date();
-  let paymentId: string | undefined;
-  try {
-    if (payment) {
-      paymentId = `PAY${now.getTime()}`;
-      const record: Payment = { ...payment, id: paymentId, planId: plan.id, planName: plan.name, paidAt: now.toISOString() };
-      localStorage.setItem(PAYMENTS_KEY, JSON.stringify([record, ...getPayments()]));
-    }
-    const sub: OwnerSubscription = {
-      planId: plan.id,
-      planName: plan.name,
-      listingLimit: plan.listingLimit,
-      startedAt: now.toISOString(),
-      expiresAt: plan.validityDays ? new Date(now.getTime() + plan.validityDays * 864e5).toISOString() : null,
-      paymentId,
+/**
+ * Owner plan for display, read from the backend only (GET /subscriptions/me
+ * returns only an active, unexpired, unsuspended plan, so expiry is the
+ * server's decision). While loading or after a failure there is no plan to
+ * show: the browser copy is never displayed as if it were current.
+ */
+export type BackendOwnerPlanView =
+  | { state: 'loading' }
+  | { state: 'error' }
+  | {
+      state: 'ready';
+      sub: OwnerSubscription | null;
+      usage: { listings_used: number; listing_limit: number | null; listings_remaining: number | null } | null;
     };
-    localStorage.setItem(SUB_KEY, JSON.stringify(sub));
-    const me = getProfile();
-    recordCheckout({
-      role: 'owner',
-      planId: plan.id,
-      subscriberName: me?.name || 'Owner',
-      subscriberPhone: me?.mobile || '',
-      baseAmount: payment?.amount ?? plan.price,
-      discount: payment?.discount ?? 0,
-      gst: payment?.gst ?? 0,
-      total: payment?.total ?? 0,
-      method: payment?.method ?? 'Free plan',
-      transactionRef: paymentId ?? `FREE-${now.getTime()}`,
-      usage: { listingsUsed: getOwnerListings().length },
-    });
-    return { sub, paymentId };
-  } catch {
-    return null;
-  }
+
+export function useBackendOwnerSubscription(): BackendOwnerPlanView {
+  const [view, setView] = useState<BackendOwnerPlanView>({ state: 'loading' });
+  useEffect(() => {
+    let cancelled = false;
+    const load = () =>
+      getMySubscriptions()
+        .then((me) => {
+          if (cancelled) return;
+          const sub = applyOwnerSubscription(me);
+          const raw = me.subscriptions?.OWNER?.usage as Record<string, unknown> | undefined;
+          const num = (v: unknown) => (typeof v === 'number' ? v : null);
+          const usage =
+            raw && typeof raw.listings_used === 'number'
+              ? { listings_used: raw.listings_used, listing_limit: num(raw.listing_limit), listings_remaining: num(raw.listings_remaining) }
+              : null;
+          setView({ state: 'ready', sub, usage });
+        })
+        .catch(() => !cancelled && setView({ state: 'error' }));
+    void load();
+    const onVisible = () => document.visibilityState === 'visible' && void load();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+  return view;
 }
