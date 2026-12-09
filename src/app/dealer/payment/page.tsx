@@ -12,6 +12,7 @@ import {
   completeDealerPinActivation,
   getBrokerPricing,
   getPaymentConfig,
+  startCCAvenueCheckout,
   type BrokerPinPricingItem,
   type DealerPinActivationResult,
   type PaymentConfigOut,
@@ -295,6 +296,76 @@ export default function DealerPaymentPage() {
       }
     } finally {
       isSubmittingRef.current = false;
+    }
+  };
+
+  const canPayCCAvenue =
+    paymentState === 'idle' &&
+    pricingReady &&
+    selectedIds.length > 0 &&
+    !groupsLoading;
+
+  const handleCCAvenuePay = async () => {
+    if (isSubmittingRef.current || paymentState !== 'idle') return;
+    if (!pricingReady) {
+      setErrorMessage('Authoritative Dealer pricing is unavailable right now. Please retry.');
+      return;
+    }
+    if (selectedIds.length === 0) {
+      setErrorMessage('Please select at least one PIN-code group to continue.');
+      return;
+    }
+
+    isSubmittingRef.current = true;
+    setErrorMessage('');
+    setPaymentState('processing');
+
+    try {
+      const validLatest = await fetchAgentLocationGroups(true, true);
+      setGroups(validLatest);
+      const selectableIds = new Set(
+        validLatest.filter(isDealerPinGroupSelectable).map((g) => g.id).filter((id): id is number => id != null),
+      );
+      const blockedSelected = selectedIds.filter((id) => !selectableIds.has(id));
+      if (blockedSelected.length > 0) {
+        setSelectedIds(selectedIds.filter((id) => selectableIds.has(id)));
+        setPaymentState('idle');
+        isSubmittingRef.current = false;
+        setErrorMessage(
+          'One or more selected PIN-code groups are already active or no longer available. Selection has been updated; please review before paying.',
+        );
+        return;
+      }
+
+      const code = durationDays === 60 ? 'RESTAMP_AGENT_PIN_60' : 'RESTAMP_AGENT_PIN_30';
+      await startCCAvenueCheckout({
+        role: 'BROKER',
+        kind: 'agent',
+        planCode: code,
+        duration_days: durationDays,
+        group_ids: selectedIds,
+        returnTo: '/dealer/dashboard',
+      });
+    } catch (err: unknown) {
+      setPaymentState('idle');
+      isSubmittingRef.current = false;
+      if (isApiError(err) && err.status === 409) {
+        setErrorMessage(
+          apiErrorMessage(
+            err,
+            'One or more selected locations already have an active subscription on your account.',
+          ),
+        );
+        void loadLocations();
+      } else if (isApiError(err) && (err.status === 401 || err.status === 403)) {
+        setErrorMessage(apiErrorMessage(err, 'Please sign in as a Dealer to complete activation.'));
+      } else if (isApiError(err) && err.status === 429) {
+        setErrorMessage('Too many payment requests. Please wait a moment and try again.');
+      } else {
+        setErrorMessage(
+          apiErrorMessage(err, err instanceof Error ? err.message : 'Could not start CCAvenue checkout. Please try again.'),
+        );
+      }
     }
   };
 
@@ -658,6 +729,19 @@ export default function DealerPaymentPage() {
                       </>
                     )}
                   </button>
+
+                  {!paymentConfig?.bypass_enabled && (
+                    <button
+                      type="button"
+                      data-testid="dealer-ccavenue-pay-btn"
+                      onClick={handleCCAvenuePay}
+                      disabled={!canPayCCAvenue}
+                      className="w-full h-11 rounded-2xl border border-[#087ed9] bg-sky-50 hover:bg-sky-100 disabled:opacity-50 disabled:cursor-not-allowed text-[#087ed9] font-extrabold text-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Lock size={15} />
+                      <span>{paymentState === 'processing' ? 'Redirecting…' : 'Pay with CCAvenue'}</span>
+                    </button>
+                  )}
 
                   <p className="text-[11px] text-center text-slate-400">
                     Authoritative pricing and subscription activation are verified strictly by the Restamp backend.

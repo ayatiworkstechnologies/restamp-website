@@ -7,7 +7,13 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { getSession } from '@/lib/api/session';
 import { fetchMe } from '@/lib/api/auth';
-import { getMySubscriptions, getPaymentConfig, isOwnerPlanActiveConflict, type PaymentConfigOut } from '@/lib/api/subscriptions';
+import {
+  getMySubscriptions,
+  getPaymentConfig,
+  isOwnerPlanActiveConflict,
+  startCCAvenueCheckout,
+  type PaymentConfigOut,
+} from '@/lib/api/subscriptions';
 import { errorMessage } from '@/lib/api/client';
 import { activateOwnerPlan, syncOwnerSubscription, useBackendOwnerPlans, type OwnerPlan } from '@/lib/ownerPlan';
 import { ArrowRight, Check, Crown, ShieldCheck, Sparkles } from 'lucide-react';
@@ -83,6 +89,32 @@ export default function OwnerPaymentPage() {
         `Your plan was not activated. ${errorMessage(e, e instanceof Error ? e.message : 'Could not complete plan activation.')}`,
       );
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCCAvenuePay = async () => {
+    if (!selectedPlan || busy) return;
+    setBusy(true);
+    setError('');
+    setConflict('');
+    try {
+      await startCCAvenueCheckout({
+        role: 'OWNER',
+        kind: 'owner',
+        planCode: selectedPlan.id,
+        returnTo: '/owner/dashboard/payments?activated=1',
+      });
+    } catch (e) {
+      if (isOwnerPlanActiveConflict(e)) {
+        setConflict(errorMessage(e, 'You already have an active Owner plan with posting credits remaining.'));
+        await Promise.all([syncOwnerSubscription().catch(() => null), getMySubscriptions().catch(() => null)]);
+        setBusy(false);
+        return;
+      }
+      setError(
+        `Your plan was not activated. ${errorMessage(e, e instanceof Error ? e.message : 'Could not start CCAvenue checkout.')}`,
+      );
       setBusy(false);
     }
   };
@@ -263,6 +295,19 @@ export default function OwnerPaymentPage() {
                   </span>
                   <ArrowRight size={16} />
                 </button>
+
+                {!paymentConfig?.bypass_enabled && (
+                  <button
+                    type="button"
+                    data-testid="owner-ccavenue-pay-btn"
+                    disabled={busy || !selectedPlan}
+                    onClick={handleCCAvenuePay}
+                    className="w-full h-11 rounded-xl border border-[#087ed9] bg-sky-50 hover:bg-sky-100 text-sm font-semibold text-[#087ed9] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <span>{busy ? 'Redirecting…' : 'Pay with CCAvenue'}</span>
+                    <ArrowRight size={16} />
+                  </button>
+                )}
 
                 <button
                   type="button"

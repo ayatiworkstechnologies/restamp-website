@@ -8,7 +8,13 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { getProfile, type Profile } from '@/lib/profile';
 import { getBuyerPlanStatus, type BuyerPlanCard, type BuyerPlanStatus } from '@/lib/api/buyer';
-import { bypassActivate, listPublicPlans } from '@/lib/api/subscriptions';
+import {
+  bypassActivate,
+  getPaymentConfig,
+  listPublicPlans,
+  startCCAvenueCheckout,
+  type PaymentConfigOut,
+} from '@/lib/api/subscriptions';
 import { errorMessage } from '@/lib/api/client';
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
@@ -32,6 +38,7 @@ export default function BuyerPlansPage() {
   const [current, setCurrent] = useState<BuyerPlanStatus | null>(null);
   const [me, setMe] = useState<Profile | null>(null);
   const [selected, setSelected] = useState<BuyerPlanCard | null>(null);
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfigOut | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState<string | null>(null);
@@ -55,8 +62,13 @@ export default function BuyerPlansPage() {
       )
       .catch((e) => setLoadError(errorMessage(e, 'Could not load buyer plans.')))
       .finally(() => setReady(true));
-    // Current plan only for a signed-in buyer; a failure just leaves the strip hidden.
-    if (profile) getBuyerPlanStatus().then(setCurrent).catch(() => setCurrent(null));
+    // Current buyer plan only applies when signed in under Buyer role; avoid 403 for Owner/Dealer cross-role entry.
+    if (profile) {
+      if (profile.role === 'buyer') {
+        getBuyerPlanStatus().then(setCurrent).catch(() => setCurrent(null));
+      }
+      getPaymentConfig().then(setPaymentConfig).catch(() => setPaymentConfig(null));
+    }
   }, []);
 
   const choose = (p: BuyerPlanCard) => {
@@ -78,8 +90,17 @@ export default function BuyerPlansPage() {
     setBusy(true);
     setError('');
     try {
+      if (paymentConfig?.bypass_enabled === false) {
+        await startCCAvenueCheckout({
+          role: 'BUYER',
+          kind: 'buyer',
+          planCode: selected.code,
+          returnTo: '/',
+        });
+        return;
+      }
       await bypassActivate('BUYER', selected.code);
-      setCurrent(await getBuyerPlanStatus());
+      setCurrent(await getBuyerPlanStatus().catch(() => null));
       setDone(selected.name);
       setSelected(null);
     } catch (e) {
@@ -168,15 +189,32 @@ export default function BuyerPlansPage() {
               <dl className="mt-4 max-w-sm space-y-1.5 text-sm">
                 <div className="flex justify-between"><dt className="text-slate-500">Plan price</dt><dd>{inr(price(selected))}</dd></div>
               </dl>
-              <p className="mt-4 flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                <Info size={14} className="mt-0.5 shrink-0" />
-                Online payment is not connected yet. Press Continue to activate this plan now — no money is charged.
-              </p>
+              {paymentConfig?.bypass_enabled === false ? (
+                <p className="mt-4 flex gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900">
+                  <Info size={14} className="mt-0.5 shrink-0" />
+                  You will be redirected to CCAvenue secure checkout. Your plan activates only after server verification.
+                </p>
+              ) : (
+                <p className="mt-4 flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <Info size={14} className="mt-0.5 shrink-0" />
+                  Online payment is not connected yet. Press Continue to activate this plan now — no money is charged.
+                </p>
+              )}
               {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
               <div className="mt-5 flex gap-3">
-                <button type="button" onClick={confirm} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[#087ed9] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#066db9] disabled:opacity-60">
+                <button
+                  type="button"
+                  data-testid={paymentConfig?.bypass_enabled === false ? 'buyer-ccavenue-pay-btn' : undefined}
+                  onClick={confirm}
+                  disabled={busy}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#087ed9] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#066db9] disabled:opacity-60"
+                >
                   {busy && <Loader2 size={16} className="animate-spin" />}
-                  {selected.is_free ? 'Activate' : 'Continue'}
+                  {selected.is_free
+                    ? 'Activate'
+                    : paymentConfig?.bypass_enabled === false
+                    ? 'Pay with CCAvenue'
+                    : 'Continue'}
                 </button>
                 <button type="button" onClick={() => setSelected(null)} className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                   Cancel

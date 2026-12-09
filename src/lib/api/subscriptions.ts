@@ -496,3 +496,171 @@ export async function completeDealerPinActivation(params: {
 
   throw new Error('Online payment is unavailable right now. You can skip for now and continue to your dashboard.');
 }
+
+// ---------------------------------------------------------------------------
+// CCAvenue (Non-Seamless Redirect Flow — Phase 3)
+// ---------------------------------------------------------------------------
+
+export type CCAvenueCheckoutOut = {
+  payment_id: number;
+  provider: 'cca_avenue';
+  transaction_url: string;
+  access_code: string;
+  enc_request: string;
+  order_id: string;
+  amount_paise: number;
+  currency: string;
+  plan: {
+    kind: 'buyer' | 'agent' | 'owner' | 'credits';
+    code: string;
+    name: string;
+    price_paise: number;
+    duration_days: number;
+    locality_limit?: number | null;
+    pin_count?: number | null;
+    unit_price_paise?: number | null;
+  };
+  unmatched_localities?: string[] | null;
+  unavailable_localities?: string[] | null;
+};
+
+export type CCAvenueStatusOut = {
+  payment_id: number;
+  order_id: string;
+  status: 'INITIATED' | 'SUCCESS' | 'FAILED';
+  activated: boolean;
+  transaction_id?: string | null;
+  amount_paise: number;
+  currency: string;
+  plan_code?: string | null;
+};
+
+export type CCAvenuePendingCheckout = {
+  order_id: string;
+  payment_id: number;
+  role: BackendRole;
+  kind: 'buyer' | 'agent' | 'owner' | 'credits';
+  plan_code: string;
+  plan_name: string;
+  amount_paise: number;
+  return_to: string;
+};
+
+const CCAVENUE_PENDING_KEY = 'restamp_ccav_pending';
+
+export function saveCCAvenuePending(pending: CCAvenuePendingCheckout): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(CCAVENUE_PENDING_KEY, JSON.stringify(pending));
+  } catch {
+    // Ignore storage quota errors; ?ref= on redirect still works.
+  }
+}
+
+export function loadCCAvenuePending(): CCAvenuePendingCheckout | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(CCAVENUE_PENDING_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CCAvenuePendingCheckout>;
+    if (!parsed || typeof parsed.order_id !== 'string' || !parsed.order_id) return null;
+    return parsed as CCAvenuePendingCheckout;
+  } catch {
+    return null;
+  }
+}
+
+export function clearCCAvenuePending(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(CCAVENUE_PENDING_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+export const createCCAvenueCheckout = (
+  role: BackendRole,
+  body: {
+    kind: 'buyer' | 'agent' | 'owner' | 'credits';
+    code: string;
+    localities?: string[];
+    group_ids?: number[];
+    duration_days?: 30 | 60;
+    return_url?: string;
+  },
+) => withRole(role, () => apiPost<CCAvenueCheckoutOut>('/payments/cca-avenue/checkout', body));
+
+export const verifyCCAvenueResponse = (encResp: string) =>
+  apiPost<PaymentVerifyOut>('/payments/cca-avenue/verify', { enc_resp: encResp });
+
+export const getCCAvenuePaymentStatus = (params: { ref?: string; order_id?: string }) => {
+  const query: Record<string, string> = {};
+  if (params.ref) query.ref = params.ref;
+  if (params.order_id) query.order_id = params.order_id;
+  return apiGet<CCAvenueStatusOut>('/payments/cca-avenue/status', query);
+};
+
+/**
+ * Submit a standard HTML form POST to CCAvenue's Non-Seamless transaction URL
+ * using only the backend-encrypted payload (`enc_request`) and public `access_code`.
+ */
+export function submitCCAvenueCheckoutForm(checkout: CCAvenueCheckoutOut): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    throw new Error('Payments require a browser session.');
+  }
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = checkout.transaction_url;
+  form.style.display = 'none';
+
+  const encInput = document.createElement('input');
+  encInput.type = 'hidden';
+  encInput.name = 'encRequest';
+  encInput.value = checkout.enc_request;
+
+  const accessInput = document.createElement('input');
+  accessInput.type = 'hidden';
+  accessInput.name = 'access_code';
+  accessInput.value = checkout.access_code;
+
+  form.appendChild(encInput);
+  form.appendChild(accessInput);
+  document.body.appendChild(form);
+  form.submit();
+}
+
+export async function startCCAvenueCheckout(params: {
+  role: BackendRole;
+  kind: 'buyer' | 'agent' | 'owner' | 'credits';
+  planCode: string;
+  localities?: string[];
+  group_ids?: number[];
+  duration_days?: 30 | 60;
+  returnTo: string;
+}): Promise<CCAvenueCheckoutOut> {
+  if (typeof window === 'undefined') {
+    throw new Error('Payments require a browser session.');
+  }
+  const returnUrl = `${window.location.origin}/payments/cca-avenue/result`;
+  const checkout = await createCCAvenueCheckout(params.role, {
+    kind: params.kind,
+    code: params.planCode,
+    localities: params.localities,
+    group_ids: params.group_ids,
+    duration_days: params.duration_days,
+    return_url: returnUrl,
+  });
+  saveCCAvenuePending({
+    order_id: checkout.order_id,
+    payment_id: checkout.payment_id,
+    role: params.role,
+    kind: params.kind,
+    plan_code: checkout.plan.code,
+    plan_name: checkout.plan.name,
+    amount_paise: checkout.amount_paise,
+    return_to: params.returnTo,
+  });
+  submitCCAvenueCheckoutForm(checkout);
+  return checkout;
+}

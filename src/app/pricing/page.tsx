@@ -343,12 +343,8 @@ export default function PricingPage() {
       : !session
       ? `/login?role=${tab}`
       : tab === 'owner'
-      ? session.availableRoles.includes('OWNER')
-        ? '/owner/payment'
-        : '/login?mode=select-role'
-      : session.availableRoles.includes('BROKER')
-      ? '/dealer/payment'
-      : '/login?mode=select-role';
+      ? '/owner/payment'
+      : '/dealer/payment';
 
   return (
     <>
