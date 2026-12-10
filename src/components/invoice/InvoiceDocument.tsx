@@ -13,20 +13,21 @@ export function InvoiceDocument({ inv, template: t, className = "" }: { inv: Inv
   const period = invoicePeriod(inv.subscription);
   const taxable = inv.taxable;
   const accent = t.accentColor || "#111111";
+  const hasGstin = Boolean((t.gstin || "").trim());
+  const rawTitle = t.title || "Invoice";
+  const docTitle = !hasGstin && /tax\s*invoice|gst/i.test(rawTitle) ? "Invoice" : rawTitle;
   const totals: [string, string, boolean][] = [
-    ["Subtotal", money(p.baseAmount), false],
-    ...(p.discount ? ([["Discount", `− ${money(p.discount)}`, false]] as [string, string, boolean][]) : []),
-    ["Total excluding tax", money(taxable), false],
-    [`CGST (${inv.cgstRate}% on ${money(taxable)})`, money(inv.cgst), false],
-    [`SGST (${inv.sgstRate}% on ${money(taxable)})`, money(inv.sgst), false],
-    ["Total", money(inv.total), false],
+    ["Taxable amount (excl. GST)", money(taxable), false],
+    [`CGST (${inv.cgstRate}%)`, money(inv.cgst), false],
+    [`SGST (${inv.sgstRate}%)`, money(inv.sgst), false],
+    ["Total (GST-inclusive)", money(inv.total), false],
     [p.verification === "verified" ? "Amount paid" : "Amount due", money(inv.total), true],
   ];
 
   return (
     <article className={`mx-auto flex min-h-[1123px] max-w-[794px] flex-col bg-white p-8 text-[13px] leading-relaxed text-neutral-900 shadow-sm sm:p-14 print:min-h-0 print:max-w-none print:p-0 print:shadow-none ${className}`}>
       <header className="flex items-start justify-between gap-6">
-        <h1 className="text-3xl font-bold tracking-tight" style={{ color: accent }}>{t.title || "Invoice"}</h1>
+        <h1 className="text-3xl font-bold tracking-tight" style={{ color: accent }}>{docTitle}</h1>
         {t.showLogo ? (
           <Image src="/restamp-logo.svg" alt={t.brandName || "Restamp"} width={168} height={45} className="h-11 w-auto" />
         ) : (

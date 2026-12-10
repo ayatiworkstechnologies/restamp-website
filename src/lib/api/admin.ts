@@ -7,7 +7,7 @@
  * admin_accounts row and one permission of its admin_role on each request.
  * Nothing here (or in the UI) decides who is an admin; a non-admin gets 403.
  */
-import { apiGet, apiPost, Page } from './client';
+import { apiDownloadBlob, apiGet, apiPost, apiPut, Page } from './client';
 import type { OwnerListingOut } from './owner';
 
 export type AdminMe = { user_id: number; display_name: string; admin_role: string; role_label: string; permissions: string[] };
@@ -170,6 +170,171 @@ export const getAdminEnquiry = (id: number) => apiGet<AdminEnquiryDetail>(`/admi
 export const listAdminAuditLogs = (q: Q = {}) => apiGet<Page<AdminAuditLog>>('/admin/audit-logs', { page_size: MAX, ...q });
 export const listAdminSubscriptions = (q: Q = {}) => apiGet<Page<AdminSubscription>>('/admin/subscriptions', { page_size: MAX, ...q });
 export const listAdminPayments = (q: Q = {}) => apiGet<Page<AdminPayment>>('/admin/payments', { page_size: MAX, ...q });
+
+// Free-plan allowances (Module 2)
+export type FreeAllowanceItem = { role: 'BUYER' | 'OWNER' | 'BROKER'; label: string; allowance_limit: number; unit: string; version: number; updated_at: string | null };
+export type AdminFreeAllowancesOut = {
+  items: FreeAllowanceItem[];
+  owner_free_posts: number;
+  buyer_free_credits: number;
+  dealer_free_pin_slots: number;
+};
+export const getAdminFreeAllowances = () => apiGet<AdminFreeAllowancesOut>('/admin/free-allowances');
+export const updateAdminFreeAllowances = (body: { owner_free_posts?: number; buyer_free_credits?: number; dealer_free_pin_slots?: number; reason?: string }) =>
+  apiPut<AdminFreeAllowancesOut>('/admin/free-allowances', body);
+
+// Invoice management (Module 3)
+export type AdminInvoiceTemplate = {
+  id: number;
+  version: number;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  title: string;
+  brand_name: string;
+  legal_name: string;
+  address: string;
+  email: string;
+  phone: string;
+  gstin: string;
+  cgst_rate: number;
+  sgst_rate: number;
+  accent_color: string;
+  show_logo: boolean;
+  show_transaction_id: boolean;
+  show_payment_details: boolean;
+  notes: string;
+  footer_text: string;
+  logo_url?: string | null;
+  updated_by_admin_id?: number | null;
+  published_at?: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type AdminInvoiceTemplateState = {
+  published: AdminInvoiceTemplate;
+  draft: AdminInvoiceTemplate | null;
+  history: AdminInvoiceTemplate[];
+};
+export type AdminInvoiceDelivery = {
+  id: number;
+  invoice_id: number;
+  channel: string;
+  recipient_email: string;
+  status: 'QUEUED' | 'SENT' | 'FAILED';
+  email_outbox_id?: number | null;
+  provider_message_id?: string | null;
+  error_message?: string | null;
+  initiated_by_admin_id?: number | null;
+  created_at: string;
+  delivered_at?: string | null;
+};
+export type AdminInvoice = {
+  id: number;
+  invoice_number: string;
+  payment_id: number;
+  user_id: number;
+  subscription_id?: number | null;
+  template_id?: number | null;
+  template_version: number;
+  issued_at: string;
+  transaction_id?: string | null;
+  provider: string;
+  plan_code?: string | null;
+  plan_name?: string | null;
+  plan_description?: string | null;
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  customer_email?: string | null;
+  currency: string;
+  gross_paise: number;
+  taxable_paise: number;
+  cgst_rate: number;
+  sgst_rate: number;
+  cgst_paise: number;
+  sgst_paise: number;
+  total_paise: number;
+  is_gst_invoice: boolean;
+  document_title: string;
+  template_snapshot: Record<string, unknown>;
+  snapshot_payload: Record<string, unknown>;
+  created_at: string;
+  deliveries: AdminInvoiceDelivery[];
+  payment?: Record<string, unknown> | null;
+};
+
+export const getAdminInvoiceTemplate = () => apiGet<AdminInvoiceTemplateState>('/admin/invoice-template');
+export const saveAdminInvoiceTemplate = (body: Omit<AdminInvoiceTemplate, 'id' | 'version' | 'status' | 'updated_by_admin_id' | 'published_at' | 'created_at' | 'updated_at'> & { publish?: boolean }) =>
+  apiPut<AdminInvoiceTemplateState>('/admin/invoice-template', body);
+export const publishAdminInvoiceTemplate = () => apiPost<AdminInvoiceTemplateState>('/admin/invoice-template/publish');
+export const listAdminInvoices = (q: Q = {}) => apiGet<Page<AdminInvoice>>('/admin/invoices', { page_size: 50, ...q });
+export const getAdminInvoice = (id: number) => apiGet<AdminInvoice>(`/admin/invoices/${id}`);
+export const downloadAdminInvoicePdf = (id: number, fallback = 'invoice.pdf') => apiDownloadBlob(`/admin/invoices/${id}/download`, fallback);
+export const deliverAdminInvoice = (id: number, recipient_email?: string) =>
+  apiPost<AdminInvoiceDelivery>(`/admin/invoices/${id}/deliver`, recipient_email ? { recipient_email } : {});
+
+// Notification campaigns (Module 4)
+export type AdminNotificationCampaign = {
+  id: number;
+  title: string;
+  message: string;
+  kind: string;
+  target_type: 'ALL' | 'ROLE' | 'USERS';
+  target_role?: 'OWNER' | 'BUYER' | 'BROKER' | null;
+  target_user_ids: number[];
+  send_push: boolean;
+  send_email: boolean;
+  link?: string | null;
+  status: 'QUEUED' | 'PARTIAL' | 'SENT' | 'FAILED';
+  total_recipients: number;
+  created_by_admin_id?: number | null;
+  created_at: string;
+  updated_at: string;
+  stats: {
+    push_total: number;
+    push_pending: number;
+    push_sent: number;
+    push_delivered: number;
+    push_failed: number;
+    email_total: number;
+    email_pending: number;
+    email_sent: number;
+    email_failed: number;
+  };
+};
+export type AdminNotificationDelivery = {
+  id: number;
+  campaign_id: number;
+  user_id: number;
+  user_name: string;
+  channel: 'PUSH' | 'EMAIL';
+  recipient_ref?: string | null;
+  status: 'PENDING' | 'SENT' | 'DELIVERED' | 'FAILED';
+  attempts: number;
+  provider_ref?: string | null;
+  error_reason?: string | null;
+  last_attempt_at?: string | null;
+  sent_at?: string | null;
+  delivered_at?: string | null;
+  created_at: string;
+};
+export const listAdminNotificationCampaigns = (q: Q = {}) => apiGet<Page<AdminNotificationCampaign>>('/admin/notifications', { page_size: 50, ...q });
+export const createAdminNotificationCampaign = (body: {
+  title: string;
+  message: string;
+  kind?: 'ANNOUNCEMENT' | 'OFFER' | 'ALERT';
+  target_type: 'ALL' | 'ROLE' | 'USERS';
+  target_role?: 'OWNER' | 'BUYER' | 'BROKER';
+  user_ids?: number[];
+  send_push: boolean;
+  send_email: boolean;
+  link?: string;
+}) => apiPost<AdminNotificationCampaign>('/admin/notifications', body);
+export const listAdminNotificationDeliveries = (campaignId: number, q: Q = {}) =>
+  apiGet<{ campaign_id: number; items: AdminNotificationDelivery[]; page: number; page_size: number; total: number }>(`/admin/notifications/${campaignId}/deliveries`, { page_size: 100, ...q });
+export const retryAdminNotificationFailures = (campaignId: number, channel?: 'PUSH' | 'EMAIL') =>
+  apiPost<{ campaign: AdminNotificationCampaign; attempted: number; queued: number; still_failed: number }>(
+    `/admin/notifications/${campaignId}/retry`,
+    channel ? { channel } : {},
+  );
 
 /** Fetch every page of a paginated admin list (capped to keep the console responsive). */
 export async function fetchAll<T>(load: (q: Q) => Promise<Page<T>>, q: Q = {}, maxPages = 10): Promise<T[]> {

@@ -1,8 +1,8 @@
 "use client";
 
 import { toast } from "@/lib/notify";
-import React, { useMemo, useState } from "react";
-import { Archive, Eye, EyeOff, MonitorSmartphone, Pause, Pencil, Play, Plus, Star, Trash2, RotateCcw } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Archive, Eye, EyeOff, MonitorSmartphone, Pause, Pencil, Play, Plus, Save, Star, Trash2, RotateCcw } from "lucide-react";
 import { AdminShell } from "@/components/dashboard/admin-shell";
 import { PlanEditor, PlanPreviewCard, emptyDraft, toDraft } from "@/components/subscriptions/plan-editor";
 import OwnerAssistancePlans from "@/components/owner/OwnerAssistancePlans";
@@ -18,10 +18,13 @@ import {
   btnPrimary,
   btnSecondary,
   fmtDate,
+  inputCls,
   inr,
   limitLabel,
   useActor,
 } from "@/components/subscriptions/ui";
+import { getAdminFreeAllowances, updateAdminFreeAllowances } from "@/lib/api/admin";
+import { errorMessage } from "@/lib/api/client";
 import { deletePlan, planIsReferenced, setPlanStatus, useSubscriptionData, type PlanDraft } from "@/lib/admin-billing";
 import { BILLING_LABEL, ROLE_FEATURES, ROLE_LABEL, type PlanStatus, type SubscriberRole, type SubscriptionPlan } from "@/types/subscription";
 
@@ -41,7 +44,44 @@ export default function SubscriptionPlansPage() {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [previewPlan, setPreviewPlan] = useState<SubscriptionPlan | null>(null);
   const [previewPage, setPreviewPage] = useState(false);
+  const [freeAllowances, setFreeAllowances] = useState<{ buyer: number; owner: number; dealer: number } | null>(null);
+  const [savingFree, setSavingFree] = useState(false);
   const publicPlans = rolePlansPublic(plans, role);
+
+  useEffect(() => {
+    getAdminFreeAllowances()
+      .then((res) =>
+        setFreeAllowances({
+          buyer: res.buyer_free_credits,
+          owner: res.owner_free_posts,
+          dealer: res.dealer_free_pin_slots,
+        }),
+      )
+      .catch(() => {});
+  }, []);
+
+  const saveFree = async () => {
+    if (!freeAllowances || !canManage) return;
+    setSavingFree(true);
+    try {
+      const updated = await updateAdminFreeAllowances({
+        buyer_free_credits: freeAllowances.buyer,
+        owner_free_posts: freeAllowances.owner,
+        dealer_free_pin_slots: freeAllowances.dealer,
+        reason: "Updated from Subscription Plans console",
+      });
+      setFreeAllowances({
+        buyer: updated.buyer_free_credits,
+        owner: updated.owner_free_posts,
+        dealer: updated.dealer_free_pin_slots,
+      });
+      toast.success("Free-plan allowances saved and applied to all existing and new users.");
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not update free-plan allowances."));
+    } finally {
+      setSavingFree(false);
+    }
+  };
 
   const rolePlans = useMemo(() => plans.filter((p) => p.role === role), [plans, role]);
   const visiblePlans = rolePlans.filter((p) => showArchived || p.status !== "archived");
@@ -94,6 +134,62 @@ export default function SubscriptionPlansPage() {
       }
     >
       {!canManage && <Notice tone="warn">You can view plans. Changing plans and prices requires a Super Admin or Operations Manager.</Notice>}
+
+      {freeAllowances && (
+        <Card className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-extrabold text-[#1f2e48]">Free-Plan Allowances</h2>
+              <p className="text-[11px] text-[#8896aa]">
+                Applies immediately to both existing and new accounts without removing paid entitlements or prior usage.
+              </p>
+            </div>
+            {canManage && (
+              <button type="button" className={btnPrimary} disabled={savingFree} onClick={saveFree}>
+                <Save size={14} /> {savingFree ? "Saving…" : "Save allowances"}
+              </button>
+            )}
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold text-[#344560]">Buyer free contact credits</span>
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                disabled={!canManage}
+                className={inputCls}
+                value={freeAllowances.buyer}
+                onChange={(e) => setFreeAllowances({ ...freeAllowances, buyer: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold text-[#344560]">Owner free property posts</span>
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                disabled={!canManage}
+                className={inputCls}
+                value={freeAllowances.owner}
+                onChange={(e) => setFreeAllowances({ ...freeAllowances, owner: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold text-[#344560]">Dealer free PIN-group slots</span>
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                disabled={!canManage}
+                className={inputCls}
+                value={freeAllowances.dealer}
+                onChange={(e) => setFreeAllowances({ ...freeAllowances, dealer: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
+              />
+            </label>
+          </div>
+        </Card>
+      )}
 
       <Card className="p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -246,6 +342,7 @@ export default function SubscriptionPlansPage() {
           open
           initial={editor.initial}
           original={editor.original}
+          existingPlans={plans}
           activeSubscribers={editor.original ? liveCount(editor.original.id) : 0}
           onClose={() => setEditor(null)}
           onSaved={(plan) => {

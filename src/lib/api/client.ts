@@ -324,8 +324,22 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
 export const apiGet = <T>(path: string, query?: Query, auth = true) => apiRequest<T>(path, { query, auth });
 export const apiPost = <T>(path: string, body?: unknown, auth = true) => apiRequest<T>(path, { method: 'POST', body, auth });
+export const apiPut = <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'PUT', body });
 export const apiPatch = <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'PATCH', body });
 export const apiDelete = <T = void>(path: string) => apiRequest<T>(path, { method: 'DELETE' });
+
+export async function apiDownloadBlob(path: string, fallbackFilename = 'download.pdf'): Promise<{ blob: Blob; filename: string }> {
+  const token = getSessionToken();
+  const headers: Record<string, string> = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(buildUrl(path), { method: 'GET', headers });
+  if (!res.ok) {
+    throw new ApiError(kindForStatus(res.status), res.status, `Download failed (${res.status}).`);
+  }
+  const disp = res.headers.get('Content-Disposition') || '';
+  const match = /filename="?([^";]+)"?/i.exec(disp);
+  return { blob: await res.blob(), filename: match?.[1] || fallbackFilename };
+}
 
 // Buyer API endpoints
 export const apiGetBuyerListings = <T>(query?: Query, auth = true) => apiRequest<T>('/buyer/listings', { query, auth });

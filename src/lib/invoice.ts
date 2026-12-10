@@ -51,11 +51,15 @@ export function buildInvoice(p: PaymentRecord, sub?: UserSubscription, template?
   const t = template ?? loadInvoiceTemplate();
   const cgstRate = Number(t.cgstRate) || 0;
   const sgstRate = Number(t.sgstRate) || 0;
-  const taxable = p.baseAmount - p.discount;
+  const combinedRate = cgstRate + sgstRate;
+  // Payments in Restamp are GST-inclusive: taxable + CGST + SGST always equals gross amount paid.
   const r2 = (n: number) => Math.round(n * 100) / 100;
-  const cgst = r2((taxable * cgstRate) / 100);
-  const sgst = r2((taxable * sgstRate) / 100);
-  const lines = [{ label: `${p.planName} (${ROLE_LABEL[p.role]} plan)`, amount: p.baseAmount }];
+  const gross = Math.max(0, r2(p.total > 0 ? p.total : p.baseAmount - p.discount));
+  const taxable = combinedRate > 0 ? r2((gross * 100) / (100 + combinedRate)) : gross;
+  const taxTotal = Math.max(0, r2(gross - taxable));
+  const cgst = combinedRate > 0 ? r2((taxTotal * cgstRate) / combinedRate) : 0;
+  const sgst = Math.max(0, r2(taxTotal - cgst));
+  const lines = [{ label: `${p.planName} (${ROLE_LABEL[p.role]} plan)`, amount: gross }];
   if (p.discount) lines.push({ label: "Discount", amount: -p.discount });
   return {
     number: invoiceNumber(p),
@@ -68,7 +72,7 @@ export function buildInvoice(p: PaymentRecord, sub?: UserSubscription, template?
     cgstRate,
     sgstRate,
     taxable,
-    total: r2(taxable + cgst + sgst),
+    total: gross,
   };
 }
 
@@ -234,12 +238,10 @@ export async function downloadInvoicePdf(inv: InvoiceData, template?: InvoiceTem
   const tx = M + (R - M) / 2;
   const taxable = inv.taxable;
   const rows: [string, string, boolean][] = [
-    ["Subtotal", money(p.baseAmount), false],
-    ...(p.discount ? ([["Discount", `- ${money(p.discount)}`, false]] as [string, string, boolean][]) : []),
-    ["Total excluding tax", money(taxable), false],
-    [`CGST (${inv.cgstRate}% on ${money(taxable)})`, money(inv.cgst), false],
-    [`SGST (${inv.sgstRate}% on ${money(taxable)})`, money(inv.sgst), false],
-    ["Total", money(inv.total), false],
+    ["Taxable amount (excl. GST)", money(taxable), false],
+    [`CGST (${inv.cgstRate}%)`, money(inv.cgst), false],
+    [`SGST (${inv.sgstRate}%)`, money(inv.sgst), false],
+    ["Total (GST-inclusive)", money(inv.total), false],
     [p.verification === "verified" ? "Amount paid" : "Amount due", money(inv.total), true],
   ];
   for (const [k, v, bold] of rows) {

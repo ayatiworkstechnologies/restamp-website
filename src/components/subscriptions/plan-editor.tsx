@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import type { BillingCycle, PlanLimits, PlanStatus, SubscriberRole, SubscriptionPlan } from "@/types/subscription";
 import { BILLING_LABEL, ROLE_FEATURES, ROLE_LABEL } from "@/types/subscription";
-import { diffPlan, validatePlan, type PlanDraft } from "@/lib/subscription-store";
+import { diffPlan, type PlanDraft } from "@/lib/subscription-store";
 import { savePlan } from "@/lib/admin-billing";
 import OwnerAssistancePlans from "@/components/owner/OwnerAssistancePlans";
 import { toOwnerPlan } from "@/lib/ownerPlan";
@@ -65,6 +65,26 @@ function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange
   );
 }
 
+function validateDraft(d: PlanDraft, existingPlans: SubscriptionPlan[] = []): Record<string, string> {
+  const e: Record<string, string> = {};
+  if (!d.name.trim()) e.name = "Plan name is required.";
+  else if (d.name.trim().length > 60) e.name = "Keep the name under 60 characters.";
+  if (!Number.isFinite(d.price) || d.price < 0) e.price = "Price must be 0 or more.";
+  else if (!Number.isInteger(d.price)) e.price = "Use whole rupees.";
+  else if (d.price > 10_000_000) e.price = "Price looks too large.";
+  if (d.validityDays !== null && (!Number.isInteger(d.validityDays) || d.validityDays < 1 || d.validityDays > 3650))
+    e.validityDays = "Validity must be 1–3650 days.";
+  for (const [k, v] of Object.entries(d.limits)) {
+    if (v === undefined) continue;
+    if (!Number.isInteger(v) || (v < 0 && v !== -1)) e[`limits.${k}`] = "Use a whole number, or -1 for unlimited.";
+  }
+  const dup = existingPlans.find(
+    (p) => p.role === d.role && p.id !== d.id && p.status !== "archived" && p.name.trim().toLowerCase() === d.name.trim().toLowerCase(),
+  );
+  if (dup) e.name = `A ${d.role} plan named "${dup.name}" already exists.`;
+  return e;
+}
+
 /**
  * Create / edit a plan. Two steps: edit → preview (shows diff, price change and
  * impact on existing subscribers) → publish.
@@ -73,6 +93,7 @@ export function PlanEditor({
   open,
   initial,
   original,
+  existingPlans = [],
   activeSubscribers,
   onClose,
   onSaved,
@@ -80,6 +101,7 @@ export function PlanEditor({
   open: boolean;
   initial: PlanDraft;
   original?: SubscriptionPlan;
+  existingPlans?: SubscriptionPlan[];
   activeSubscribers: number;
   onClose: () => void;
   onSaved: (plan: SubscriptionPlan) => void;
@@ -108,7 +130,7 @@ export function PlanEditor({
   const setLimit = (k: keyof PlanLimits, v: number) => setD((x) => ({ ...x, limits: { ...x.limits, [k]: v } }));
 
   const toPreview = () => {
-    const e = validatePlan(draft);
+    const e = validateDraft(draft, existingPlans);
     setErrors(e);
     if (Object.keys(e).length === 0) setStep("preview");
   };

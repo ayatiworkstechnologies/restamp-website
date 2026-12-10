@@ -1,15 +1,58 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { FileDown, Loader2, RotateCcw, Save } from "lucide-react";
+import { Check, FileDown, Loader2, RotateCcw, Save } from "lucide-react";
 import { toast } from "@/lib/notify";
 import { AdminShell } from "@/components/dashboard/admin-shell";
 import { Card, Notice, btnPdf, btnPrimary, btnSecondary, inputCls, selectCls, useActor } from "@/components/subscriptions/ui";
 import { InvoiceDocument } from "@/components/invoice/InvoiceDocument";
 import { buildInvoice, downloadInvoicePdf } from "@/lib/invoice";
-import { DEFAULT_TEMPLATE, saveInvoiceTemplate, useInvoiceTemplate, type InvoiceTemplate } from "@/lib/invoice-template";
-import { useSubscriptionData } from "@/lib/subscription-store";
+import { DEFAULT_TEMPLATE, saveInvoiceTemplate, type InvoiceTemplate } from "@/lib/invoice-template";
+import { getAdminInvoiceTemplate, publishAdminInvoiceTemplate, saveAdminInvoiceTemplate, type AdminInvoiceTemplate } from "@/lib/api/admin";
+import { errorMessage } from "@/lib/api/client";
+import { useSubscriptionData } from "@/lib/admin-billing";
 import type { PaymentRecord } from "@/types/subscription";
+
+function fromBackendTemplate(t: AdminInvoiceTemplate): InvoiceTemplate {
+  return {
+    title: t.title,
+    brandName: t.brand_name,
+    legalName: t.legal_name,
+    address: t.address,
+    email: t.email,
+    phone: t.phone,
+    gstin: t.gstin,
+    cgstRate: Number(t.cgst_rate ?? 9),
+    sgstRate: Number(t.sgst_rate ?? 9),
+    accentColor: t.accent_color,
+    showLogo: Boolean(t.show_logo),
+    showTransactionId: Boolean(t.show_transaction_id),
+    showPaymentDetails: Boolean(t.show_payment_details),
+    notes: t.notes,
+    footerText: t.footer_text,
+  };
+}
+
+function toBackendTemplatePayload(t: InvoiceTemplate, publish = false) {
+  return {
+    title: t.title,
+    brand_name: t.brandName,
+    legal_name: t.legalName,
+    address: t.address,
+    email: t.email,
+    phone: t.phone,
+    gstin: t.gstin.trim().toUpperCase(),
+    cgst_rate: t.cgstRate,
+    sgst_rate: t.sgstRate,
+    accent_color: t.accentColor,
+    show_logo: t.showLogo,
+    show_transaction_id: t.showTransactionId,
+    show_payment_details: t.showPaymentDetails,
+    notes: t.notes,
+    footer_text: t.footerText,
+    publish,
+  };
+}
 
 const SAMPLE_PAYMENT: PaymentRecord = {
   id: "sample-preview",
@@ -53,15 +96,29 @@ function Toggle({ label, checked, onChange, disabled }: { label: string; checked
 }
 
 export default function InvoiceTemplatePage() {
-  const saved = useInvoiceTemplate();
   const { canManage } = useActor();
   const { payments, subscriptions } = useSubscriptionData();
-  const [draft, setDraft] = useState<InvoiceTemplate>({ ...DEFAULT_TEMPLATE, ...saved });
+  const [saved, setSaved] = useState<InvoiceTemplate>(DEFAULT_TEMPLATE);
+  const [draft, setDraft] = useState<InvoiceTemplate>(DEFAULT_TEMPLATE);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [publishedVersion, setPublishedVersion] = useState<number>(1);
   const [previewId, setPreviewId] = useState("sample-preview");
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  // Pick up the stored template once it loads on the client.
-  useEffect(() => setDraft({ ...DEFAULT_TEMPLATE, ...saved }), [saved]);
+  useEffect(() => {
+    getAdminInvoiceTemplate()
+      .then((res) => {
+        const pub = fromBackendTemplate(res.published);
+        const dr = res.draft ? fromBackendTemplate(res.draft) : pub;
+        setPublishedVersion(res.published.version);
+        setHasDraft(Boolean(res.draft));
+        setSaved(dr);
+        setDraft(dr);
+        saveInvoiceTemplate(pub);
+      })
+      .catch(() => {});
+  }, []);
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const set = <K extends keyof InvoiceTemplate>(k: K, v: InvoiceTemplate[K]) => setDraft((d) => ({ ...d, [k]: v }));
@@ -71,13 +128,45 @@ export default function InvoiceTemplatePage() {
     return buildInvoice(p, subscriptions.find((s) => s.id === p.subscriptionId), draft);
   }, [payments, subscriptions, previewId, draft]);
 
-  const save = () => {
+  const save = async (publish: boolean) => {
     if (draft.gstin && !/^[0-9]{2}[A-Z0-9]{13}$/.test(draft.gstin.trim().toUpperCase())) {
       toast.error("GSTIN must be 15 characters, e.g. 33ABCDE1234F1Z5");
       return;
     }
-    saveInvoiceTemplate({ ...draft, gstin: draft.gstin.trim().toUpperCase() });
-    toast.success("Invoice settings saved");
+    setSaving(true);
+    try {
+      const res = await saveAdminInvoiceTemplate(toBackendTemplatePayload(draft, publish));
+      const pub = fromBackendTemplate(res.published);
+      const next = res.draft ? fromBackendTemplate(res.draft) : pub;
+      setPublishedVersion(res.published.version);
+      setHasDraft(Boolean(res.draft));
+      setSaved(next);
+      setDraft(next);
+      saveInvoiceTemplate(pub);
+      toast.success(publish ? `Invoice template v${res.published.version} published for new invoices` : "Invoice template draft saved");
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not save invoice template."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const publishExistingDraft = async () => {
+    setSaving(true);
+    try {
+      const res = await publishAdminInvoiceTemplate();
+      const pub = fromBackendTemplate(res.published);
+      setPublishedVersion(res.published.version);
+      setHasDraft(false);
+      setSaved(pub);
+      setDraft(pub);
+      saveInvoiceTemplate(pub);
+      toast.success(`Invoice template v${res.published.version} published`);
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not publish invoice draft."));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const testPdf = async () => {
@@ -150,10 +239,16 @@ export default function InvoiceTemplatePage() {
           </section>
 
           <div className="flex flex-wrap gap-2 border-t border-[#f1f4f9] pt-4">
-            <button type="button" className={btnPrimary} disabled={ro || !dirty} onClick={save}><Save size={14} /> Save changes</button>
-            <button type="button" className={btnSecondary} disabled={ro || !dirty} onClick={() => setDraft(saved)}>Discard</button>
-            <button type="button" className={btnSecondary} disabled={ro} onClick={() => setDraft(DEFAULT_TEMPLATE)}><RotateCcw size={13} /> Defaults</button>
+            <button type="button" className={btnSecondary} disabled={ro || saving || !dirty} onClick={() => void save(false)}>
+              <Save size={14} /> Save draft
+            </button>
+            <button type="button" className={btnPrimary} disabled={ro || saving || (!dirty && !hasDraft)} onClick={() => void (dirty ? save(true) : publishExistingDraft())}>
+              <Check size={14} /> Publish (v{publishedVersion + (dirty || hasDraft ? 1 : 0)})
+            </button>
+            <button type="button" className={btnSecondary} disabled={ro || saving || !dirty} onClick={() => setDraft(saved)}>Discard</button>
+            <button type="button" className={btnSecondary} disabled={ro || saving} onClick={() => setDraft(DEFAULT_TEMPLATE)}><RotateCcw size={13} /> Defaults</button>
           </div>
+          <p className="text-[10px] text-[#8896aa]">Active version: v{publishedVersion}. Historical invoices remain frozen with the template version active at issue time.</p>
         </Card>
 
         <div className="min-w-0 space-y-3">

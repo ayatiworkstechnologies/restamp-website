@@ -10,12 +10,9 @@ import { getAdminMe, type AdminMe } from '@/lib/api/admin';
 /**
  * Admin sign-in on the real backend:
  *   POST /admin/auth/login ({ email, password }) -> Admin JWT (per-tab session) -> GET /admin/me.
- * Only s.roshan0202@gmail.com is authorized; backend enforces email + scrypt password +
- * admin_access JWT claims on every /admin/* request. On load the stored session is
- * re-confirmed with GET /admin/me.
+ * Backend enforces email + scrypt password + admin_credentials + RBAC permissions on every
+ * /admin/* request. On load the stored session is re-confirmed with GET /admin/me.
  */
-
-const AUTHORIZED_ADMIN_EMAIL = 's.roshan0202@gmail.com';
 
 const AdminAuthContext = createContext<AdminAuthContextType | undefined>(undefined);
 
@@ -78,9 +75,6 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     const normalized = email.trim().toLowerCase();
     if (!normalized) {
       return 'Enter your admin email address.';
-    }
-    if (normalized !== AUTHORIZED_ADMIN_EMAIL) {
-      return 'This email is not authorized for admin access.';
     }
     if (!password) {
       return 'Enter your password.';

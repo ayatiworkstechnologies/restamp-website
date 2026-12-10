@@ -19,9 +19,9 @@
 import { useEffect, useState } from 'react';
 import { apiGet, apiPatch, apiPost, errorMessage, Page } from '@/lib/api/client';
 import { getSession } from '@/lib/api/session';
-import { fetchAll, listAdminPayments, listAdminSubscriptions, type AdminPayment, type AdminSubscription } from '@/lib/api/admin';
+import { fetchAll, listAdminAuditLogs, listAdminPayments, listAdminSubscriptions, type AdminAuditLog, type AdminPayment, type AdminSubscription } from '@/lib/api/admin';
 import type { Actor, PlanDraft, SubscriptionSnapshot, SubscriptionView } from '@/lib/subscription-store';
-import type { BillingCycle, PaymentRecord, PlanStatus, PricingHistoryEntry, SubscriberRole, SubscriptionPlan, SubscriptionStatus } from '@/types/subscription';
+import type { AuditEntry, BillingCycle, PaymentRecord, PlanStatus, PricingHistoryEntry, SubscriberRole, SubscriptionPlan, SubscriptionStatus } from '@/types/subscription';
 import { EXPIRING_WINDOW_DAYS } from '@/lib/subscription-store';
 
 export { EXPIRING_WINDOW_DAYS, normalizePhone } from '@/lib/subscription-store';
@@ -54,7 +54,10 @@ export type BackendPlan = {
   features: string[];
   visible: boolean;
   recommended: boolean;
-  status: 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
+  badge?: string | null;
+  mrp_paise?: number | null;
+  status: 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'INACTIVE' | 'ARCHIVED';
+  has_draft?: boolean;
   version: number;
   is_free: boolean;
   active_subscribers: number;
@@ -65,7 +68,7 @@ export type BackendPlan = {
 
 type PlanVersion = { id: number; plan_id: number; plan_code: string; version: number; snapshot: Record<string, unknown>; change_note: string | null; changed_by_user_id: number | null; created_at: string | null };
 
-const STATUS: Record<BackendPlan['status'], PlanStatus> = { ACTIVE: 'active', PAUSED: 'inactive', ARCHIVED: 'archived' };
+const STATUS: Record<BackendPlan['status'], PlanStatus> = { DRAFT: 'draft', ACTIVE: 'active', PAUSED: 'inactive', INACTIVE: 'inactive', ARCHIVED: 'archived' };
 const lim = (v: number | null) => (v === null ? -1 : v);
 
 function toPlan(p: BackendPlan): SubscriptionPlan {
@@ -79,7 +82,9 @@ function toPlan(p: BackendPlan): SubscriptionPlan {
     role,
     name: p.name,
     description: p.description || '',
+    badge: p.badge || undefined,
     price: rupees(p.price_paise),
+    mrp: p.mrp_paise ? rupees(p.mrp_paise) : undefined,
     currency: 'INR',
     billingCycle: p.billing_cycle,
     validityDays: p.duration_days,
@@ -192,8 +197,9 @@ export function useSubscriptionData(): SubscriptionSnapshot & { error: string } 
         fetchAll(listAdminSubscriptions),
         fetchAll(listAdminPayments),
         fetchAll((q) => apiGet<Page<PlanVersion>>('/admin/plan-history', { page_size: 100, ...q }), {}, 5).catch(() => [] as PlanVersion[]),
+        listAdminAuditLogs({ page_size: 100 }).then((r) => r.items).catch(() => [] as AdminAuditLog[]),
       ])
-        .then(([plans, subs, pays, versions]) => {
+        .then(([plans, subs, pays, versions, rawAudit]) => {
           if (cancelled) return;
           planCache = plans.items;
           const now = Date.now();
@@ -232,7 +238,16 @@ export function useSubscriptionData(): SubscriptionSnapshot & { error: string } 
             const sub = subs.find((s) => s.payment_id === p.id);
             return toPayment(p, sub, ROLE[sub?.plan_role || ''] || 'buyer');
           });
-          setData({ ready: true, plans: plans.items.map(toPlan), subscriptions, payments, history: toHistory(versions, plans.items), audit: [], error: '' });
+          const audit: AuditEntry[] = rawAudit.map((a) => ({
+            id: String(a.id),
+            at: iso(a.created_at),
+            actor: a.actor_name || `Admin #${a.actor_user_id}`,
+            actorRole: `User #${a.actor_user_id}`,
+            action: a.action,
+            target: a.entity || 'platform',
+            details: a.after ? JSON.stringify(a.after).slice(0, 180) : a.before ? JSON.stringify(a.before).slice(0, 180) : '—',
+          }));
+          setData({ ready: true, plans: plans.items.map(toPlan), subscriptions, payments, history: toHistory(versions, plans.items), audit, error: '' });
         })
         .catch((e) => {
           if (!cancelled) setData({ ...EMPTY, ready: true, error: errorMessage(e, 'Could not load subscription records.') });
@@ -269,10 +284,13 @@ function codeFor(draft: PlanDraft): string {
 
 /** Create (no id) or edit (id = plan code) a plan. Resolves to the saved plan. */
 export async function savePlan(draft: PlanDraft, _actor?: Actor): Promise<SubscriptionPlan> {
+  const targetStatus = draft.status === 'draft' ? 'DRAFT' : draft.status === 'active' ? 'ACTIVE' : 'INACTIVE';
   const common = {
     name: draft.name.trim(),
     description: draft.description?.trim() || null,
+    badge: draft.badge?.trim() || null,
     price_paise: Math.round(Number(draft.price) * 100),
+    mrp_paise: draft.mrp ? Math.round(Number(draft.mrp) * 100) : null,
     duration_days: draft.validityDays ?? null,
     billing_cycle: draft.billingCycle,
     features: draft.features || [],
@@ -282,23 +300,31 @@ export async function savePlan(draft: PlanDraft, _actor?: Actor): Promise<Subscr
   };
   let saved: BackendPlan;
   if (draft.id) {
-    saved = await apiPatch<BackendPlan>(`/admin/plans/${planByCode(draft.id).id}`, common);
+    saved = await apiPatch<BackendPlan>(`/admin/plans/${planByCode(draft.id).id}`, {
+      ...common,
+      publish: draft.status === 'active',
+    });
   } else {
     saved = await apiPost<BackendPlan>('/admin/plans', {
       ...common,
       code: codeFor(draft),
       role: BACKEND_ROLE[draft.role],
-      status: draft.status === 'active' ? 'ACTIVE' : 'PAUSED',
+      status: targetStatus,
     });
   }
   refresh();
   return toPlan(saved);
 }
 
-/** active -> ACTIVE, inactive -> PAUSED, archived -> ARCHIVED (archiving is final). */
+/** active -> ACTIVE, inactive -> INACTIVE, archived -> ARCHIVED. */
 export async function setPlanStatus(code: string, to: PlanStatus, _actor?: Actor): Promise<void> {
-  const status = to === 'active' ? 'ACTIVE' : to === 'archived' ? 'ARCHIVED' : 'PAUSED';
-  await apiPost(`/admin/plans/${planByCode(code).id}/status`, { status });
+  const plan = planByCode(code);
+  if (to === 'active' && plan.status === 'DRAFT') {
+    await apiPost(`/admin/plans/${plan.id}/publish`);
+  } else {
+    const status = to === 'active' ? 'ACTIVE' : to === 'archived' ? 'ARCHIVED' : 'INACTIVE';
+    await apiPost(`/admin/plans/${plan.id}/status`, { status });
+  }
   refresh();
 }
 
