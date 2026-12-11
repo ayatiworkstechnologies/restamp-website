@@ -153,11 +153,35 @@ const MAX = 100; // backend page_size cap
 export const getAdminMe = () => apiGet<AdminMe>('/admin/me');
 export const getAdminDashboard = () => apiGet<AdminDashboard>('/admin/dashboard');
 
+export type AdminMediaOut = {
+  id: number;
+  property_listing_id: number;
+  listing_title: string | null;
+  listing_verification_status: string | null;
+  owner_user_id: number | null;
+  url: string;
+  category: string | null;
+  order_index: number;
+  mime_type: string | null;
+  byte_size: number | null;
+  moderation_status: 'PENDING' | 'APPROVED' | 'REJECTED' | string;
+  moderation_reason: string | null;
+  moderated_by: number | null;
+  moderated_at: string | null;
+  uploaded_at: string | null;
+};
+
 export const listAdminListings = (q: Q = {}) => apiGet<Page<AdminListingRow>>('/admin/listings', { page_size: MAX, ...q });
 export const getAdminListing = (id: number) => apiGet<AdminListingDetail>(`/admin/listings/${id}`);
 export const verifyAdminListing = (id: number) => apiPost<AdminListingDetail>(`/admin/listings/${id}/verify`);
 export const rejectAdminListing = (id: number, reason: string, category?: string) =>
   apiPost<AdminListingDetail>(`/admin/listings/${id}/reject`, category ? { reason, category } : { reason });
+
+export const listAdminMedia = (q: Q = {}) => apiGet<Page<AdminMediaOut>>('/admin/media', { page_size: 20, ...q });
+export const getAdminMedia = (mediaId: number) => apiGet<AdminMediaOut>(`/admin/media/${mediaId}`);
+export const approveAdminMedia = (mediaId: number) => apiPost<AdminMediaOut>(`/admin/media/${mediaId}/approve`);
+export const rejectAdminMedia = (mediaId: number, reason: string) =>
+  apiPost<AdminMediaOut>(`/admin/media/${mediaId}/reject`, { reason });
 
 export const listAdminUsers = (q: Q = {}) => apiGet<Page<AdminUserRow>>('/admin/users', { page_size: MAX, ...q });
 export const getAdminUser = (id: number) => apiGet<AdminUserDetail>(`/admin/users/${id}`);

@@ -5,7 +5,7 @@ import ProjectsResults from './ProjectsResults';
 
 export const metadata: Metadata = {
   title: 'New Projects | Restamp',
-  description: 'Explore newly launched properties available on Restamp.',
+  description: 'Upcoming verified developer projects on Restamp.',
 };
 
 type ProjectsPageProps = {
@@ -28,7 +28,9 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
         <div className="container-site">
           <h1 className="section-title">New Projects</h1>
           <p className="mt-3 break-words text-sm leading-relaxed text-slate-600 sm:text-base">
-            {locality ? `Browse newly launched properties in ${locality}.` : 'Browse newly launched properties on Restamp.'}
+            {locality
+              ? `Upcoming developer projects in ${locality} on Restamp.`
+              : 'Upcoming developer projects on Restamp.'}
           </p>
           <ProjectsResults key={JSON.stringify([locality, page])} locality={locality} page={page} />
         </div>

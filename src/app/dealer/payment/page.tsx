@@ -26,6 +26,7 @@ import {
   type AgentLocationGroup,
 } from '@/lib/agentLocations';
 import { syncDealerSubscription } from '@/lib/dealerPlan';
+import { findMatchingPinGroupIds } from '@/lib/dealerPinPreselect';
 import { getProfile, type Profile } from '@/lib/profile';
 import {
   AlertTriangle,
@@ -87,6 +88,7 @@ export default function DealerPaymentPage() {
 
   const isSubmittingRef = useRef(false);
   const idempotencyKeyRef = useRef(createIdempotencyKey());
+  const appliedPincodeRef = useRef<string | null>(null);
 
   const loadLocations = useCallback(async () => {
     setGroupsLoading(true);
@@ -98,15 +100,27 @@ export default function DealerPaymentPage() {
       const selectableSet = new Set(
         valid.filter(isDealerPinGroupSelectable).map((g) => g.id).filter((id): id is number => id != null),
       );
-      // "Renew" links pass ?renew=<group ids>; preselect those still purchasable.
-      const renew = typeof window !== 'undefined'
-        ? (new URLSearchParams(window.location.search).get('renew') || '')
+      // "Renew" links pass ?renew=<group ids>; "Purchase This Area" passes ?pincode=<6-digit PIN>.
+      const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const renew = params
+        ? (params.get('renew') || '')
             .split(',')
             .map((x) => Number(x))
             .filter((x) => Number.isInteger(x) && selectableSet.has(x))
         : [];
-      if (renew.length) setSelectedIds((prev) => Array.from(new Set([...prev, ...renew])));
-      setSelectedIds((prev) => prev.filter((id) => selectableSet.has(id)));
+      const rawPin = params ? params.get('pincode') : null;
+      const preselectPins =
+        rawPin && appliedPincodeRef.current !== rawPin
+          ? findMatchingPinGroupIds(valid, rawPin)
+          : [];
+      if (rawPin && preselectPins.length > 0) {
+        appliedPincodeRef.current = rawPin;
+      }
+      const initialIds = Array.from(new Set([...renew, ...preselectPins]));
+      setSelectedIds((prev) => {
+        const kept = prev.filter((id) => selectableSet.has(id));
+        return initialIds.length ? Array.from(new Set([...kept, ...initialIds])) : kept;
+      });
       return valid;
     } catch (e) {
       setGroupsError(apiErrorMessage(e, 'Could not load available PIN-code groups. Please retry.'));
@@ -182,9 +196,7 @@ export default function DealerPaymentPage() {
   const totalPaise = activeUnitPricePaise != null ? selectedIds.length * activeUnitPricePaise : null;
 
   const gatewayReady = Boolean(
-    paymentConfig &&
-      (paymentConfig.bypass_enabled === true ||
-        (paymentConfig.provider === 'razorpay' && Boolean(paymentConfig.razorpay_key_id))),
+    paymentConfig && paymentConfig.provider === 'ccavenue',
   );
 
   const canPay =
@@ -215,88 +227,6 @@ export default function DealerPaymentPage() {
       setDurationDays(next);
       setErrorMessage('');
       idempotencyKeyRef.current = createIdempotencyKey();
-    }
-  };
-
-  const handleProcessPayment = async () => {
-    if (isSubmittingRef.current || paymentState !== 'idle') return;
-    if (!pricingReady) {
-      setErrorMessage('Authoritative Dealer pricing is unavailable right now. Please retry.');
-      return;
-    }
-    if (selectedIds.length === 0) {
-      setErrorMessage('Please select at least one PIN-code group to continue.');
-      return;
-    }
-    if (!gatewayReady) {
-      setErrorMessage('Online payment is unavailable right now. You can skip for now and continue to your dashboard.');
-      return;
-    }
-
-    isSubmittingRef.current = true;
-    setErrorMessage('');
-    setPaymentState('processing');
-
-    try {
-      // Revalidate selected PIN group availability against the backend before checkout
-      const validLatest = await fetchAgentLocationGroups(true, true);
-      setGroups(validLatest);
-      const selectableIds = new Set(
-        validLatest.filter(isDealerPinGroupSelectable).map((g) => g.id).filter((id): id is number => id != null),
-      );
-      const blockedSelected = selectedIds.filter((id) => !selectableIds.has(id));
-      if (blockedSelected.length > 0) {
-        const nextSelected = selectedIds.filter((id) => selectableIds.has(id));
-        setSelectedIds(nextSelected);
-        setPaymentState('idle');
-        setErrorMessage(
-          'One or more selected PIN-code groups are already active or no longer available. Selection has been updated; please review before paying.',
-        );
-        return;
-      }
-
-      const labelsSnapshot = selectedGroups.map((g) => formatAreaPinLabel(g));
-
-      const result = await completeDealerPinActivation({
-        durationDays,
-        groupIds: selectedIds,
-        idempotencyKey: idempotencyKeyRef.current,
-        prefill: {
-          name: profile?.name || undefined,
-          email: profile?.email || undefined,
-          contact: profile?.mobile || undefined,
-        },
-      });
-
-      // Refresh authoritative backend plan, purchased locations, and auth/me
-      await Promise.all([syncDealerSubscription(), fetchMe().catch(() => null)]);
-      idempotencyKeyRef.current = createIdempotencyKey();
-      setSuccessResult({ result, locations: labelsSnapshot });
-      setPaymentState('success');
-    } catch (err: unknown) {
-      setPaymentState('idle');
-      const code = (err as { code?: string })?.code;
-      if (code === 'PAYMENT_CANCELLED') {
-        setErrorMessage('Payment was cancelled. No amount was charged.');
-      } else if (isApiError(err) && err.status === 409) {
-        setErrorMessage(
-          apiErrorMessage(
-            err,
-            'One or more selected locations already have an active subscription on your account.',
-          ),
-        );
-        void loadLocations();
-      } else if (isApiError(err) && (err.status === 401 || err.status === 403)) {
-        setErrorMessage(apiErrorMessage(err, 'Please sign in as a Dealer to complete activation.'));
-      } else if (isApiError(err) && err.status === 429) {
-        setErrorMessage('Too many payment requests. Please wait a moment and try again.');
-      } else {
-        setErrorMessage(
-          apiErrorMessage(err, err instanceof Error ? err.message : 'Could not complete activation. Please try again.'),
-        );
-      }
-    } finally {
-      isSubmittingRef.current = false;
     }
   };
 
@@ -665,21 +595,14 @@ export default function DealerPaymentPage() {
                   </div>
 
                   {/* Payment Config Status */}
-                  {paymentConfig?.provider === 'razorpay' && !paymentConfig.bypass_enabled ? (
+                  {paymentConfig?.provider === 'ccavenue' ? (
                     <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-3.5 text-xs text-slate-700 space-y-1">
-                      <p className="font-bold text-slate-900">Razorpay Secure Checkout</p>
+                      <p className="font-bold text-slate-900">CCAvenue Secure Checkout</p>
                       <p className="leading-relaxed">
                         Supports UPI, Cards, and Net Banking. Your locations activate only after server verification.
                       </p>
                     </div>
-                  ) : paymentConfig?.bypass_enabled ? (
-                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-900 space-y-1">
-                      <p className="font-bold">Environment Payment Bypass Active</p>
-                      <p className="leading-relaxed">
-                        Activates your selected areas directly via backend bypass in this environment.
-                      </p>
-                    </div>
-                  ) : configError || (paymentConfig && !paymentConfig.bypass_enabled && paymentConfig.provider === 'none') ? (
+                  ) : configError || (paymentConfig && paymentConfig.provider === 'none') ? (
                     <div
                       data-testid="dealer-payment-unavailable"
                       className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800 space-y-1"
@@ -687,7 +610,7 @@ export default function DealerPaymentPage() {
                       <p className="font-bold">Online Payment Unavailable</p>
                       <p className="leading-relaxed">
                         {configError ||
-                          'No payment gateway or bypass is active on this environment. You can skip for now and explore your Dealer Console.'}
+                          'CCAvenue checkout is not active on this environment.'}
                       </p>
                     </div>
                   ) : (
@@ -707,45 +630,17 @@ export default function DealerPaymentPage() {
                     </div>
                   )}
 
-                  {/* Submit Button */}
+                  {/* CCAvenue Submit Button */}
                   <button
                     type="button"
-                    data-testid="dealer-payment-submit-btn"
-                    onClick={handleProcessPayment}
-                    disabled={!canPay}
+                    data-testid="dealer-ccavenue-pay-btn"
+                    onClick={handleCCAvenuePay}
+                    disabled={!canPayCCAvenue}
                     className="w-full h-11 rounded-2xl bg-[#087ed9] hover:bg-sky-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-sm transition shadow-lg hover:shadow-sky-500/25 active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    {paymentState === 'processing' ? (
-                      <div className="flex items-center gap-2">
-                        <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        <span>Confirming with Backend...</span>
-                      </div>
-                    ) : (
-                      <>
-                        <Lock size={16} />
-                        <span>
-                          {paymentConfig?.bypass_enabled
-                            ? 'Activate Locations & Continue'
-                            : paymentConfig?.provider === 'razorpay'
-                            ? 'Proceed to Pay'
-                            : 'Payment Unavailable'}
-                        </span>
-                      </>
-                    )}
+                    <Lock size={15} />
+                    <span>{paymentState === 'processing' ? 'Redirecting…' : 'Pay with CCAvenue'}</span>
                   </button>
-
-                  {!paymentConfig?.bypass_enabled && (
-                    <button
-                      type="button"
-                      data-testid="dealer-ccavenue-pay-btn"
-                      onClick={handleCCAvenuePay}
-                      disabled={!canPayCCAvenue}
-                      className="w-full h-11 rounded-2xl border border-[#087ed9] bg-sky-50 hover:bg-sky-100 disabled:opacity-50 disabled:cursor-not-allowed text-[#087ed9] font-extrabold text-sm transition flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <Lock size={15} />
-                      <span>{paymentState === 'processing' ? 'Redirecting…' : 'Pay with CCAvenue'}</span>
-                    </button>
-                  )}
 
                   <p className="text-[11px] text-center text-slate-400">
                     Authoritative pricing and subscription activation are verified strictly by the Restamp backend.

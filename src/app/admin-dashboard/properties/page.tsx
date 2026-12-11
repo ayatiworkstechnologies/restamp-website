@@ -20,6 +20,7 @@ import { PropertyGrid } from "@/components/properties/property-grid";
 import { PropertyDetailModal } from "@/components/properties/property-detail-modal";
 import { PropertyEditModal } from "@/components/properties/property-edit-modal";
 import { PropertyAddModal } from "@/components/properties/property-add-modal";
+import { AdminMediaModeration } from "@/components/properties/admin-media-moderation";
 import { usePropertyStore } from "@/context/property-context";
 import { Property, PropertyFilters, PropertyStatus } from "@/types/property";
 
@@ -227,7 +228,7 @@ function PropertyManagementContent() {
                 {filters.status !== "All" && ` (${filters.status} status)`}
               </span>
               {filters.status === "Pending" && (
-                <span className="font-bold text-[#087ed9]">Listings go live automatically 5 minutes after submission</span>
+                <span className="font-bold text-[#087ed9]">Pending listings require Admin approval before going live</span>
               )}
             </div>
 
@@ -245,6 +246,8 @@ function PropertyManagementContent() {
               />
             )}
           </div>
+
+          <AdminMediaModeration />
         </main>
       </div>
 

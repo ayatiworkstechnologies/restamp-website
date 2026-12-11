@@ -1,9 +1,8 @@
 /**
- * Listings are verified automatically: no manual approval step.
- * A listing becomes live AUTO_VERIFY_MINUTES after it was submitted.
+ * Listings require manual Admin approval (no automatic verification).
  */
-export const AUTO_VERIFY_MINUTES = 5;
-export const AUTO_VERIFY_MS = AUTO_VERIFY_MINUTES * 60 * 1000;
+export const AUTO_VERIFY_MINUTES = 0;
+export const AUTO_VERIFY_MS = 0;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -22,16 +21,10 @@ export function parseSubmitted(v: string | undefined): number | null {
   return Number.isNaN(t) ? null : t;
 }
 
-/** Milliseconds until the listing goes live (0 = due now). Unparseable dates are treated as due. */
-export function msUntilVerified(submittedAt: string | undefined, now = Date.now()) {
-  const t = parseSubmitted(submittedAt);
-  return t === null ? 0 : Math.max(0, t + AUTO_VERIFY_MS - now);
+export function msUntilVerified(_submittedAt: string | undefined, _now = Date.now()) {
+  return 0;
 }
 
-export function verifyCountdown(submittedAt: string | undefined, now = Date.now()) {
-  const ms = msUntilVerified(submittedAt, now);
-  if (ms <= 0) return "Going live…";
-  const min = Math.floor(ms / 60000);
-  const sec = Math.floor((ms % 60000) / 1000);
-  return `Auto-verifies in ${min}:${String(sec).padStart(2, "0")}`;
+export function verifyCountdown(_submittedAt: string | undefined, _now = Date.now()) {
+  return "Awaiting Admin Review";
 }

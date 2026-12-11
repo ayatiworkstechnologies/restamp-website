@@ -60,12 +60,12 @@ export const listPublicPlans = async (role: BackendRole) =>
 
 export const getMySubscriptions = () => apiGet<MySubscriptions>('/subscriptions/me');
 
-/** Continue on the payment page (when backend bypass_enabled === true): activate `planCode` for the caller in `role`. */
-export const bypassActivate = (role: BackendRole, planCode: string) =>
-  withRole(role, () => apiPost<MySubscription & { already_active: boolean }>('/subscriptions/bypass', { plan_code: planCode }));
+export const bypassActivate = async (_role: BackendRole, _planCode: string): Promise<MySubscription & { already_active: boolean }> => {
+  throw new Error('Payment bypass has been permanently removed. Pay via CCAvenue checkout.');
+};
 
 export type PaymentConfigOut = {
-  provider: 'razorpay' | 'none';
+  provider: 'ccavenue' | 'none';
   razorpay_key_id: string | null;
   bypass_enabled: boolean;
   demo_mode: boolean;
@@ -212,15 +212,13 @@ export type DealerPinBypassOut = {
   };
 };
 
-/** Dev/demo bypass for Dealer PIN-group purchases (server-priced; never in production). */
-export const bypassDealerPins = (groupIds: number[], durationDays: 30 | 60, idempotencyKey: string) =>
-  withRole('BROKER', () =>
-    apiPost<DealerPinBypassOut>('/subscriptions/bypass/dealer-pins', {
-      group_ids: groupIds,
-      duration_days: durationDays,
-      idempotency_key: idempotencyKey,
-    }),
-  );
+export const bypassDealerPins = async (
+  _groupIds: number[],
+  _durationDays: 30 | 60,
+  _idempotencyKey: string,
+): Promise<DealerPinBypassOut> => {
+  throw new Error('Dealer PIN bypass has been permanently removed. Pay via CCAvenue checkout.');
+};
 
 export const createPaymentCheckout = (
   role: BackendRole,
@@ -278,7 +276,7 @@ function loadRazorpayScript(): Promise<RazorpayCtor> {
  * 3. Uses POST /payments/checkout -> Razorpay -> POST /payments/verify when Razorpay is configured.
  * 4. Fails explicitly when neither is available (never activates locally).
  */
-export async function completePlanActivation(params: {
+export async function completePlanActivation(_params: {
   role: 'OWNER' | 'BROKER';
   kind: 'owner' | 'agent';
   planCode: string;
@@ -292,82 +290,7 @@ export async function completePlanActivation(params: {
   unmatchedLocalities?: string[];
   unavailableLocalities?: string[];
 }> {
-  const cfg = await getPaymentConfig();
-
-  if (cfg.bypass_enabled === true) {
-    await bypassActivate(params.role, params.planCode);
-    return { mode: 'bypass' };
-  }
-
-  if (cfg.provider === 'razorpay' && cfg.razorpay_key_id) {
-    const order = await createPaymentCheckout(params.role, {
-      kind: params.kind,
-      code: params.planCode,
-      localities: params.localities,
-      group_ids: params.group_ids,
-    });
-    const Razorpay = await loadRazorpayScript();
-
-    const verified = await new Promise<PaymentVerifyOut>((resolve, reject) => {
-      let settled = false;
-      const rzp = new Razorpay({
-        key: order.razorpay_key_id,
-        amount: order.amount_paise,
-        currency: order.currency,
-        order_id: order.razorpay_order_id,
-        name: 'Restamp',
-        description: order.plan.name,
-        prefill: params.prefill,
-        handler: async (res: RazorpaySuccessResponse) => {
-          try {
-            const verifyOut = await verifyPaymentSignature({
-              razorpay_order_id: res.razorpay_order_id,
-              razorpay_payment_id: res.razorpay_payment_id,
-              razorpay_signature: res.razorpay_signature,
-            });
-            if (!settled) {
-              settled = true;
-              resolve(verifyOut);
-            }
-          } catch (err) {
-            if (!settled) {
-              settled = true;
-              reject(err);
-            }
-          }
-        },
-        modal: {
-          ondismiss: () => {
-            if (!settled) {
-              settled = true;
-              reject(new Error('Payment window was closed before completion.'));
-            }
-          },
-        },
-      });
-      rzp.on('payment.failed', () => {
-        if (!settled) {
-          settled = true;
-          reject(new Error('Payment could not be completed. Please try again.'));
-        }
-      });
-      rzp.open();
-    });
-
-    if (!verified.activated) {
-      throw new Error(verified.review_reason || 'Payment received, pending verification.');
-    }
-
-    return {
-      mode: 'razorpay',
-      paymentId: verified.payment_id,
-      transactionId: verified.transaction_id ?? null,
-      unmatchedLocalities: order.unmatched_localities ?? undefined,
-      unavailableLocalities: order.unavailable_localities ?? undefined,
-    };
-  }
-
-  throw new Error('Online payment is unavailable right now. You can skip for now and continue to your dashboard.');
+  throw new Error('Bypass and Razorpay checkout have been permanently removed. Pay via CCAvenue checkout.');
 }
 
 export type DealerPinActivationResult = {
@@ -395,106 +318,8 @@ export async function completeDealerPinActivation(params: {
   idempotencyKey: string;
   prefill?: { name?: string; email?: string; contact?: string };
 }): Promise<DealerPinActivationResult> {
-  if (!params.groupIds.length) {
-    throw new Error('Please select at least one PIN-code group.');
-  }
-  const cfg = await getPaymentConfig();
-
-  if (cfg.bypass_enabled === true) {
-    const out = await bypassDealerPins(params.groupIds, params.durationDays, params.idempotencyKey);
-    return {
-      mode: 'bypass',
-      transactionId: out.transaction_id,
-      amountPaise: out.amount_paise,
-      pinCount: out.purchase?.pin_count ?? params.groupIds.length,
-      durationDays: params.durationDays,
-    };
-  }
-
-  if (cfg.provider === 'razorpay' && cfg.razorpay_key_id) {
-    const code = params.durationDays === 60 ? 'RESTAMP_AGENT_PIN_60' : 'RESTAMP_AGENT_PIN_30';
-    const order = await createPaymentCheckout('BROKER', {
-      kind: 'agent',
-      code,
-      duration_days: params.durationDays,
-      group_ids: params.groupIds,
-      localities: [],
-    });
-    const Razorpay = await loadRazorpayScript();
-
-    const verified = await new Promise<PaymentVerifyOut>((resolve, reject) => {
-      let settled = false;
-      const rzp = new Razorpay({
-        key: order.razorpay_key_id,
-        amount: order.amount_paise,
-        currency: order.currency,
-        order_id: order.razorpay_order_id,
-        name: 'Restamp',
-        description: order.plan.name,
-        prefill: params.prefill,
-        handler: async (res: RazorpaySuccessResponse) => {
-          try {
-            const verifyOut = await verifyPaymentSignature({
-              razorpay_order_id: res.razorpay_order_id,
-              razorpay_payment_id: res.razorpay_payment_id,
-              razorpay_signature: res.razorpay_signature,
-            });
-            if (!settled) {
-              settled = true;
-              resolve(verifyOut);
-            }
-          } catch (err) {
-            if (!settled) {
-              settled = true;
-              reject(err);
-            }
-          }
-        },
-        modal: {
-          ondismiss: () => {
-            if (!settled) {
-              settled = true;
-              const err = new Error('Payment window was closed before completion.');
-              (err as { code?: string }).code = 'PAYMENT_CANCELLED';
-              reject(err);
-            }
-          },
-        },
-      });
-      rzp.on('payment.failed', () => {
-        if (!settled) {
-          settled = true;
-          const err = new Error('Payment could not be completed. Please try again.');
-          (err as { code?: string }).code = 'PAYMENT_FAILED';
-          reject(err);
-        }
-      });
-      rzp.open();
-    });
-
-    if (verified.manual_review) {
-      throw new Error(
-        verified.review_reason === 'POSTER_TYPE_CONFLICT'
-          ? 'This payment is under manual review due to an account poster-type conflict. No duplicate charge will be made.'
-          : 'Your payment was received and is under review. Your PIN coverage will activate once verification completes.',
-      );
-    }
-
-    if (!verified.activated || verified.status !== 'SUCCESS') {
-      throw new Error(verified.review_reason || 'Payment received, pending verification.');
-    }
-
-    return {
-      mode: 'razorpay',
-      paymentId: verified.payment_id,
-      transactionId: verified.transaction_id ?? null,
-      amountPaise: verified.amount_paise,
-      pinCount: params.groupIds.length,
-      durationDays: params.durationDays,
-    };
-  }
-
-  throw new Error('Online payment is unavailable right now. You can skip for now and continue to your dashboard.');
+  void params;
+  throw new Error('Bypass and Razorpay checkout have been permanently removed. Pay via CCAvenue checkout.');
 }
 
 // ---------------------------------------------------------------------------

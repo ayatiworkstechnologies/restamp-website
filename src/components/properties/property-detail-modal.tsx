@@ -604,7 +604,24 @@ export function PropertyDetailModal({
           </div>
 
           <div className="flex items-center gap-2.5">
-            {property.status === "Active" ? (
+            {property.status === "Pending" ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => updateProperty(property.id, { status: "Rejected" })}
+                  className="rounded-xl border border-[#fee2e2] bg-[#fef2f2] px-4 py-2 text-xs font-bold text-[#dc2626] hover:bg-[#fee2e2] transition-colors"
+                >
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateProperty(property.id, { status: "Active" })}
+                  className="rounded-xl bg-[#10b981] px-5 py-2 text-xs font-bold text-white hover:bg-[#059669] transition-colors"
+                >
+                  Approve
+                </button>
+              </>
+            ) : property.status === "Active" ? (
               <button
                 type="button"
                 onClick={() => updateProperty(property.id, { status: "Draft" })}
@@ -618,7 +635,7 @@ export function PropertyDetailModal({
                 onClick={() => updateProperty(property.id, { status: "Active" })}
                 className="rounded-xl bg-[#2854cb] px-5 py-2 text-xs font-bold text-white hover:bg-[#1f45ae] transition-colors"
               >
-                Publish now
+                Approve
               </button>
             )}
             <button

@@ -103,7 +103,7 @@ export function PropertyHeader({
             </span>
           </div>
           <p className="mt-1 text-[13px] text-[#8696ab]">
-            Manage real estate listings on RESTAMP. New listings go live automatically 5 minutes after submission.
+            Manage real estate listings on RESTAMP. Pending listings require Admin approval before publication.
           </p>
         </div>
 
@@ -155,7 +155,7 @@ export function PropertyHeader({
           </div>
         </div>
 
-        {/* Auto-verifying */}
+        {/* Pending Admin Review */}
         <div
           onClick={onFilterPending}
           className={`cursor-pointer rounded-[16px] border p-4 shadow-sm transition-all ${

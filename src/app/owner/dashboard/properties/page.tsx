@@ -408,7 +408,9 @@ export default function OwnerPropertiesPage() {
 
                   {bucket === 'Rejected' && (
                     <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700" data-testid={`rejected-notice-${l.listing_id}`}>
-                      Listing rejected. Update the details and resubmit it for verification.
+                      {l.rejection_reason
+                        ? `Listing rejected: ${l.rejection_reason} Update the details and resubmit it for verification.`
+                        : 'Listing rejected. Update the details and resubmit it for verification.'}
                     </p>
                   )}
                   {bucket === 'Pending' && l.photo_upload_pending && (
@@ -612,9 +614,11 @@ function PropertyPreview({ listingId, onClose }: { listingId: number; onClose: (
   }, [fetchIt, onClose]);
 
   const l = state.s === 'ready' ? state.l : null;
-  const photos = l
-    ? [...(l.photos || [])].sort((a, b) => Number(b.is_cover) - Number(a.is_cover) || a.order_index - b.order_index).map((p) => p.url)
+  const orderedPhotos = l
+    ? [...(l.photos || [])].sort((a, b) => Number(b.is_cover) - Number(a.is_cover) || a.order_index - b.order_index)
     : [];
+  const photos = orderedPhotos.map((p) => p.url);
+  const activePhoto = orderedPhotos[active];
   const images = photos.length ? photos : l?.cover_image_url ? [l.cover_image_url] : [];
   const bucket = l ? bucketOf(l) : null;
 
@@ -692,6 +696,24 @@ function PropertyPreview({ listingId, onClose }: { listingId: number; onClose: (
                           <img src={src} alt="" className="h-full w-full object-cover" />
                         </button>
                       ))}
+                    </div>
+                  )}
+                  {activePhoto?.moderation_status && (
+                    <div className="px-4 py-2 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center gap-2 text-xs">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                          activePhoto.moderation_status === 'APPROVED'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : activePhoto.moderation_status === 'REJECTED'
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        Photo {activePhoto.moderation_status === 'APPROVED' ? 'Approved' : activePhoto.moderation_status === 'REJECTED' ? 'Rejected' : 'Pending Review'}
+                      </span>
+                      {activePhoto.moderation_status === 'REJECTED' && activePhoto.moderation_reason && (
+                        <span className="text-rose-700">{activePhoto.moderation_reason}</span>
+                      )}
                     </div>
                   )}
                 </div>

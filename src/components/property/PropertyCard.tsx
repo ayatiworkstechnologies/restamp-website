@@ -194,6 +194,15 @@ export default function PropertyCard({
             <HugeIcon icon={CallIcon} size={14} color="#087ed9" />
             <span>{contact.phone}</span>
           </a>
+        ) : contact.areaNotPurchased ? (
+          <Link
+            href={contact.purchaseAreaHref}
+            onClick={(e) => e.stopPropagation()}
+            title="Area Not Purchased"
+            className="flex-1 h-11 px-3 border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 font-semibold text-xs rounded-[100px] transition text-center truncate flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <span className="truncate">Purchase This Area</span>
+          </Link>
         ) : (
           <button
             type="button"
@@ -215,7 +224,7 @@ export default function PropertyCard({
           }}
           className="inline-flex items-center justify-center flex-1 h-11 px-3 bg-[#087ed9] hover:bg-sky-600 text-white font-semibold text-xs rounded-[100px] transition text-center shadow-xs cursor-pointer"
         >
-          Contact
+          {contact.areaNotPurchased ? 'Area Not Purchased' : 'Contact'}
         </button>
       </div>
     </article>

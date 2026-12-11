@@ -21,6 +21,8 @@ export type OwnerPhotoOut = {
   category: string | null;
   order_index: number;
   is_cover: boolean;
+  moderation_status?: 'PENDING' | 'APPROVED' | 'REJECTED' | string;
+  moderation_reason?: string | null;
 };
 
 export type OwnerRentTermsOut = {
@@ -46,6 +48,7 @@ export type OwnerListingOut = {
   construction_status: string | null;
   verification_status: string; // PENDING | VERIFIED | REJECTED
   listing_status: string; // AVAILABLE | CLOSED | SOLD | RENTED | LEASED | EXPIRED
+  rejection_reason?: string | null;
   removed?: boolean;
   description: string | null;
   locality: string;

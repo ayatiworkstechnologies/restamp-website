@@ -139,7 +139,7 @@ export default function SalesProperties() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">My Ads</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Live owner-listed properties across your active PIN-code coverage.
+            Browse all live owner-listed properties. Contact numbers unlock for your purchased PIN areas.
           </p>
         </div>
         <p className="text-sm text-slate-500" data-testid="dealer-coverage-count">
@@ -290,34 +290,19 @@ export default function SalesProperties() {
       {!loading && !error && items.length === 0 && (
         <div className={`${dealerCard} py-16 px-4 text-center space-y-3`} data-testid="dealer-ads-empty">
           <Building2 size={32} className="mx-auto text-slate-300" />
-          <p className="font-semibold text-slate-900">
-            {coveredPins.length === 0
-              ? 'No active PIN-code coverage yet'
-              : 'No properties match your filters'}
-          </p>
+          <p className="font-semibold text-slate-900">No properties match your filters</p>
           <p className="text-sm text-slate-500 max-w-md mx-auto">
-            {coveredPins.length === 0
-              ? 'Purchase Area – PIN Code coverage to browse live owner properties in your selected micro-markets.'
-              : 'Try clearing filters or searching another locality in your covered PINs.'}
+            Try clearing filters or searching another locality.
           </p>
-          {coveredPins.length === 0 ? (
-            <Link
-              href="/dealer/payment"
-              className="inline-flex h-10 items-center rounded-xl bg-[#087ed9] px-5 text-xs font-bold text-white hover:bg-sky-600"
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={reset}
+              data-testid="dealer-ads-reset-btn"
+              className="text-sm font-semibold text-[#087ed9] hover:underline cursor-pointer"
             >
-              Choose PIN Locations
-            </Link>
-          ) : (
-            hasFilters && (
-              <button
-                type="button"
-                onClick={reset}
-                data-testid="dealer-ads-reset-btn"
-                className="text-sm font-semibold text-[#087ed9] hover:underline cursor-pointer"
-              >
-                Reset Filters
-              </button>
-            )
+              Reset Filters
+            </button>
           )}
         </div>
       )}

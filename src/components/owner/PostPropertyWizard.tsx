@@ -2362,6 +2362,23 @@ export function PostPropertyWizard({
                             <Star size={11} className="fill-amber-400 text-amber-400" /> Cover
                           </span>
                         )}
+                        {photo.uploadedPhotoId && photo.moderationStatus && (
+                          <span
+                            className={`absolute left-2.5 bottom-2.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              photo.moderationStatus === 'APPROVED'
+                                ? 'bg-emerald-600/90 text-white'
+                                : photo.moderationStatus === 'REJECTED'
+                                  ? 'bg-rose-600/90 text-white'
+                                  : 'bg-amber-500/90 text-white'
+                            }`}
+                          >
+                            {photo.moderationStatus === 'APPROVED'
+                              ? 'Approved'
+                              : photo.moderationStatus === 'REJECTED'
+                                ? 'Rejected'
+                                : 'Pending review'}
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleRemovePhoto(photo)}
@@ -2372,6 +2389,11 @@ export function PostPropertyWizard({
                         </button>
                       </div>
                       <div className="p-3 space-y-2">
+                        {photo.moderationStatus === 'REJECTED' && photo.moderationReason && (
+                          <p className="rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-700">
+                            Rejected: {photo.moderationReason}
+                          </p>
+                        )}
                         <select
                           value={photo.category}
                           onChange={(e) =>

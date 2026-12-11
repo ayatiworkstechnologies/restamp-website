@@ -557,6 +557,19 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
                     <Phone size={14} />
                     <span>{contact.phone}</span>
                   </a>
+                ) : contact.areaNotPurchased ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 border border-amber-200">
+                      Area Not Purchased
+                    </span>
+                    <Link
+                      href={contact.purchaseAreaHref}
+                      data-testid="details-purchase-area"
+                      className="px-6 h-11 bg-[#087ed9] hover:bg-sky-600 text-white font-semibold text-xs sm:text-sm rounded-[100px] transition text-center shadow-xs cursor-pointer flex items-center gap-1.5"
+                    >
+                      <span>Purchase This Area</span>
+                    </Link>
+                  </div>
                 ) : (
                   <button
                     type="button"

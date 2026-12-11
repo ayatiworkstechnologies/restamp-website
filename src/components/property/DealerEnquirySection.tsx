@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { snackbar, toast } from '@/lib/notify';
 import React, { useState } from 'react';
 import { Phone, CheckCircle, ChevronDown, Check, ShieldCheck, Mail, MessageSquare } from 'lucide-react';
@@ -136,18 +137,32 @@ export default function DealerEnquirySection({ property }: DealerEnquirySectionP
                   </p>
 
                   <div className="mt-3">
-                    <button
-                      type="button"
-                      onClick={handlePhoneClick}
-                      className="inline-flex items-center gap-2 bg-[#20c997] hover:bg-[#1bb587] text-white text-xs sm:text-[13px] font-bold px-4 py-2 rounded-lg transition duration-200 shadow-xs cursor-pointer active:scale-98"
-                    >
-                      <Phone size={14} className="fill-white" />
-                      <span>{contact.phone || 'View Phone Number'}</span>
-                    </button>
-                    {phoneCopied && (
-                      <p className="text-[11px] text-emerald-600 font-semibold mt-1 animate-in fade-in">
-                        Copied to clipboard!
-                      </p>
+                    {contact.areaNotPurchased ? (
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold text-amber-700">Area Not Purchased</p>
+                        <Link
+                          href={contact.purchaseAreaHref}
+                          className="inline-flex items-center gap-2 bg-[#087ed9] hover:bg-sky-600 text-white text-xs sm:text-[13px] font-bold px-4 py-2 rounded-lg transition duration-200 shadow-xs"
+                        >
+                          <span>Purchase This Area</span>
+                        </Link>
+                      </div>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handlePhoneClick}
+                          className="inline-flex items-center gap-2 bg-[#20c997] hover:bg-[#1bb587] text-white text-xs sm:text-[13px] font-bold px-4 py-2 rounded-lg transition duration-200 shadow-xs cursor-pointer active:scale-98"
+                        >
+                          <Phone size={14} className="fill-white" />
+                          <span>{contact.phone || 'View Phone Number'}</span>
+                        </button>
+                        {phoneCopied && (
+                          <p className="text-[11px] text-emerald-600 font-semibold mt-1 animate-in fade-in">
+                            Copied to clipboard!
+                          </p>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>

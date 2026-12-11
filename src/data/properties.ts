@@ -43,6 +43,9 @@ export interface Property {
   postedTime?: string;
   builderName?: string;
   phoneNumber?: string;
+  pincode?: string;
+  contactAccessible?: boolean | null;
+  contactAccessReason?: string | null;
   amenities?: { title: string; desc: string; icon: string }[];
   nearby?: { name: string; distance: string; img: string }[];
 }

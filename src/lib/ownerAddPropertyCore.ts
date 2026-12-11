@@ -242,6 +242,8 @@ export interface AddPropertyPhotoItem {
   filename?: string;
   mimeType?: string;
   createdAt?: number;
+  moderationStatus?: string;
+  moderationReason?: string | null;
 }
 
 export interface MobileAddPropertyForm {
@@ -1278,6 +1280,8 @@ export function toEditForm(detail: OwnerListingOut): MobileAddPropertyForm {
         originalUrl: url,
         isCover: p.is_cover ?? idx === 0,
         uploadedPhotoId: pid,
+        moderationStatus: p.moderation_status,
+        moderationReason: p.moderation_reason ?? null,
       };
     }),
   );

@@ -64,6 +64,8 @@ export type ListingCard = {
   pincode: string;
   location_label: string;
   cover_image_url: string | null;
+  contact_accessible?: boolean | null;
+  contact_access_reason?: string | null;
 };
 
 export type ListingDetail = ListingCard & {
@@ -170,9 +172,15 @@ export async function unsaveListing(listingId: number): Promise<void> {
   await withBuyerCapableRole(() => apiDelete(`/buyer/saved/${listingId}`));
 }
 
-/** 402 from the contact reveal: the buyer's free lead quota is used up. */
+/** 402 from contact reveal when a Dealer has not purchased the property's PIN group. */
+export function isDealerAreaNotPurchased(e: unknown): e is ApiError {
+  if (!isApiError(e) || e.status !== 402) return false;
+  return e.code === 'AREA_NOT_PURCHASED' || e.code === 'AGENT_AREA_NOT_IN_PLAN';
+}
+
+/** 402 from the contact reveal: the buyer's free lead quota is used up (never Dealer area refusals). */
 export function isBuyerPlanRequired(e: unknown): e is ApiError {
-  return isApiError(e) && e.status === 402;
+  return isApiError(e) && e.status === 402 && !isDealerAreaNotPurchased(e);
 }
 
 // --- buyer activity (Activity page, Reva) ---------------------------------

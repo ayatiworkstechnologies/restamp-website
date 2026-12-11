@@ -573,8 +573,8 @@ export default function DashboardPage() {
             >
               <div className="flex items-center justify-between gap-3">
                 <SectionHeading
-                  title="Going Live Soon"
-                  subtitle={`${pendingQueue.length} listing${pendingQueue.length === 1 ? "" : "s"} auto-verifying (5 minutes after submission)`}
+                  title="Pending Verification"
+                  subtitle={`${pendingQueue.length} listing${pendingQueue.length === 1 ? "" : "s"} awaiting Admin review`}
                 />
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#fff5e7] text-[#eea33f]">
                   <ShieldAlert size={17} />
@@ -615,7 +615,7 @@ export default function DashboardPage() {
                   ))
                 ) : (
                   <div className="py-6 text-center text-xs text-[#95a3b7]">
-                    All listings are live. New submissions go live automatically after 5 minutes.
+                    No pending listings. New submissions require Admin approval before going live.
                   </div>
                 )}
               </div>

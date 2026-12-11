@@ -1,5 +1,12 @@
 import { useState, useEffect } from 'react';
-import { getContactCredits, isBuyerPlanRequired, recordCall, revealContact, type ContactEntitlement } from '@/lib/api/buyer';
+import {
+  getContactCredits,
+  isBuyerPlanRequired,
+  isDealerAreaNotPurchased,
+  recordCall,
+  revealContact,
+  type ContactEntitlement,
+} from '@/lib/api/buyer';
 import { errorMessage, isApiError } from '@/lib/api/client';
 import { getSession, loginHref } from '@/lib/api/session';
 import { isBackendProperty } from '@/lib/api/mappers';
@@ -22,7 +29,16 @@ export function useOwnerContact(property: Property) {
   const [ownerName, setOwnerName] = useState<string | null>(null);
   const [ownListing, setOwnListing] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [areaNotPurchased, setAreaNotPurchased] = useState(
+    property.contactAccessible === false || property.contactAccessReason === 'AREA_NOT_PURCHASED',
+  );
   const [creditSummary, setCreditSummary] = useState<ContactEntitlement | null>(null);
+
+  useEffect(() => {
+    setAreaNotPurchased(
+      property.contactAccessible === false || property.contactAccessReason === 'AREA_NOT_PURCHASED',
+    );
+  }, [property.contactAccessible, property.contactAccessReason]);
 
   useEffect(() => {
     const session = getSession();
@@ -37,6 +53,10 @@ export function useOwnerContact(property: Property) {
       cancelled = true;
     };
   }, []);
+
+  const purchaseAreaHref = property.pincode
+    ? `/dealer/payment?pincode=${encodeURIComponent(property.pincode)}`
+    : '/dealer/payment';
 
   const reveal = async () => {
     if (phone || loading) return;
@@ -55,13 +75,20 @@ export function useOwnerContact(property: Property) {
       setPhone(formatIndianPhone(revealed.phone));
       setOwnerName(revealed.ownerName);
       setOwnListing(revealed.ownListing);
+      setAreaNotPurchased(false);
       if (session.role === 'BUYER') {
         getContactCredits()
           .then((res) => setCreditSummary(res))
           .catch(() => undefined);
       }
     } catch (e) {
-      if (isBuyerPlanRequired(e)) {
+      if (isDealerAreaNotPurchased(e)) {
+        setAreaNotPurchased(true);
+        snackbar('Area Not Purchased. Purchase this PIN area to view the owner number.', {
+          actionLabel: 'Purchase This Area',
+          onAction: () => window.location.assign(purchaseAreaHref),
+        });
+      } else if (isBuyerPlanRequired(e)) {
         snackbar("You've used all the free owner-number reveals on your current plan.", {
           actionLabel: 'View plans',
           onAction: () => window.location.assign('/plans'),
@@ -84,5 +111,15 @@ export function useOwnerContact(property: Property) {
     recordCall(property.id).catch(() => undefined);
   };
 
-  return { phone, ownerName, ownListing, loading, reveal, initiateCall, creditSummary };
+  return {
+    phone,
+    ownerName,
+    ownListing,
+    loading,
+    areaNotPurchased,
+    purchaseAreaHref,
+    reveal,
+    initiateCall,
+    creditSummary,
+  };
 }

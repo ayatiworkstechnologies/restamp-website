@@ -133,17 +133,26 @@ const CardFooter = () => (
 
 const STEPS: Record<Tab, { title: string; text: string }[]> = {
   buyer: [
-    { title: 'Log in with your email', text: 'Sign in with a one-time password (OTP) sent to your email address.' },
+    {
+      title: 'Log in with your email',
+      text: 'Sign in with a one-time password (OTP) sent to your email address and add your mobile number if prompted.',
+    },
     { title: 'Pick a buyer plan', text: 'Start free, or choose a plan with more leads and a longer validity.' },
     { title: 'Contact owners directly', text: 'Reach property owners in your plan’s lead limit.' },
   ],
   owner: [
-    { title: 'Log in with your email', text: 'Sign in with a one-time password (OTP) sent to your email address, then choose Owner.' },
+    {
+      title: 'Log in with your email',
+      text: 'Sign in with an email OTP, complete your mobile number where required, and choose Owner.',
+    },
     { title: 'Pick an owner plan', text: 'Choose how many properties you want to post and for how long.' },
     { title: 'Post and manage listings', text: 'Add properties and track buyer leads from your Owner Dashboard.' },
   ],
   dealer: [
-    { title: 'Log in with your email', text: 'Sign in with a one-time password (OTP) sent to your email address, then choose Dealer.' },
+    {
+      title: 'Log in with your email',
+      text: 'Sign in with an email OTP, complete your mobile number where required, and choose Dealer.',
+    },
     { title: 'Choose your pincodes', text: 'Pick the localities you work in and a 30- or 60-day plan.' },
     { title: 'Work your Sales Hub', text: 'See owner properties and buyer leads in your pincodes from the Dealer Console.' },
   ],

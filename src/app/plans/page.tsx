@@ -10,7 +10,6 @@ import Footer from '@/components/layout/Footer';
 import { getProfile, type Profile } from '@/lib/profile';
 import { getBuyerPlanStatus, type BuyerPlanCard, type BuyerPlanStatus } from '@/lib/api/buyer';
 import {
-  bypassActivate,
   getPaymentConfig,
   listPublicPlans,
   startCCAvenueCheckout,
@@ -81,7 +80,6 @@ export default function BuyerPlansPage() {
     setSelected(p);
   };
 
-  // Continue: payment is bypassed for now; the backend activates the plan (never recorded as paid).
   const confirm = async () => {
     if (!selected || busy) return;
     if (selected.is_free) {
@@ -92,26 +90,20 @@ export default function BuyerPlansPage() {
     setError('');
     let redirecting = false;
     try {
-      if (paymentConfig?.bypass_enabled === false) {
-        await startCCAvenueCheckout({
-          role: 'BUYER',
-          kind: 'buyer',
-          planCode: selected.code,
-          returnTo: '/',
-        });
-        // The browser is leaving for CCAvenue: keep Pay disabled so a second
-        // click cannot create a second order.
-        redirecting = true;
-        return;
-      }
-      await bypassActivate('BUYER', selected.code);
-      setCurrent(await getBuyerPlanStatus().catch(() => null));
-      setDone(selected.name);
-      setSelected(null);
+      await startCCAvenueCheckout({
+        role: 'BUYER',
+        kind: 'buyer',
+        planCode: selected.code,
+        returnTo: '/',
+      });
+      // The browser is leaving for CCAvenue: keep Pay disabled so a second
+      // click cannot create a second order.
+      redirecting = true;
+      return;
     } catch (e) {
-      const msg = errorMessage(e, 'Could not activate the plan. Please try again.');
+      const msg = errorMessage(e, 'Could not start payment. Please try again.');
       setError(msg);
-      if (paymentConfig?.bypass_enabled === false) toast.error('Could not start payment', { description: msg });
+      toast.error('Could not start payment', { description: msg });
     } finally {
       if (!redirecting) setBusy(false);
     }
@@ -196,32 +188,21 @@ export default function BuyerPlansPage() {
               <dl className="mt-4 max-w-sm space-y-1.5 text-sm">
                 <div className="flex justify-between"><dt className="text-slate-500">Plan price</dt><dd>{inr(price(selected))}</dd></div>
               </dl>
-              {paymentConfig?.bypass_enabled === false ? (
-                <p className="mt-4 flex gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900">
-                  <Info size={14} className="mt-0.5 shrink-0" />
-                  You will be redirected to CCAvenue secure checkout. Your plan activates only after server verification.
-                </p>
-              ) : (
-                <p className="mt-4 flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  <Info size={14} className="mt-0.5 shrink-0" />
-                  Online payment is not connected yet. Press Continue to activate this plan now — no money is charged.
-                </p>
-              )}
+              <p className="mt-4 flex gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900">
+                <Info size={14} className="mt-0.5 shrink-0" />
+                You will be redirected to CCAvenue secure checkout. Your plan activates only after server verification.
+              </p>
               {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
               <div className="mt-5 flex gap-3">
                 <button
                   type="button"
-                  data-testid={paymentConfig?.bypass_enabled === false ? 'buyer-ccavenue-pay-btn' : undefined}
+                  data-testid="buyer-ccavenue-pay-btn"
                   onClick={confirm}
                   disabled={busy}
                   className="inline-flex items-center gap-2 rounded-xl bg-[#087ed9] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#066db9] disabled:opacity-60"
                 >
                   {busy && <Loader2 size={16} className="animate-spin" />}
-                  {selected.is_free
-                    ? 'Activate'
-                    : paymentConfig?.bypass_enabled === false
-                    ? 'Pay with CCAvenue'
-                    : 'Continue'}
+                  {selected.is_free ? 'Activate' : 'Pay with CCAvenue'}
                 </button>
                 <button type="button" onClick={() => setSelected(null)} className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                   Cancel
