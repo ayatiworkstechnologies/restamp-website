@@ -116,8 +116,15 @@ export const PHOTO_CATEGORIES: readonly PhotoCategoryOption[] = [
 ] as const;
 
 export const MAX_PHOTOS = 20;
-export const MAX_PHOTO_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_PHOTO_BYTES = 1024 * 1024; // 1 MB
 export const MAX_PRICE_RUPEES = 999999999999;
+export const MAX_PARKING_SLOTS = 99;
+export const MAX_LOCALITY_LENGTH = 255;
+export const MAX_CITY_LENGTH = 255;
+export const MAX_DISTRICT_LENGTH = 255;
+export const MAX_STATE_LENGTH = 100;
+export const MAX_HOUSE_NO_LENGTH = 100;
+export const MAX_ADDRESS_LINE_LENGTH = 500;
 
 export const OTHER_ROOMS_OPTIONS = [
   'Pooja Room',
@@ -232,6 +239,9 @@ export interface AddPropertyPhotoItem {
   uploadedPhotoId?: number | null;
   clientUploadId?: string;
   originalUrl?: string;
+  filename?: string;
+  mimeType?: string;
+  createdAt?: number;
 }
 
 export interface MobileAddPropertyForm {
@@ -361,6 +371,7 @@ export function isValidOwnerPhone(raw: string): boolean {
   if (!cleaned) return false;
   if (/^[6-9]\d{9}$/.test(cleaned)) return true;
   if (/^(?:\+?91)[6-9]\d{9}$/.test(cleaned)) return true;
+  if (/^\+?91\d{10}$/.test(cleaned)) return false;
   if (/^\+\d{6,15}$/.test(cleaned)) return true;
   return false;
 }
@@ -389,6 +400,22 @@ export function isValidReraNumber(raw: string): boolean {
 
 export function formatBhkChip(bhk: string): string {
   return bhk.trim();
+}
+
+export function buildAddressLine(loc: Pick<
+  PropertyLocationData,
+  'houseNo' | 'societyName' | 'subLocality' | 'locality' | 'district' | 'city' | 'state'
+>): string {
+  return [
+    loc.houseNo.trim(),
+    loc.societyName.trim(),
+    loc.subLocality.trim(),
+    loc.locality.trim(),
+    loc.district.trim() || loc.city.trim(),
+    loc.state.trim(),
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 export function formatPropertyTitle(
@@ -579,7 +606,7 @@ export function validatePhotoFile(file: File): string | null {
     return `${file.name}: Only JPG, PNG, or WEBP images are supported.`;
   }
   if (file.size > MAX_PHOTO_BYTES) {
-    return `${file.name}: Image exceeds the 10 MB limit.`;
+    return `${file.name}: Image exceeds the 1 MB limit.`;
   }
   return null;
 }
@@ -628,7 +655,12 @@ export function validateAddPropertyStep(
     if (!form.propertyType) {
       errors.propertyType = 'Please select a property type';
     }
-    if (form.category === 'Residential' && !isLandType(form.propertyType) && !form.bhk) {
+    if (
+      form.category === 'Residential' &&
+      !isLandType(form.propertyType) &&
+      !form.bhk &&
+      !(isEditing && form.bedrooms === '0')
+    ) {
       errors.bhk = 'Please select a BHK configuration';
     }
     if (!isValidOwnerPhone(form.contactPhone)) {
@@ -643,14 +675,41 @@ export function validateAddPropertyStep(
     const stateTrim = form.location.state.trim();
     if (!stateTrim) {
       errors.state = 'State is required';
+    } else if (stateTrim.length > MAX_STATE_LENGTH) {
+      errors.state = `State must be ${MAX_STATE_LENGTH} characters or fewer`;
     } else if (indianStates.length > 0 && !matchState(indianStates, stateTrim)) {
       errors.state = 'Select a state or union territory from the list';
     }
-    if (!form.location.district.trim()) {
+    const districtTrim = form.location.district.trim();
+    if (!districtTrim) {
       errors.district = 'District is required';
+    } else if (districtTrim.length > MAX_DISTRICT_LENGTH) {
+      errors.district = `District must be ${MAX_DISTRICT_LENGTH} characters or fewer`;
     }
-    if (!form.location.locality.trim()) {
+    const cityTrim = form.location.city.trim();
+    if (cityTrim.length > MAX_CITY_LENGTH) {
+      errors.district = `City must be ${MAX_CITY_LENGTH} characters or fewer`;
+    }
+    const localityTrim = form.location.locality.trim();
+    if (!localityTrim) {
       errors.locality = 'Locality is required';
+    } else if (localityTrim.length > MAX_LOCALITY_LENGTH) {
+      errors.locality = `Locality must be ${MAX_LOCALITY_LENGTH} characters or fewer`;
+    }
+    if (form.location.subLocality.trim().length > MAX_LOCALITY_LENGTH) {
+      errors.subLocality = `Sub-locality must be ${MAX_LOCALITY_LENGTH} characters or fewer`;
+    }
+    if (form.location.societyName.trim().length > MAX_LOCALITY_LENGTH) {
+      errors.societyName = `Society name must be ${MAX_LOCALITY_LENGTH} characters or fewer`;
+    }
+    if (form.location.houseNo.trim().length > MAX_HOUSE_NO_LENGTH) {
+      errors.houseNo = `House no. must be ${MAX_HOUSE_NO_LENGTH} characters or fewer`;
+    }
+    if (form.location.landmark.trim().length > MAX_LOCALITY_LENGTH) {
+      errors.landmark = `Landmark must be ${MAX_LOCALITY_LENGTH} characters or fewer`;
+    }
+    if (buildAddressLine(form.location).length > MAX_ADDRESS_LINE_LENGTH) {
+      errors.addressLine = `Combined address details must be ${MAX_ADDRESS_LINE_LENGTH} characters or fewer`;
     }
     const pinTrim = form.location.pincode.trim();
     if (!pinTrim) {
@@ -664,22 +723,14 @@ export function validateAddPropertyStep(
   }
 
   if (step === 3) {
-    const carpet = Number(form.carpetArea);
-    if (!form.carpetArea.trim() || !Number.isFinite(carpet) || carpet < 1 || carpet > 4294967295) {
-      errors.carpetArea = 'Enter a valid carpet area in sq.ft';
-    }
-    if (form.builtUpArea.trim()) {
-      const builtUp = Number(form.builtUpArea);
-      if (!Number.isFinite(builtUp) || builtUp < 1 || builtUp > 4294967295) {
-        errors.builtUpArea = 'Enter a valid built-up area in sq.ft';
-      }
-    }
-    if (form.superBuiltUpArea.trim()) {
-      const sbu = Number(form.superBuiltUpArea);
-      if (!Number.isFinite(sbu) || sbu < 1 || sbu > 4294967295) {
-        errors.superBuiltUpArea = 'Enter a valid super built-up area in sq.ft';
-      }
-    }
+    // Areas are stored as whole sq.ft (backend integer fields): a decimal is
+    // reported to the owner instead of being rounded behind their back.
+    const carpetError = areaFieldError(form.carpetArea, 'carpet area', true);
+    if (carpetError) errors.carpetArea = carpetError;
+    const builtUpError = areaFieldError(form.builtUpArea, 'built-up area', false);
+    if (builtUpError) errors.builtUpArea = builtUpError;
+    const sbuError = areaFieldError(form.superBuiltUpArea, 'super built-up area', false);
+    if (sbuError) errors.superBuiltUpArea = sbuError;
 
     if (!isLandType(form.propertyType)) {
       const totalFloorsNum = Number(form.totalFloors);
@@ -746,6 +797,12 @@ export function validateAddPropertyStep(
   if (step === 5) {
     if (form.photos.length === 0) {
       errors.photos = 'Please add at least one property photo';
+    }
+    if (!Number.isInteger(form.coveredParking) || form.coveredParking < 0 || form.coveredParking > MAX_PARKING_SLOTS) {
+      errors.coveredParking = `Covered parking must be between 0 and ${MAX_PARKING_SLOTS}`;
+    }
+    if (!Number.isInteger(form.openParking) || form.openParking < 0 || form.openParking > MAX_PARKING_SLOTS) {
+      errors.openParking = `Open parking must be between 0 and ${MAX_PARKING_SLOTS}`;
     }
     if (form.description.trim().length < 10) {
       errors.description = 'Please add a description (at least 10 characters)';
@@ -819,22 +876,35 @@ const REVERSE_CONSTRUCTION_MAP: Record<string, string> = {
   NEW_LAUNCH: 'New Launch',
 };
 
-const PROPERTY_AGE_MAP: Record<string, string> = {
-  '0–1 Year': '0_1',
-  '0-1 Year': '0_1',
-  '1–5 Years': '1_5',
-  '1-5 Years': '1_5',
-  '5–10 Years': '5_10',
-  '5-10 Years': '5_10',
-  '10+ Years': '10_PLUS',
-};
-
-const REVERSE_AGE_MAP: Record<string, string> = {
+// The backend stores and accepts property_age_band as these exact labels
+// (schemas.py _AGE_BANDS, en dash). Every known spelling maps to one of them:
+// the canonical labels, hyphen variants, and the legacy codes an earlier
+// website build sent (which the backend rejected with a 422).
+const PROPERTY_AGE_ALIASES: Record<string, (typeof PROPERTY_AGE_OPTIONS)[number]> = {
+  '0–1 Year': '0–1 Year',
+  '0-1 Year': '0–1 Year',
   '0_1': '0–1 Year',
+  '1–5 Years': '1–5 Years',
+  '1-5 Years': '1–5 Years',
   '1_5': '1–5 Years',
+  '5–10 Years': '5–10 Years',
+  '5-10 Years': '5–10 Years',
   '5_10': '5–10 Years',
+  '10+ Years': '10+ Years',
   '10_PLUS': '10+ Years',
 };
+
+/**
+ * Canonical property-age label for a form or API value.
+ * Returns '' for empty input. An unrecognised non-empty value is returned
+ * unchanged (never dropped), so saving a listing can never silently clear its
+ * stored age; the backend validates it.
+ */
+export function normalizePropertyAgeLabel(value: string | null | undefined): string {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  return PROPERTY_AGE_ALIASES[raw] ?? raw;
+}
 
 const REVERSE_FURNISHING_MAP: Record<string, string> = {
   UNFURNISHED: 'Unfurnished',
@@ -917,6 +987,29 @@ export function parseChipInt(val: string): number | null {
   return m ? parseInt(m[0], 10) : null;
 }
 
+const MAX_AREA_SQFT = 4294967295;
+
+/** Validation message for an area input, or null when valid. */
+export function areaFieldError(val: string, label: string, required: boolean): string | null {
+  const s = String(val || '').trim();
+  if (!s) return required ? `Enter a valid ${label} in sq.ft` : null;
+  const n = Number(s);
+  if (!Number.isFinite(n) || n < 1 || n > MAX_AREA_SQFT) return `Enter a valid ${label} in sq.ft`;
+  if (!Number.isInteger(n)) return `Enter the ${label} in whole sq.ft (no decimals)`;
+  return null;
+}
+
+/**
+ * Whole-number area for the API, or null. A decimal yields null rather than a
+ * rounded value; validateAddPropertyStep blocks submission before that.
+ */
+export function parseWholeArea(val: string): number | null {
+  const s = String(val || '').trim();
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isInteger(n) && n >= 1 && n <= MAX_AREA_SQFT ? n : null;
+}
+
 export function parsePositiveFloat(val: string): number | null {
   const s = String(val || '').trim();
   if (!s) return null;
@@ -964,23 +1057,14 @@ export function buildAddPropertyPayload(
     : null;
   const bathroomsVal = !land ? parseChipInt(form.bathrooms) : null;
   const balconiesVal = !land ? parseChipInt(form.balconies) : null;
-  const areaVal = parsePositiveFloat(form.carpetArea);
+  const areaVal = parseWholeArea(form.carpetArea);
   const totalFloorsVal = !land ? parsePositiveInt(form.totalFloors) : null;
 
   const hasCoords = isCompleteLocation(form.location);
   const hasReraBool = form.hasRera === 'Yes' ? true : form.hasRera === 'No' ? false : null;
   const reraNum = hasReraBool === true && form.reraNumber.trim() ? normalizeReraInput(form.reraNumber) : null;
 
-  const addressLine = [
-    form.location.houseNo.trim(),
-    form.location.societyName.trim(),
-    form.location.subLocality.trim(),
-    form.location.locality.trim(),
-    form.location.district.trim() || form.location.city.trim(),
-    form.location.state.trim(),
-  ]
-    .filter(Boolean)
-    .join(', ');
+  const addressLine = buildAddressLine(form.location);
 
   const payload: OwnerListingWritePayload = {
     title: formatPropertyTitle(form),
@@ -1007,12 +1091,12 @@ export function buildAddPropertyPayload(
     bedrooms: bedroomsVal,
     bathrooms: bathroomsVal,
     balconies: balconiesVal,
-    built_up_area: parsePositiveFloat(form.builtUpArea),
-    super_built_up_area: parsePositiveFloat(form.superBuiltUpArea),
+    built_up_area: parseWholeArea(form.builtUpArea),
+    super_built_up_area: parseWholeArea(form.superBuiltUpArea),
     total_floors: totalFloorsVal,
     floor_on: !land && form.floorOn.trim() ? form.floorOn.trim().slice(0, 10) : null,
     is_duplex: !land && form.duplex ? form.duplex === 'Yes' : null,
-    property_age_band: PROPERTY_AGE_MAP[form.propertyAge] || null,
+    property_age_band: normalizePropertyAgeLabel(form.propertyAge) || null,
     furnishing: !land && form.furnishing ? form.furnishing : null,
     facing: form.facing || null,
     covered_parking: form.coveredParking,
@@ -1138,7 +1222,7 @@ export function toEditForm(detail: OwnerListingOut): MobileAddPropertyForm {
   form.floorOn = detail.floor_on || '';
   form.duplex = detail.is_duplex === true ? 'Yes' : detail.is_duplex === false ? 'No' : '';
   form.availabilityStatus = detail.construction_status ? REVERSE_CONSTRUCTION_MAP[detail.construction_status] || '' : '';
-  form.propertyAge = detail.property_age_band ? REVERSE_AGE_MAP[detail.property_age_band] || '' : '';
+  form.propertyAge = normalizePropertyAgeLabel(detail.property_age_band);
   form.furnishing = detail.furnishing ? REVERSE_FURNISHING_MAP[detail.furnishing] || detail.furnishing : '';
   form.facing = detail.facing || '';
   form.hasRera = detail.has_rera === true ? 'Yes' : detail.has_rera === false ? 'No' : '';

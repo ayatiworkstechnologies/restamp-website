@@ -62,6 +62,7 @@ import {
   MAX_PHOTOS,
   OPEN_SIDES_OPTIONS,
   OTHER_ROOMS_OPTIONS,
+  MAX_PARKING_SLOTS,
   OVERLOOKING_OPTIONS,
   OWNERSHIP_OPTIONS,
   PHOTO_CATEGORIES,
@@ -101,6 +102,7 @@ import {
   type ResumableMobileDraft,
 } from '@/lib/ownerDrafts';
 import { submitMobileWizardListing, type PublishProgress } from '@/lib/ownerPublish';
+import { compressPhotoForUpload } from '@/lib/photoCompression';
 import { LocationPickerModal } from './LocationPickerModal';
 import { PropertyLocationMap } from './PropertyLocationMap';
 
@@ -147,15 +149,6 @@ const chipCls = (selected: boolean) =>
       ? 'border-[#087ed9] bg-sky-50 text-[#087ed9] shadow-xs'
       : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
   }`;
-
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () => reject(new Error('Could not read file'));
-    reader.readAsDataURL(file);
-  });
-}
 
 function formatRupeesHint(val: string): string | null {
   const n = Number(val);
@@ -262,6 +255,43 @@ export function PostPropertyWizard({
   const [selectedPhotoCategory, setSelectedPhotoCategory] = useState<PhotoCategoryOption>('Living Room');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const fileByPhotoIdRef = useRef<Map<string, File>>(new Map());
+  const objectUrlsRef = useRef<Set<string>>(new Set());
+  const bannerObjectUrlsRef = useRef<Set<string>>(new Set());
+
+  const trackObjectUrl = (blob: Blob): string => {
+    const url = URL.createObjectURL(blob);
+    objectUrlsRef.current.add(url);
+    return url;
+  };
+
+  const revokeTrackedUrl = (url: string | undefined) => {
+    if (url && objectUrlsRef.current.has(url)) {
+      URL.revokeObjectURL(url);
+      objectUrlsRef.current.delete(url);
+    }
+  };
+
+  const revokeBannerUrls = () => {
+    for (const u of bannerObjectUrlsRef.current) {
+      URL.revokeObjectURL(u);
+    }
+    bannerObjectUrlsRef.current.clear();
+  };
+
+  useEffect(() => {
+    const urls = objectUrlsRef.current;
+    const bannerUrls = bannerObjectUrlsRef.current;
+    return () => {
+      for (const u of urls) {
+        URL.revokeObjectURL(u);
+      }
+      urls.clear();
+      for (const u of bannerUrls) {
+        URL.revokeObjectURL(u);
+      }
+      bannerUrls.clear();
+    };
+  }, []);
 
   // Publish progress & completion
   const publishProgressRef = useRef<PublishProgress>({
@@ -337,6 +367,12 @@ export function PostPropertyWizard({
       loadMobileDraft(resumeDraftId)
         .then((draft) => {
           if (!active) return;
+          draft.restoredFiles.forEach((file, id) => {
+            fileByPhotoIdRef.current.set(id, file);
+          });
+          for (const p of draft.form.photos) {
+            if (p.previewUrl.startsWith('blob:')) objectUrlsRef.current.add(p.previewUrl);
+          }
           setForm(draft.form);
           setDraftId(draft.draftId);
           setCurrentStep(draft.step || 1);
@@ -353,7 +389,21 @@ export function PostPropertyWizard({
     } else {
       loadLatestMobileDraft()
         .then((draft) => {
-          if (active && draft) setResumableDraft(draft);
+          if (!active) {
+            if (draft) {
+              for (const p of draft.form.photos) {
+                if (p.previewUrl.startsWith('blob:')) URL.revokeObjectURL(p.previewUrl);
+              }
+            }
+            return;
+          }
+          revokeBannerUrls();
+          if (draft) {
+            for (const p of draft.form.photos) {
+              if (p.previewUrl.startsWith('blob:')) bannerObjectUrlsRef.current.add(p.previewUrl);
+            }
+            setResumableDraft(draft);
+          }
         })
         .catch(() => {});
     }
@@ -547,21 +597,31 @@ export function PostPropertyWizard({
 
     const slice = files.slice(0, remainingSlots);
     const added: AddPropertyPhotoItem[] = [];
-    for (const file of slice) {
-      const fileErr = validatePhotoFile(file);
+    for (const rawFile of slice) {
+      let compressed;
+      try {
+        compressed = await compressPhotoForUpload(rawFile);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : `${rawFile.name}: Could not process image.`);
+        continue;
+      }
+      const fileErr = validatePhotoFile(compressed.file);
       if (fileErr) {
         toast.error(fileErr);
         continue;
       }
       const id = createClientUploadId();
-      fileByPhotoIdRef.current.set(id, file);
-      const previewUrl = await readFileAsDataUrl(file);
+      fileByPhotoIdRef.current.set(id, compressed.file);
+      const previewUrl = trackObjectUrl(compressed.blob);
       added.push({
         id,
         clientUploadId: id,
         category: selectedPhotoCategory,
         previewUrl,
         isCover: form.photos.length === 0 && added.length === 0,
+        filename: compressed.filename,
+        mimeType: compressed.mimeType,
+        createdAt: Date.now(),
       });
     }
 
@@ -601,6 +661,7 @@ export function PostPropertyWizard({
 
   const handleRemovePhoto = (photo: AddPropertyPhotoItem) => {
     fileByPhotoIdRef.current.delete(photo.id);
+    revokeTrackedUrl(photo.previewUrl);
     if (photo.uploadedPhotoId) {
       setRemovedRemotePhotoIds((prev) =>
         prev.includes(photo.uploadedPhotoId as number) ? prev : [...prev, photo.uploadedPhotoId as number],
@@ -626,15 +687,20 @@ export function PostPropertyWizard({
     if (isEditing) return true;
     setSavingDraft(true);
     try {
-      const saved = await saveMobileWizardDraft(form, currentStep, draftId);
+      const saved = await saveMobileWizardDraft(form, currentStep, draftId, {
+        fileByPhotoId: fileByPhotoIdRef.current,
+      });
       setDraftId(saved.draftId);
+      if (!saved.photosKeptLocally) {
+        toast.error(
+          saved.photoStorageError ||
+            'Could not save draft photos in browser storage. Please remove some photos and try again.',
+        );
+        return false;
+      }
       setDirty(false);
       setSavedDraftBadge(true);
-      if (!saved.photosKeptLocally && form.photos.length > 0) {
-        toast.info('Draft saved on server, but browser storage could not keep large local photos.');
-      } else {
-        toast.success('Draft saved');
-      }
+      toast.success('Draft saved');
       return true;
     } catch (err) {
       toast.error(errorMessage(err, 'Could not save draft. Please try again.'));
@@ -646,6 +712,16 @@ export function PostPropertyWizard({
 
   const handleResumeDraft = () => {
     if (!resumableDraft) return;
+    resumableDraft.restoredFiles.forEach((file, id) => {
+      fileByPhotoIdRef.current.set(id, file);
+    });
+    for (const p of resumableDraft.form.photos) {
+      if (p.previewUrl.startsWith('blob:')) {
+        objectUrlsRef.current.add(p.previewUrl);
+        bannerObjectUrlsRef.current.delete(p.previewUrl);
+      }
+    }
+    revokeBannerUrls();
     setForm(resumableDraft.form);
     setDraftId(resumableDraft.draftId);
     setCurrentStep(resumableDraft.step || 1);
@@ -662,6 +738,7 @@ export function PostPropertyWizard({
     if (!resumableDraft) return;
     try {
       await discardWizardDraft(resumableDraft.draftId);
+      revokeBannerUrls();
       setResumableDraft(null);
       setDraftId(null);
       toast.success('Draft discarded');
@@ -1384,10 +1461,12 @@ export function PostPropertyWizard({
                 </label>
                 <input
                   type="text"
+                  maxLength={255}
                   value={form.location.locality}
                   onChange={(e) => {
                     patchLocation((prev) => ({ ...prev, locality: e.target.value }));
                     clearError('locality');
+                    clearError('addressLine');
                   }}
                   placeholder="e.g. Medavakkam, Alwarpet, Indiranagar"
                   data-testid="location-locality-input"
@@ -1428,11 +1507,17 @@ export function PostPropertyWizard({
                 </label>
                 <input
                   type="text"
+                  maxLength={255}
                   value={form.location.subLocality}
-                  onChange={(e) => patchLocation((prev) => ({ ...prev, subLocality: e.target.value }))}
+                  onChange={(e) => {
+                    patchLocation((prev) => ({ ...prev, subLocality: e.target.value }));
+                    clearError('subLocality');
+                    clearError('addressLine');
+                  }}
                   placeholder="e.g. 5th Avenue, Shanthi Colony"
-                  className={inputCls()}
+                  className={inputCls(Boolean(errors.subLocality))}
                 />
+                {errors.subLocality && <p className="mt-1 text-xs font-medium text-rose-600">{errors.subLocality}</p>}
               </div>
 
               {/* Society / Project Name */}
@@ -1442,11 +1527,17 @@ export function PostPropertyWizard({
                 </label>
                 <input
                   type="text"
+                  maxLength={255}
                   value={form.location.societyName}
-                  onChange={(e) => patchLocation((prev) => ({ ...prev, societyName: e.target.value }))}
+                  onChange={(e) => {
+                    patchLocation((prev) => ({ ...prev, societyName: e.target.value }));
+                    clearError('societyName');
+                    clearError('addressLine');
+                  }}
                   placeholder={form.lookingTo === 'New' ? 'e.g. Casagrand Primrose' : 'e.g. Green Acres Residency'}
-                  className={inputCls()}
+                  className={inputCls(Boolean(errors.societyName))}
                 />
+                {errors.societyName && <p className="mt-1 text-xs font-medium text-rose-600">{errors.societyName}</p>}
               </div>
 
               {/* House No */}
@@ -1456,11 +1547,17 @@ export function PostPropertyWizard({
                 </label>
                 <input
                   type="text"
+                  maxLength={100}
                   value={form.location.houseNo}
-                  onChange={(e) => patchLocation((prev) => ({ ...prev, houseNo: e.target.value }))}
+                  onChange={(e) => {
+                    patchLocation((prev) => ({ ...prev, houseNo: e.target.value }));
+                    clearError('houseNo');
+                    clearError('addressLine');
+                  }}
                   placeholder="e.g. Flat 402, Block B"
-                  className={inputCls()}
+                  className={inputCls(Boolean(errors.houseNo))}
                 />
+                {errors.houseNo && <p className="mt-1 text-xs font-medium text-rose-600">{errors.houseNo}</p>}
               </div>
 
               {/* Landmark */}
@@ -1470,13 +1567,25 @@ export function PostPropertyWizard({
                 </label>
                 <input
                   type="text"
+                  maxLength={255}
                   value={form.location.landmark}
-                  onChange={(e) => patchLocation((prev) => ({ ...prev, landmark: e.target.value }))}
+                  onChange={(e) => {
+                    patchLocation((prev) => ({ ...prev, landmark: e.target.value }));
+                    clearError('landmark');
+                  }}
                   placeholder="e.g. Opposite Tower Park"
-                  className={inputCls()}
+                  className={inputCls(Boolean(errors.landmark))}
                 />
+                {errors.landmark && <p className="mt-1 text-xs font-medium text-rose-600">{errors.landmark}</p>}
               </div>
             </div>
+
+            {errors.addressLine && (
+              <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                <AlertCircle size={15} className="shrink-0" />
+                <span>{errors.addressLine}</span>
+              </div>
+            )}
 
             {/* Map Location Picker Card */}
             <div className="border-t border-slate-100 pt-5 space-y-3">
@@ -2208,7 +2317,7 @@ export function PostPropertyWizard({
                     Add Property Photos <span className="text-rose-500">*</span>
                   </label>
                   <p className="text-xs text-slate-500">
-                    JPG, PNG, or WEBP up to 10 MB each ({form.photos.length}/{MAX_PHOTOS} photos). Cover photo is shown first on listings.
+                    JPG, PNG, or WEBP, max 1 MB per photo ({form.photos.length}/{MAX_PHOTOS} photos). Large images are compressed automatically; cover photo is shown first.
                   </p>
                 </div>
                 <button
@@ -2232,7 +2341,7 @@ export function PostPropertyWizard({
                   <p className="mt-2 text-sm font-semibold text-slate-700">
                     Click to choose photo category &amp; upload images
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">Up to 20 photos (JPG, PNG, WEBP)</p>
+                  <p className="mt-1 text-xs text-slate-500">Up to 20 photos · Max 1 MB per photo · JPG, PNG, WEBP</p>
                 </button>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -2357,12 +2466,13 @@ export function PostPropertyWizard({
                   <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
                         patchForm((prev) => ({
                           ...prev,
                           coveredParking: Math.max(0, prev.coveredParking - 1),
-                        }))
-                      }
+                        }));
+                        clearError('coveredParking');
+                      }}
                       className="h-8 w-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-50"
                     >
                       <Minus size={14} />
@@ -2372,10 +2482,15 @@ export function PostPropertyWizard({
                     </span>
                     <button
                       type="button"
-                      onClick={() =>
-                        patchForm((prev) => ({ ...prev, coveredParking: prev.coveredParking + 1 }))
-                      }
-                      className="h-8 w-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-50"
+                      disabled={form.coveredParking >= MAX_PARKING_SLOTS}
+                      onClick={() => {
+                        patchForm((prev) => ({
+                          ...prev,
+                          coveredParking: Math.min(MAX_PARKING_SLOTS, prev.coveredParking + 1),
+                        }));
+                        clearError('coveredParking');
+                      }}
+                      className="h-8 w-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Plus size={14} />
                     </button>
@@ -2390,12 +2505,13 @@ export function PostPropertyWizard({
                   <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
                         patchForm((prev) => ({
                           ...prev,
                           openParking: Math.max(0, prev.openParking - 1),
-                        }))
-                      }
+                        }));
+                        clearError('openParking');
+                      }}
                       className="h-8 w-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-50"
                     >
                       <Minus size={14} />
@@ -2405,16 +2521,26 @@ export function PostPropertyWizard({
                     </span>
                     <button
                       type="button"
-                      onClick={() =>
-                        patchForm((prev) => ({ ...prev, openParking: prev.openParking + 1 }))
-                      }
-                      className="h-8 w-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-50"
+                      disabled={form.openParking >= MAX_PARKING_SLOTS}
+                      onClick={() => {
+                        patchForm((prev) => ({
+                          ...prev,
+                          openParking: Math.min(MAX_PARKING_SLOTS, prev.openParking + 1),
+                        }));
+                        clearError('openParking');
+                      }}
+                      className="h-8 w-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Plus size={14} />
                     </button>
                   </div>
                 </div>
               </div>
+              {(errors.coveredParking || errors.openParking) && (
+                <p className="mt-1.5 text-xs font-medium text-rose-600">
+                  {errors.coveredParking || errors.openParking}
+                </p>
+              )}
             </div>
 
             <div>

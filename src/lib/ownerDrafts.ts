@@ -1,5 +1,5 @@
 import { createOwnerDraft, deleteOwnerDraft, getOwnerDraft, listOwnerDrafts, updateOwnerDraft, type DraftOut } from '@/lib/api/owner';
-import { clearDraft, emptyListing, getDraft, saveDraft, type ListingPhoto, type OwnerListing } from '@/lib/ownerListings';
+import { clearDraft, emptyListing, saveDraft, type ListingPhoto, type OwnerListing } from '@/lib/ownerListings';
 import {
   collectFormSnapshot,
   createEmptyAddPropertyForm,
@@ -7,15 +7,24 @@ import {
   normalizeDraftSnapshot,
   type MobileAddPropertyForm,
 } from '@/lib/ownerAddPropertyCore';
+import {
+  deleteDraftPhotos,
+  DraftPhotoStorageError,
+  loadDraftPhotos,
+  saveDraftPhotos,
+  type DraftPhotoRecord,
+} from '@/lib/draftPhotoStore';
 
 /**
  * Add Property drafts on the backend (/owner/drafts), owner-scoped by the token.
  *
  * - Complete wizard state is sent on every save (`PUT` replaces `form_data`).
  * - Wizard uses 1-based steps 1..7 (`ADD_PROPERTY_STEPS`).
- * - Photos keep remote HTTP URLs in the backend draft and cache local image
- *   previews in browser localStorage under `restamp_owner_mobile_draft_photos`
- *   so resuming on the same device restores them without blowing backend payload limits.
+ * - Remote HTTP photo URLs + photo metadata (category, order, cover flag) are
+ *   stored in the backend draft `form_data`.
+ * - Local compressed photo Blobs are persisted in browser IndexedDB keyed by
+ *   [draftId, photoId] so drafts survive navigation and browser refreshes
+ *   without touching localStorage.
  */
 
 const TX: Record<string, string> = {
@@ -34,8 +43,6 @@ const REVERSE_TX_TO_PURPOSE: Record<string, OwnerListing['purpose']> = {
   Lease: 'Lease',
 };
 
-const MOBILE_DRAFT_PHOTOS_KEY = 'restamp_owner_mobile_draft_photos';
-
 type StoredPhotoMeta = {
   id: string;
   category: string;
@@ -44,50 +51,17 @@ type StoredPhotoMeta = {
   clientUploadId?: string;
   originalUrl?: string;
   previewUrl?: string;
+  filename?: string;
+  mimeType?: string;
+  createdAt?: number;
 };
-
-function readLocalDraftPhotoMap(): Record<string, string> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = localStorage.getItem(MOBILE_DRAFT_PHOTOS_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeLocalDraftPhotoMap(form: MobileAddPropertyForm): boolean {
-  if (typeof window === 'undefined') return false;
-  const map: Record<string, string> = {};
-  for (const p of form.photos) {
-    if (p.previewUrl && !p.previewUrl.startsWith('http') && !p.previewUrl.startsWith('blob:')) {
-      map[p.id] = p.previewUrl;
-    }
-  }
-  try {
-    if (Object.keys(map).length === 0) {
-      localStorage.removeItem(MOBILE_DRAFT_PHOTOS_KEY);
-    } else {
-      localStorage.setItem(MOBILE_DRAFT_PHOTOS_KEY, JSON.stringify(map));
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function clearLocalDraftPhotoMap(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.removeItem(MOBILE_DRAFT_PHOTOS_KEY);
-  } catch {}
-}
 
 export type ResumableMobileDraft = {
   draftId: number;
   form: MobileAddPropertyForm;
   step: number; // 1..7
   missingPhotos: number;
+  restoredFiles: Map<string, File>;
   title: string | null;
   updatedAt: string | null;
 };
@@ -98,6 +72,20 @@ export type ResumableDraft = {
   step: number;
   missingPhotos: number;
 };
+
+function dataUrlToBlob(dataUrl: string): Blob | null {
+  try {
+    const [head, body] = dataUrl.split(',');
+    if (!body) return null;
+    const mime = head.match(/data:([^;]+)/)?.[1] || 'image/jpeg';
+    const bytes = atob(body);
+    const arr = new Uint8Array(bytes.length);
+    for (let i = 0; i < bytes.length; i += 1) arr[i] = bytes.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  } catch {
+    return null;
+  }
+}
 
 function toSummaryListing(form: MobileAddPropertyForm, updatedAt?: string | null): OwnerListing {
   return {
@@ -159,26 +147,63 @@ function toSummaryListing(form: MobileAddPropertyForm, updatedAt?: string | null
   };
 }
 
-function hydrateMobileDraft(d: DraftOut): ResumableMobileDraft {
-  const localMap = readLocalDraftPhotoMap();
-  const legacyLocalPhotos = getDraft()?.listing.photos || [];
+async function hydrateMobileDraft(
+  d: DraftOut,
+  options?: { idb?: IDBFactory; createObjectUrl?: (blob: Blob) => string },
+): Promise<ResumableMobileDraft> {
   const rawData = (d.form_data || {}) as Record<string, unknown> & { photos?: StoredPhotoMeta[] };
   const rawPhotos = Array.isArray(rawData.photos) ? rawData.photos : [];
+  const makeUrl =
+    options?.createObjectUrl ??
+    ((blob: Blob) => (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : ''));
+
+  let storedRecords: DraftPhotoRecord[] = [];
+  try {
+    storedRecords = await loadDraftPhotos(d.id, { idb: options?.idb });
+  } catch {
+    storedRecords = [];
+  }
+  const recordByPhotoId = new Map<string, DraftPhotoRecord>(
+    storedRecords.map((rec) => [rec.photoId, rec]),
+  );
 
   let missingPhotos = 0;
   const restoredPhotos: Record<string, unknown>[] = [];
+  const restoredFiles = new Map<string, File>();
+
   for (const p of rawPhotos) {
-    const url =
+    const remoteUrl =
       (typeof p.originalUrl === 'string' && /^https?:\/\//i.test(p.originalUrl) ? p.originalUrl : '') ||
-      (typeof p.previewUrl === 'string' && p.previewUrl ? p.previewUrl : '') ||
-      localMap[p.id] ||
-      legacyLocalPhotos.find((lp) => lp.id === p.id)?.src ||
-      '';
-    if (url) {
-      restoredPhotos.push({ ...p, previewUrl: url });
-    } else {
-      missingPhotos += 1;
+      (typeof p.previewUrl === 'string' && /^https?:\/\//i.test(p.previewUrl) ? p.previewUrl : '');
+
+    if (remoteUrl) {
+      restoredPhotos.push({ ...p, previewUrl: remoteUrl });
+      continue;
     }
+
+    const rec = recordByPhotoId.get(p.id);
+    if (rec && rec.blob) {
+      const objectUrl = makeUrl(rec.blob);
+      const restoredFile =
+        typeof File !== 'undefined'
+          ? new File([rec.blob], rec.filename || `photo-${p.id}.jpg`, {
+              type: rec.mimeType || rec.blob.type || 'image/jpeg',
+            })
+          : (rec.blob as unknown as File);
+      restoredFiles.set(p.id, restoredFile);
+      restoredPhotos.push({
+        ...p,
+        category: p.category || rec.category,
+        isCover: typeof p.isCover === 'boolean' ? p.isCover : rec.isCover,
+        previewUrl: objectUrl,
+        filename: rec.filename,
+        mimeType: rec.mimeType,
+        createdAt: rec.createdAt,
+      });
+      continue;
+    }
+
+    missingPhotos += 1;
   }
 
   const normalized = normalizeDraftSnapshot({
@@ -191,45 +216,57 @@ function hydrateMobileDraft(d: DraftOut): ResumableMobileDraft {
     form: normalized ? normalized.form : createEmptyAddPropertyForm(),
     step: Math.min(7, Math.max(1, d.current_step || 1)),
     missingPhotos,
+    restoredFiles,
     title: d.title,
     updatedAt: d.updated_at,
   };
 }
 
-export async function loadLatestMobileDraft(): Promise<ResumableMobileDraft | null> {
+export async function loadLatestMobileDraft(options?: {
+  idb?: IDBFactory;
+  createObjectUrl?: (blob: Blob) => string;
+}): Promise<ResumableMobileDraft | null> {
   const res = await listOwnerDrafts();
-  return res.items.length ? hydrateMobileDraft(res.items[0]) : null;
+  return res.items.length ? hydrateMobileDraft(res.items[0], options) : null;
 }
 
 /** One owned draft by id (GET /owner/drafts/{id}; 404 when missing or not the caller's). */
-export async function loadMobileDraft(draftId: number): Promise<ResumableMobileDraft> {
-  return hydrateMobileDraft(await getOwnerDraft(draftId));
+export async function loadMobileDraft(
+  draftId: number,
+  options?: { idb?: IDBFactory; createObjectUrl?: (blob: Blob) => string },
+): Promise<ResumableMobileDraft> {
+  return hydrateMobileDraft(await getOwnerDraft(draftId), options);
 }
 
 /** Every server draft (GET /owner/drafts, newest first), as My Properties cards. */
-export async function listResumableDrafts(): Promise<(ResumableDraft & { title: string | null; updatedAt: string | null })[]> {
+export async function listResumableDrafts(options?: {
+  idb?: IDBFactory;
+  createObjectUrl?: (blob: Blob) => string;
+}): Promise<(ResumableDraft & { title: string | null; updatedAt: string | null })[]> {
   const res = await listOwnerDrafts();
-  return res.items.map((d) => {
-    const h = hydrateMobileDraft(d);
-    return {
-      draftId: h.draftId,
-      listing: toSummaryListing(h.form, h.updatedAt),
-      step: h.step,
-      missingPhotos: h.missingPhotos,
-      title: h.title,
-      updatedAt: h.updatedAt,
-    };
-  });
+  const hydrated = await Promise.all(res.items.map((d) => hydrateMobileDraft(d, options)));
+  return hydrated.map((h) => ({
+    draftId: h.draftId,
+    listing: toSummaryListing(h.form, h.updatedAt),
+    step: h.step,
+    missingPhotos: h.missingPhotos,
+    title: h.title,
+    updatedAt: h.updatedAt,
+  }));
 }
 
 export async function saveMobileWizardDraft(
   form: MobileAddPropertyForm,
   step: number,
   draftId: number | null,
-): Promise<{ draftId: number; photosKeptLocally: boolean }> {
+  options?: {
+    fileByPhotoId?: Map<string, File>;
+    idb?: IDBFactory;
+  },
+): Promise<{ draftId: number; photosKeptLocally: boolean; photoStorageError?: string }> {
   const safeStep = Math.min(7, Math.max(1, step));
   const snapshot = collectFormSnapshot(form);
-  // Strip raw data URLs from backend form_data; keep metadata + remote URLs cleanly.
+  // Strip local data/blob URLs from backend form_data; keep metadata + remote URLs.
   const backendPhotos = form.photos.map((p) => ({
     id: p.id,
     category: p.category,
@@ -238,6 +275,9 @@ export async function saveMobileWizardDraft(
     clientUploadId: p.clientUploadId ?? p.id,
     originalUrl: p.originalUrl ?? (p.previewUrl.startsWith('http') ? p.previewUrl : undefined),
     previewUrl: p.previewUrl.startsWith('http') ? p.previewUrl : '',
+    filename: p.filename,
+    mimeType: p.mimeType,
+    createdAt: p.createdAt,
   }));
 
   const body = {
@@ -247,8 +287,43 @@ export async function saveMobileWizardDraft(
     form_data: { ...snapshot, photos: backendPhotos },
   };
   const out = draftId ? await updateOwnerDraft(draftId, body) : await createOwnerDraft(body);
-  const photosKeptLocally = writeLocalDraftPhotoMap(form);
-  return { draftId: out.id, photosKeptLocally };
+
+  const localRecords: Omit<DraftPhotoRecord, 'draftId'>[] = [];
+  for (let idx = 0; idx < form.photos.length; idx += 1) {
+    const p = form.photos[idx];
+    if (p.previewUrl.startsWith('http') || (p.originalUrl && /^https?:\/\//i.test(p.originalUrl))) {
+      continue;
+    }
+    const file = options?.fileByPhotoId?.get(p.id);
+    const blob = file || (p.previewUrl.startsWith('data:') ? dataUrlToBlob(p.previewUrl) : null);
+    if (!blob) continue;
+    localRecords.push({
+      photoId: p.id,
+      blob,
+      filename: file?.name || p.filename || `photo-${p.id}.jpg`,
+      mimeType: file?.type || p.mimeType || blob.type || 'image/jpeg',
+      category: p.category,
+      orderIndex: idx,
+      isCover: p.isCover,
+      createdAt: p.createdAt ?? Date.now(),
+    });
+  }
+
+  if (localRecords.length === 0) {
+    await deleteDraftPhotos(out.id, { idb: options?.idb }).catch(() => {});
+    return { draftId: out.id, photosKeptLocally: true };
+  }
+
+  try {
+    await saveDraftPhotos(out.id, localRecords, { idb: options?.idb });
+    return { draftId: out.id, photosKeptLocally: true };
+  } catch (err) {
+    const msg =
+      err instanceof DraftPhotoStorageError || err instanceof Error
+        ? err.message
+        : 'Could not persist local draft photos in browser storage.';
+    return { draftId: out.id, photosKeptLocally: false, photoStorageError: msg };
+  }
 }
 
 /** Backwards-compatible summary draft loader used by Dashboard & My Properties. */
@@ -280,16 +355,24 @@ export async function saveWizardDraft(
   return { draftId: out.id, photosKeptLocally };
 }
 
-export async function discardWizardDraft(draftId: number | null): Promise<void> {
-  if (draftId) await deleteOwnerDraft(draftId);
-  clearLocalDraftPhotoMap();
+export async function discardWizardDraft(
+  draftId: number | null,
+  options?: { idb?: IDBFactory },
+): Promise<void> {
+  if (draftId) {
+    await deleteOwnerDraft(draftId);
+    await deleteDraftPhotos(draftId, { idb: options?.idb }).catch(() => {});
+  }
   clearDraft();
 }
 
-export async function discardLatestDraft(): Promise<void> {
+export async function discardLatestDraft(options?: { idb?: IDBFactory }): Promise<void> {
   const res = await listOwnerDrafts();
-  if (res.items.length) await deleteOwnerDraft(res.items[0].id);
-  clearLocalDraftPhotoMap();
+  if (res.items.length) {
+    const id = res.items[0].id;
+    await deleteOwnerDraft(id);
+    await deleteDraftPhotos(id, { idb: options?.idb }).catch(() => {});
+  }
   clearDraft();
 }
 

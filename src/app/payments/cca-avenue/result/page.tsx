@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Loader2, RefreshCw, XCircle } from 'lucide-react';
@@ -18,6 +18,7 @@ import {
 import { syncOwnerSubscription } from '@/lib/ownerPlan';
 import { syncDealerSubscription } from '@/lib/dealerPlan';
 import { getBuyerPlanStatus } from '@/lib/api/buyer';
+import { nextCCAvenuePollDelayMs } from '@/lib/ccavenuePoll';
 
 function inferPurchasedRole(
   pending: CCAvenuePendingCheckout | null,
@@ -46,6 +47,8 @@ function CCAvenueResultContent() {
   const searchParams = useSearchParams();
   const refParam = searchParams.get('ref')?.trim() || '';
   const orderIdParam = searchParams.get('order_id')?.trim() || '';
+  // Set by the backend only when the return could not be tied to a payment.
+  const returnErrorParam = searchParams.get('result') === 'error';
 
   const [pending, setPending] = useState<CCAvenuePendingCheckout | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,6 +56,18 @@ function CCAvenueResultContent() {
   const [result, setResult] = useState<CCAvenueStatusOut | null>(null);
   const [errorText, setErrorText] = useState('');
   const [expiredNoOrder, setExpiredNoOrder] = useState(false);
+  // Automatic re-checks while the backend still reports INITIATED.
+  const [polling, setPolling] = useState(false);
+  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pollAttemptRef = useRef(0);
+  const fetchStatusRef = useRef<((isManual?: boolean, fromPoll?: boolean) => Promise<void>) | null>(null);
+
+  const clearPollTimer = useCallback(() => {
+    if (pollTimerRef.current) {
+      clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }, []);
 
   const syncRoleState = useCallback(async (roleHint?: string | null) => {
     if (roleHint === 'OWNER') {
@@ -71,7 +86,9 @@ function CCAvenueResultContent() {
   }, []);
 
   const fetchStatus = useCallback(
-    async (isManual = false) => {
+    async (isManual = false, fromPoll = false) => {
+      clearPollTimer();
+      if (!fromPoll) pollAttemptRef.current = 0;
       const session = getSession();
       if (!session) {
         const nextPath =
@@ -88,12 +105,16 @@ function CCAvenueResultContent() {
 
       if (!refParam && !fallbackOrderId) {
         setLoading(false);
-        setErrorText('');
+        setErrorText(
+          returnErrorParam
+            ? 'We could not match the payment gateway response to your order. If money was debited, your plan will activate automatically once the payment is confirmed. Please check your payment history.'
+            : '',
+        );
         return;
       }
 
       if (isManual) setRechecking(true);
-      else setLoading(true);
+      else if (!fromPoll) setLoading(true);
       setErrorText('');
       setExpiredNoOrder(false);
 
@@ -121,7 +142,24 @@ function CCAvenueResultContent() {
         } else if (data.status === 'FAILED') {
           clearCCAvenuePending();
         }
+        if (data.status === 'INITIATED') {
+          // Each status call re-checks CCAvenue server-to-server; back off up to ~1 min.
+          const delay = nextCCAvenuePollDelayMs(pollAttemptRef.current);
+          if (delay != null) {
+            pollAttemptRef.current += 1;
+            setPolling(true);
+            pollTimerRef.current = setTimeout(() => {
+              pollTimerRef.current = null;
+              void fetchStatusRef.current?.(false, true);
+            }, delay);
+          } else {
+            setPolling(false);
+          }
+        } else {
+          setPolling(false);
+        }
       } catch (err) {
+        setPolling(false);
         if (isApiError(err) && err.status === 400) {
           setExpiredNoOrder(true);
           setErrorText('Your payment confirmation link has expired. Please check your payment history or re-open your plan page.');
@@ -135,8 +173,11 @@ function CCAvenueResultContent() {
         setRechecking(false);
       }
     },
-    [orderIdParam, refParam, router, syncRoleState],
+    [clearPollTimer, orderIdParam, refParam, returnErrorParam, router, syncRoleState],
   );
+  fetchStatusRef.current = fetchStatus;
+
+  useEffect(() => clearPollTimer, [clearPollTimer]);
 
   useEffect(() => {
     void fetchStatus(false);
@@ -260,8 +301,10 @@ function CCAvenueResultContent() {
                 </div>
                 <div>
                   <h1 className="text-xl font-extrabold text-slate-900">Payment Confirmation Pending</h1>
-                  <p className="text-xs text-slate-500">
-                    We have not received final confirmation from CCAvenue yet.
+                  <p className="text-xs text-slate-500" data-testid="ccav-result-pending-text">
+                    {polling
+                      ? 'Waiting for the bank to confirm. This page updates automatically…'
+                      : 'We have not received final confirmation yet. If money was debited, your plan activates automatically once it is confirmed.'}
                   </p>
                 </div>
               </div>
@@ -281,12 +324,12 @@ function CCAvenueResultContent() {
                 <button
                   type="button"
                   onClick={() => void fetchStatus(true)}
-                  disabled={rechecking}
+                  disabled={rechecking || polling}
                   data-testid="ccav-result-refresh-btn"
                   className="flex-1 h-11 rounded-xl bg-[#087ed9] hover:bg-[#0070c9] text-sm font-bold text-white transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  <RefreshCw size={15} className={rechecking ? 'animate-spin' : ''} />
-                  <span>{rechecking ? 'Checking…' : 'Refresh Status'}</span>
+                  <RefreshCw size={15} className={rechecking || polling ? 'animate-spin' : ''} />
+                  <span>{rechecking || polling ? 'Checking…' : 'Refresh Status'}</span>
                 </button>
                 <Link
                   href={retryHref}

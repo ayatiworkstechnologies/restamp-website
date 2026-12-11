@@ -242,13 +242,15 @@ test('CCAvenue result page handles success, refresh, expired ref fallback, pendi
   await page.goto('/payments/cca-avenue/result?ref=expired_ref_token');
   await expect(page.getByTestId('ccav-result-success')).toContainText('RS42_fallback');
 
-  // 3. Pending -> manual refresh -> Success
+  // 3. Pending -> automatic backoff re-check (no click) -> Success
   statusCalls = 0;
   mode = 'pending_then_success';
   await page.goto('/payments/cca-avenue/result?ref=opaque_pending');
   await expect(page.getByTestId('ccav-result-pending')).toBeVisible();
-  await page.getByTestId('ccav-result-refresh-btn').click();
-  await expect(page.getByTestId('ccav-result-success')).toBeVisible();
+  await expect(page.getByTestId('ccav-result-pending-text')).toContainText('updates automatically');
+  await expect(page.getByTestId('ccav-result-refresh-btn')).toBeDisabled();
+  await expect(page.getByTestId('ccav-result-success')).toBeVisible({ timeout: 10_000 });
+  expect(statusCalls).toBeGreaterThanOrEqual(2);
 
   // 4. Failed
   mode = 'failed';

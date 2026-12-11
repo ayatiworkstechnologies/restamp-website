@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from '@/lib/notify';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Header from '@/components/layout/Header';
@@ -349,6 +350,9 @@ export default function DealerPaymentPage() {
     } catch (err: unknown) {
       setPaymentState('idle');
       isSubmittingRef.current = false;
+      toast.error('Could not start payment', {
+        description: apiErrorMessage(err, err instanceof Error ? err.message : 'Please try again.'),
+      });
       if (isApiError(err) && err.status === 409) {
         setErrorMessage(
           apiErrorMessage(

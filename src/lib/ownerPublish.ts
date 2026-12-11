@@ -90,9 +90,11 @@ export async function submitMobileWizardListing(
         const endState = orderedPhotos
           .filter((p) => resolvedUrlsById.has(p.id))
           .map((p) => ({ url: resolvedUrlsById.get(p.id) as string, category: p.category }));
-        updatePayload.photos = endState;
-        updatePayload.images = endState.map((item) => item.url);
-        updatePayload.photos_expected = endState.length;
+        if (endState.length > 0) {
+          updatePayload.photos = endState;
+          updatePayload.images = endState.map((item) => item.url);
+          updatePayload.photos_expected = endState.length;
+        }
       }
 
       await updateOwnerListing(editId, updatePayload);
@@ -109,10 +111,10 @@ export async function submitMobileWizardListing(
     }
   } else if (targetId === null) {
     try {
-      const payload = {
-        ...buildAddPropertyPayload(form),
-        photos_expected: orderedPhotos.length,
-      };
+      const payload = buildAddPropertyPayload(form);
+      if (orderedPhotos.length > 0) {
+        payload.photos_expected = orderedPhotos.length;
+      }
       const created = await createOwnerListing(payload);
       targetId = created.listing_id;
       progress.listingId = created.listing_id;

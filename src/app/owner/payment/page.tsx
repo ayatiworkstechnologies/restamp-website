@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { toast } from '@/lib/notify';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Header from '@/components/layout/Header';
@@ -26,6 +27,7 @@ export default function OwnerPaymentPage() {
   const [selectedId, setSelectedId] = useState<string>('');
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigOut | null>(null);
   const [busy, setBusy] = useState(false);
+  const isSubmittingRef = useRef(false);
   const [error, setError] = useState('');
   // 409 OWNER_PLAN_ACTIVE_WITH_CREDITS: the backend refused a second purchase.
   const [conflict, setConflict] = useState('');
@@ -69,7 +71,8 @@ export default function OwnerPaymentPage() {
     plans.find((p) => p.id === selectedId) ?? plans.find((p) => p.highlight) ?? plans[0];
 
   const handleActivate = async () => {
-    if (!selectedPlan || busy) return;
+    if (!selectedPlan || busy || isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setBusy(true);
     setError('');
     try {
@@ -89,12 +92,14 @@ export default function OwnerPaymentPage() {
         `Your plan was not activated. ${errorMessage(e, e instanceof Error ? e.message : 'Could not complete plan activation.')}`,
       );
     } finally {
+      isSubmittingRef.current = false;
       setBusy(false);
     }
   };
 
   const handleCCAvenuePay = async () => {
-    if (!selectedPlan || busy) return;
+    if (!selectedPlan || busy || isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setBusy(true);
     setError('');
     setConflict('');
@@ -106,15 +111,16 @@ export default function OwnerPaymentPage() {
         returnTo: '/owner/dashboard/payments?activated=1',
       });
     } catch (e) {
+      isSubmittingRef.current = false;
       if (isOwnerPlanActiveConflict(e)) {
         setConflict(errorMessage(e, 'You already have an active Owner plan with posting credits remaining.'));
         await Promise.all([syncOwnerSubscription().catch(() => null), getMySubscriptions().catch(() => null)]);
         setBusy(false);
         return;
       }
-      setError(
-        `Your plan was not activated. ${errorMessage(e, e instanceof Error ? e.message : 'Could not start CCAvenue checkout.')}`,
-      );
+      const msg = errorMessage(e, e instanceof Error ? e.message : 'Could not start CCAvenue checkout.');
+      setError(`Your plan was not activated. ${msg}`);
+      toast.error('Could not start payment', { description: msg });
       setBusy(false);
     }
   };

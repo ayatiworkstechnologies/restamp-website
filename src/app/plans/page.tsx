@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { toast } from '@/lib/notify';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, Info, Loader2 } from 'lucide-react';
@@ -89,6 +90,7 @@ export default function BuyerPlansPage() {
     }
     setBusy(true);
     setError('');
+    let redirecting = false;
     try {
       if (paymentConfig?.bypass_enabled === false) {
         await startCCAvenueCheckout({
@@ -97,6 +99,9 @@ export default function BuyerPlansPage() {
           planCode: selected.code,
           returnTo: '/',
         });
+        // The browser is leaving for CCAvenue: keep Pay disabled so a second
+        // click cannot create a second order.
+        redirecting = true;
         return;
       }
       await bypassActivate('BUYER', selected.code);
@@ -104,9 +109,11 @@ export default function BuyerPlansPage() {
       setDone(selected.name);
       setSelected(null);
     } catch (e) {
-      setError(errorMessage(e, 'Could not activate the plan. Please try again.'));
+      const msg = errorMessage(e, 'Could not activate the plan. Please try again.');
+      setError(msg);
+      if (paymentConfig?.bypass_enabled === false) toast.error('Could not start payment', { description: msg });
     } finally {
-      setBusy(false);
+      if (!redirecting) setBusy(false);
     }
   };
 
