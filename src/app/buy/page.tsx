@@ -1,11 +1,35 @@
 import { Suspense } from 'react';
+import type { Metadata } from 'next';
 import BuyerSearchPage from '@/components/property/BuyerSearchPage';
+import { parseBuyerListingPurpose, type BuyerListingPurpose } from '@/lib/buyerListingPurpose';
 
-export const metadata = {
-  title: 'Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp',
-  description:
-    'Explore homes, apartments, and residential properties listed across Chennai on Restamp.',
+const listingMetadata: Record<BuyerListingPurpose, Metadata> = {
+  Buy: {
+    title: 'Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp',
+    description: 'Explore homes, apartments, and residential properties listed across Chennai on Restamp.',
+  },
+  Rent: {
+    title: 'Properties for Rent in Chennai | Restamp',
+    description: 'Explore homes, apartments, and other properties for rent across Chennai on Restamp.',
+  },
+  Resale: {
+    title: 'Resale Properties in Chennai | Restamp',
+    description: 'Explore resale homes, apartments, and other properties across Chennai on Restamp.',
+  },
+  Lease: {
+    title: 'Properties for Lease in Chennai | Restamp',
+    description: 'Explore offices, commercial spaces, and other properties for lease across Chennai on Restamp.',
+  },
 };
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ purpose?: string | string[] }>;
+}): Promise<Metadata> {
+  const { purpose } = await searchParams;
+  return listingMetadata[parseBuyerListingPurpose(purpose)];
+}
 
 export default function BuyPage() {
   return (

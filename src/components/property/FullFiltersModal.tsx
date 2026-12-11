@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   SlidersHorizontal,
@@ -24,6 +24,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { Property } from '@/data/properties';
+import { matchesBuyerBhk } from '@/lib/buyerListingBhk';
 import { matchesLocation, useActiveLocations } from '@/lib/locations';
 
 export interface FilterValues {
@@ -220,16 +221,8 @@ export function filterPropertiesWithValues(list: Property[], f: FilterValues): P
 
     // BHK Multi-select
     if (f.bhk && f.bhk.length > 0) {
-      const propBhk = (prop.bhk || prop.beds || '').toLowerCase();
-      const bhkMatches = f.bhk.some((val) => {
-        if (val === '5') {
-          return propBhk.includes('5') || (prop.bhkCount && prop.bhkCount >= 5);
-        }
-        if (val === '4+') {
-          return prop.bhkCount ? prop.bhkCount >= 4 : propBhk.includes('4') || propBhk.includes('5');
-        }
-        return (prop.bhkCount && prop.bhkCount.toString() === val) || propBhk.startsWith(`${val} `);
-      });
+      const bedrooms = prop.bhkCount ?? parseInt(prop.bhk || prop.beds || '', 10);
+      const bhkMatches = f.bhk.some((selection) => matchesBuyerBhk(selection, bedrooms));
       if (!bhkMatches) return false;
     }
 
@@ -324,6 +317,7 @@ export default function FullFiltersModal({
 }: FullFiltersModalProps) {
   // Local state inside modal for fast interactive editing
   const [draft, setDraft] = useState<FilterValues>(filters);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const localityOptions = useChennaiLocalityOptions(draft.locality);
 
   // Sync draft when opened or external filters change
@@ -333,15 +327,16 @@ export default function FullFiltersModal({
     }
   }, [isOpen, filters]);
 
-  // Lock body scroll when open
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement;
+    document.body.style.overflow = 'hidden';
+    closeButtonRef.current?.focus({ preventScroll: true });
+
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true });
     };
   }, [isOpen]);
 
@@ -421,11 +416,27 @@ export default function FullFiltersModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="All Filters"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key !== 'Tab') return;
+          const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])');
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last?.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first?.focus();
+          }
+        }}
         className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200"
       >
         {/* Sticky Header */}
@@ -458,6 +469,7 @@ export default function FullFiltersModal({
 
             <button
               type="button"
+              ref={closeButtonRef}
               onClick={onClose}
               aria-label="Close modal"
               className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition cursor-pointer"
@@ -567,6 +579,7 @@ export default function FullFiltersModal({
                   <button
                     key={opt.value}
                     type="button"
+                    aria-pressed={isChecked}
                     onClick={() => toggleBhk(opt.value)}
                     className={`py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                       isChecked

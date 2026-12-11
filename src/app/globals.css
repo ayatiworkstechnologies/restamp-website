@@ -77,13 +77,45 @@ button {
   animation: fadeIn 0.2s ease-out both;
 }
 
-@keyframes slideInRight {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
+.navigation-drawer {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, display 0.25s allow-discrete, overlay 0.25s allow-discrete;
 }
 
-.animate-slideInRight {
-  animation: slideInRight 0.25s ease-out both;
+.navigation-drawer[open] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.navigation-drawer::backdrop {
+  background: transparent;
+}
+
+.navigation-drawer-panel {
+  transform: translateX(100%);
+  transition: transform 0.25s ease-out;
+}
+
+.navigation-drawer[open] .navigation-drawer-panel {
+  transform: translateX(0);
+}
+
+@starting-style {
+  .navigation-drawer[open] {
+    opacity: 0;
+  }
+
+  .navigation-drawer[open] .navigation-drawer-panel {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navigation-drawer,
+  .navigation-drawer-panel {
+    transition: none;
+  }
 }
 
 /* Rich Home Page & UI Animations */
@@ -227,6 +259,18 @@ select:focus,
 textarea:focus {
   outline: none;
   box-shadow: none;
+}
+
+#listing-search:focus-visible,
+#detail-search:focus-visible,
+#homepage-search:focus-visible {
+  outline: 2px solid #076aad;
+  outline-offset: -2px;
+}
+
+[data-property-filters] select:focus-visible {
+  outline: 2px solid #087ed9;
+  outline-offset: 2px;
 }
 
 /* ---------- Reva AI assistant ---------- */

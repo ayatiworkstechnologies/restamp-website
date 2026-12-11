@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { usePathname } from 'next/navigation';
 
 /**
@@ -8,12 +8,15 @@ import { usePathname } from 'next/navigation';
  * Sections already on screen at load are shown immediately (no flash).
  * Disabled under prefers-reduced-motion via CSS.
  */
-export function ScrollReveal() {
+export function ScrollReveal({ scope }: { scope?: RefObject<HTMLElement | null> } = {}) {
   const pathname = usePathname();
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
-    const els = Array.from(document.querySelectorAll<HTMLElement>('main section:not([data-reveal])'));
+    const root = scope ? scope.current : document;
+    if (!root) return;
+    const selector = scope ? 'section:not([data-reveal])' : 'main:not([data-local-scroll-reveal]) section:not([data-reveal])';
+    const els = root.querySelectorAll<HTMLElement>(selector);
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
@@ -35,7 +38,7 @@ export function ScrollReveal() {
       }
     }
     return () => io.disconnect();
-  }, [pathname]);
+  }, [pathname, scope]);
 
   return null;
 }

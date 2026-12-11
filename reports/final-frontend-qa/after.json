@@ -1,0 +1,454 @@
+{
+  "matrix": [
+    {
+      "widthLabel": "320x800",
+      "key": "home",
+      "measured": [
+        320,
+        320
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "320x800",
+      "key": "login",
+      "measured": [
+        320,
+        320
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "320x800",
+      "key": "pricing",
+      "measured": [
+        320,
+        320
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "320x800",
+      "key": "listing",
+      "measured": [
+        320,
+        320
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "320x800",
+      "key": "detail",
+      "measured": [
+        320,
+        320
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "360x800",
+      "key": "home",
+      "measured": [
+        360,
+        360
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "360x800",
+      "key": "login",
+      "measured": [
+        360,
+        360
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "360x800",
+      "key": "pricing",
+      "measured": [
+        360,
+        360
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "360x800",
+      "key": "listing",
+      "measured": [
+        360,
+        360
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "360x800",
+      "key": "detail",
+      "measured": [
+        360,
+        360
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "390x844",
+      "key": "home",
+      "measured": [
+        390,
+        390
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "390x844",
+      "key": "login",
+      "measured": [
+        390,
+        390
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "390x844",
+      "key": "pricing",
+      "measured": [
+        390,
+        390
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "390x844",
+      "key": "listing",
+      "measured": [
+        390,
+        390
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "390x844",
+      "key": "detail",
+      "measured": [
+        390,
+        390
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "430x932",
+      "key": "home",
+      "measured": [
+        430,
+        430
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "430x932",
+      "key": "login",
+      "measured": [
+        430,
+        430
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "430x932",
+      "key": "pricing",
+      "measured": [
+        430,
+        430
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "430x932",
+      "key": "listing",
+      "measured": [
+        430,
+        430
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "430x932",
+      "key": "detail",
+      "measured": [
+        430,
+        430
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "768x1024",
+      "key": "home",
+      "measured": [
+        768,
+        768
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "768x1024",
+      "key": "login",
+      "measured": [
+        768,
+        768
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "768x1024",
+      "key": "pricing",
+      "measured": [
+        768,
+        768
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "768x1024",
+      "key": "listing",
+      "measured": [
+        768,
+        768
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "768x1024",
+      "key": "detail",
+      "measured": [
+        768,
+        768
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1024x768",
+      "key": "home",
+      "measured": [
+        1024,
+        1024
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1024x768",
+      "key": "login",
+      "measured": [
+        1024,
+        1024
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1024x768",
+      "key": "pricing",
+      "measured": [
+        1024,
+        1024
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1024x768",
+      "key": "listing",
+      "measured": [
+        1024,
+        1024
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1024x768",
+      "key": "detail",
+      "measured": [
+        1024,
+        1024
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1366x768",
+      "key": "home",
+      "measured": [
+        1366,
+        1366
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1366x768",
+      "key": "login",
+      "measured": [
+        1366,
+        1366
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1366x768",
+      "key": "pricing",
+      "measured": [
+        1366,
+        1366
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1366x768",
+      "key": "listing",
+      "measured": [
+        1366,
+        1366
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1366x768",
+      "key": "detail",
+      "measured": [
+        1366,
+        1366
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1440x900",
+      "key": "home",
+      "measured": [
+        1440,
+        1440
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1440x900",
+      "key": "login",
+      "measured": [
+        1440,
+        1440
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1440x900",
+      "key": "pricing",
+      "measured": [
+        1440,
+        1440
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1440x900",
+      "key": "listing",
+      "measured": [
+        1440,
+        1440
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1440x900",
+      "key": "detail",
+      "measured": [
+        1440,
+        1440
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1920x1080",
+      "key": "home",
+      "measured": [
+        1920,
+        1920
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1920x1080",
+      "key": "login",
+      "measured": [
+        1920,
+        1920
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1920x1080",
+      "key": "pricing",
+      "measured": [
+        1920,
+        1920
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1920x1080",
+      "key": "listing",
+      "measured": [
+        1920,
+        1920
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "1920x1080",
+      "key": "detail",
+      "measured": [
+        1920,
+        1920
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "2560x1440",
+      "key": "home",
+      "measured": [
+        2560,
+        2560
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "2560x1440",
+      "key": "login",
+      "measured": [
+        2560,
+        2560
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "2560x1440",
+      "key": "pricing",
+      "measured": [
+        2560,
+        2560
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "2560x1440",
+      "key": "listing",
+      "measured": [
+        2560,
+        2560
+      ],
+      "console": []
+    },
+    {
+      "widthLabel": "2560x1440",
+      "key": "detail",
+      "measured": [
+        2560,
+        2560
+      ],
+      "console": []
+    }
+  ]
+}

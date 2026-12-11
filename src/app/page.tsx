@@ -73,9 +73,9 @@ export default function HomePage() {
       <Header />
       <main className="bg-[#E6F1FA]">
         {/* Hero Section: art-directed banner.
-            Up to 1440px wide: 1440x600 artwork (600px tall from 768px up; phones scale to fit).
+            Up to 1440px wide: 1440x600 artwork (scales to fit below 1280px).
             Above 1440px: 2048x600 artwork at a fixed 600px height. */}
-        <section className="relative w-full overflow-hidden bg-[#bcd9f2] aspect-[1440/600] md:aspect-auto md:h-[600px]">
+        <section className="relative w-full overflow-hidden bg-[#bcd9f2] aspect-[1440/600] xl:aspect-auto xl:h-[600px]">
           <picture>
             <source media="(min-width: 1441px)" srcSet={heroWideSrcSet} />
             <img {...heroStd} alt={HERO_ALT} className="absolute inset-0 h-full w-full object-cover object-center" />
@@ -256,12 +256,12 @@ export default function HomePage() {
         <section className="container-site pb-20">
           <p className="eyebrow">Find your corner of Chennai</p>
           <h2 className="section-title mt-2 mb-6">Explore popular localities</h2>
-          <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5">
             {chennaiLocalities.map((loc) => (
               <Link
                 href={'/buy?city=Chennai&locality=' + encodeURIComponent(loc.name)}
                 key={loc.name}
-                className="flex items-center gap-4 border border-[#f0f0f0] rounded-2xl p-4 sm:p-5 hover:border-sky-300 hover:shadow-xl hover:shadow-sky-500/10 hover:-translate-y-1.5 transition duration-300 bg-white group min-h-[86px]"
+                className="flex min-w-0 items-center gap-4 border border-[#f0f0f0] rounded-2xl p-4 sm:p-5 hover:border-sky-300 hover:shadow-xl hover:shadow-sky-500/10 hover:-translate-y-1.5 transition duration-300 bg-white group min-h-[86px]"
               >
                 <div className="overflow-hidden rounded-xl h-16 w-16 sm:h-17 sm:w-17 shrink-0">
                   <img
@@ -271,10 +271,10 @@ export default function HomePage() {
                   />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-[15px] sm:text-base font-bold text-slate-900 group-hover:text-[#087ed9] transition-colors duration-200 truncate">
+                  <h3 className="text-[15px] sm:text-base font-bold text-slate-900 group-hover:text-[#087ed9] transition-colors duration-200 [overflow-wrap:anywhere] sm:truncate">
                     {loc.name}
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5 truncate">
+                  <p className="text-xs text-slate-500 mt-0.5 [overflow-wrap:anywhere] sm:truncate">
                     {loc.tag}
                   </p>
                 </div>

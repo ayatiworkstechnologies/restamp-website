@@ -1,0 +1,1740 @@
+[
+  {
+    "label": "768x1024",
+    "groups": {
+      "Buy": {
+        "panel": {
+          "x": 0,
+          "y": 74.04654693603516,
+          "width": 768,
+          "height": 478.5000228881836
+        },
+        "links": [
+          [
+            "Flats & Apartments1, 2, 3 BHK high-rise & gated flats",
+            "/buy?type=Apartments"
+          ],
+          [
+            "Independent House / VillaLuxury villas & private residences",
+            "/buy?type=Villa"
+          ],
+          [
+            "Residential PlotsCMDA / DTCP approved layout plots",
+            "/buy?type=Plots"
+          ],
+          [
+            "Commercial PropertiesRetail showrooms & office spaces",
+            "/buy?type=Commercial"
+          ],
+          [
+            "Land & AcreageAgricultural & investment land parcels",
+            "/buy?type=Land"
+          ],
+          [
+            "Ready to Move",
+            "/buy?status=Ready"
+          ],
+          [
+            "Under Construction",
+            "/buy?status=Ongoing"
+          ],
+          [
+            "New Launch",
+            "/buy?status=New"
+          ],
+          [
+            "Under ₹30 LacBudget & starter homes",
+            "/buy?maxPrice=3000000"
+          ],
+          [
+            "₹30 Lac – ₹50 LacAffordable family homes",
+            "/buy?minPrice=3000000&maxPrice=5000000"
+          ],
+          [
+            "₹50 Lac – ₹1.5 CrMid-segment residences",
+            "/buy?minPrice=5000000&maxPrice=15000000"
+          ],
+          [
+            "Luxury Above ₹1.5 CrPenthouses & sea-facing villas",
+            "/buy?minPrice=15000000"
+          ],
+          [
+            "1 BHK",
+            "/buy?bhk=1"
+          ],
+          [
+            "2 BHK",
+            "/buy?bhk=2"
+          ],
+          [
+            "3 BHK",
+            "/buy?bhk=3"
+          ],
+          [
+            "4+ BHK",
+            "/buy?bhk=4+"
+          ],
+          [
+            "Anna NagarUpscale avenues & metro",
+            "/buy?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & Besant NagarSouth Chennai coastal elegance",
+            "/buy?locality=Adyar"
+          ],
+          [
+            "OMR (IT Corridor)Tech parks & integrated townships",
+            "/buy?locality=OMR"
+          ],
+          [
+            "VelacheryPrime hub & shopping malls",
+            "/buy?locality=Velachery"
+          ],
+          [
+            "ECR Beach RoadLuxury villas & sea breeze",
+            "/buy?locality=ECR"
+          ],
+          [
+            "Porur & T. NagarCentral trade & family hubs",
+            "/buy?locality=Porur"
+          ],
+          [
+            "Explore All Buy Homes",
+            "/buy"
+          ]
+        ],
+        "directX": 268.75
+      },
+      "Rent": {
+        "panel": {
+          "x": 0,
+          "y": 75.4584732055664,
+          "width": 768,
+          "height": 496.5000228881836
+        },
+        "links": [
+          [
+            "1 BHK Flats & CompactsIdeal for singles & bachelors",
+            "/rent?bhk=1"
+          ],
+          [
+            "2 BHK Family ApartmentsMost popular rental format",
+            "/rent?bhk=2"
+          ],
+          [
+            "3 BHK Spacious ResidencesClubhouse & modern amenities",
+            "/rent?bhk=3"
+          ],
+          [
+            "4+ BHK Penthouses & VillasLuxury private homes for rent",
+            "/rent?bhk=4+"
+          ],
+          [
+            "Under ₹25k",
+            "/rent?maxPrice=25000"
+          ],
+          [
+            "₹25k – ₹50k",
+            "/rent?minPrice=25000&maxPrice=50000"
+          ],
+          [
+            "₹50k – ₹1L",
+            "/rent?minPrice=50000&maxPrice=100000"
+          ],
+          [
+            "Above ₹1L",
+            "/rent?minPrice=100000"
+          ],
+          [
+            "Flats & ApartmentsHigh-rise & gated community flats",
+            "/rent?type=Apartments"
+          ],
+          [
+            "Independent Houses & VillasPrivate garden, parking & terrace",
+            "/rent?type=House"
+          ],
+          [
+            "Fully Furnished HomesMove in ready with appliances",
+            "/rent?furnished=FURNISHED"
+          ],
+          [
+            "Semi-Furnished ApartmentsWardrobes & modular kitchen",
+            "/rent?furnished=SEMI_FURNISHED"
+          ],
+          [
+            "Commercial Offices & ShopsRetail spaces, clinics & offices",
+            "/rent?type=Commercial"
+          ],
+          [
+            "OMR Tech CorridorNavalur, Sholinganallur, Thoraipakkam",
+            "/rent?locality=OMR"
+          ],
+          [
+            "Velachery & GuindyMetro hub & easy airport access",
+            "/rent?locality=Velachery"
+          ],
+          [
+            "Anna Nagar & KilpaukPrime educational & residential hub",
+            "/rent?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & ThiruvanmiyurWalk to beach & South Chennai",
+            "/rent?locality=Adyar"
+          ],
+          [
+            "Alwarpet & NungambakkamCentral Chennai high-end living",
+            "/rent?locality=Alwarpet"
+          ],
+          [
+            "Browse Rentals",
+            "/rent"
+          ]
+        ],
+        "directX": 340.875
+      },
+      "Resale": {
+        "panel": {
+          "x": 0,
+          "y": 76,
+          "width": 768,
+          "height": 464.5
+        },
+        "links": [
+          [
+            "1 BHK Resale FlatsAffordable ready-to-move homes",
+            "/resale?bhk=1"
+          ],
+          [
+            "2 BHK Resale ApartmentsMost popular resale format",
+            "/resale?bhk=2"
+          ],
+          [
+            "3 BHK Resale HomesSpacious homes in settled areas",
+            "/resale?bhk=3"
+          ],
+          [
+            "4+ BHK Resale VillasPremium pre-owned residences",
+            "/resale?bhk=4+"
+          ],
+          [
+            "Under ₹50 Lac",
+            "/resale?maxPrice=5000000"
+          ],
+          [
+            "₹50L – ₹1 Cr",
+            "/resale?minPrice=5000000&maxPrice=10000000"
+          ],
+          [
+            "₹1 Cr – ₹2 Cr",
+            "/resale?minPrice=10000000&maxPrice=20000000"
+          ],
+          [
+            "Above ₹2 Cr",
+            "/resale?minPrice=20000000"
+          ],
+          [
+            "Resale ApartmentsEstablished communities",
+            "/resale?type=Apartments"
+          ],
+          [
+            "Independent HousesOwn land, parking & terrace",
+            "/resale?type=House"
+          ],
+          [
+            "Resale VillasPrivate gated villas",
+            "/resale?type=Villa"
+          ],
+          [
+            "Plots & LandApproved resale plots",
+            "/resale?type=Plots"
+          ],
+          [
+            "Commercial ResaleShops & offices",
+            "/resale?type=Commercial"
+          ],
+          [
+            "OMR Tech CorridorNavalur, Sholinganallur, Thoraipakkam",
+            "/resale?locality=OMR"
+          ],
+          [
+            "Velachery & GuindyMetro hub & easy airport access",
+            "/resale?locality=Velachery"
+          ],
+          [
+            "Anna Nagar & KilpaukPrime educational & residential hub",
+            "/resale?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & ThiruvanmiyurWalk to beach & South Chennai",
+            "/resale?locality=Adyar"
+          ],
+          [
+            "Tambaram & ChromepetValue homes with rail connectivity",
+            "/resale?locality=Tambaram"
+          ],
+          [
+            "Browse Resale Homes",
+            "/resale"
+          ]
+        ],
+        "directX": 418.453125
+      }
+    },
+    "reva": {
+      "x": 577.1875,
+      "y": 942,
+      "width": 166.8125,
+      "height": 58
+    }
+  },
+  {
+    "label": "1024x768",
+    "groups": {
+      "Buy": {
+        "panel": {
+          "x": 0,
+          "y": 73.63643646240234,
+          "width": 1024,
+          "height": 478.4999771118164
+        },
+        "links": [
+          [
+            "Flats & Apartments1, 2, 3 BHK high-rise & gated flats",
+            "/buy?type=Apartments"
+          ],
+          [
+            "Independent House / VillaLuxury villas & private residences",
+            "/buy?type=Villa"
+          ],
+          [
+            "Residential PlotsCMDA / DTCP approved layout plots",
+            "/buy?type=Plots"
+          ],
+          [
+            "Commercial PropertiesRetail showrooms & office spaces",
+            "/buy?type=Commercial"
+          ],
+          [
+            "Land & AcreageAgricultural & investment land parcels",
+            "/buy?type=Land"
+          ],
+          [
+            "Ready to Move",
+            "/buy?status=Ready"
+          ],
+          [
+            "Under Construction",
+            "/buy?status=Ongoing"
+          ],
+          [
+            "New Launch",
+            "/buy?status=New"
+          ],
+          [
+            "Under ₹30 LacBudget & starter homes",
+            "/buy?maxPrice=3000000"
+          ],
+          [
+            "₹30 Lac – ₹50 LacAffordable family homes",
+            "/buy?minPrice=3000000&maxPrice=5000000"
+          ],
+          [
+            "₹50 Lac – ₹1.5 CrMid-segment residences",
+            "/buy?minPrice=5000000&maxPrice=15000000"
+          ],
+          [
+            "Luxury Above ₹1.5 CrPenthouses & sea-facing villas",
+            "/buy?minPrice=15000000"
+          ],
+          [
+            "1 BHK",
+            "/buy?bhk=1"
+          ],
+          [
+            "2 BHK",
+            "/buy?bhk=2"
+          ],
+          [
+            "3 BHK",
+            "/buy?bhk=3"
+          ],
+          [
+            "4+ BHK",
+            "/buy?bhk=4+"
+          ],
+          [
+            "Anna NagarUpscale avenues & metro",
+            "/buy?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & Besant NagarSouth Chennai coastal elegance",
+            "/buy?locality=Adyar"
+          ],
+          [
+            "OMR (IT Corridor)Tech parks & integrated townships",
+            "/buy?locality=OMR"
+          ],
+          [
+            "VelacheryPrime hub & shopping malls",
+            "/buy?locality=Velachery"
+          ],
+          [
+            "ECR Beach RoadLuxury villas & sea breeze",
+            "/buy?locality=ECR"
+          ],
+          [
+            "Porur & T. NagarCentral trade & family hubs",
+            "/buy?locality=Porur"
+          ],
+          [
+            "Explore All Buy Homes",
+            "/buy"
+          ]
+        ],
+        "directX": 390.75
+      },
+      "Rent": {
+        "panel": {
+          "x": 0,
+          "y": 74.95623016357422,
+          "width": 1024,
+          "height": 399.50000762939453
+        },
+        "links": [
+          [
+            "1 BHK Flats & CompactsIdeal for singles & bachelors",
+            "/rent?bhk=1"
+          ],
+          [
+            "2 BHK Family ApartmentsMost popular rental format",
+            "/rent?bhk=2"
+          ],
+          [
+            "3 BHK Spacious ResidencesClubhouse & modern amenities",
+            "/rent?bhk=3"
+          ],
+          [
+            "4+ BHK Penthouses & VillasLuxury private homes for rent",
+            "/rent?bhk=4+"
+          ],
+          [
+            "Under ₹25k",
+            "/rent?maxPrice=25000"
+          ],
+          [
+            "₹25k – ₹50k",
+            "/rent?minPrice=25000&maxPrice=50000"
+          ],
+          [
+            "₹50k – ₹1L",
+            "/rent?minPrice=50000&maxPrice=100000"
+          ],
+          [
+            "Above ₹1L",
+            "/rent?minPrice=100000"
+          ],
+          [
+            "Flats & ApartmentsHigh-rise & gated community flats",
+            "/rent?type=Apartments"
+          ],
+          [
+            "Independent Houses & VillasPrivate garden, parking & terrace",
+            "/rent?type=House"
+          ],
+          [
+            "Fully Furnished HomesMove in ready with appliances",
+            "/rent?furnished=FURNISHED"
+          ],
+          [
+            "Semi-Furnished ApartmentsWardrobes & modular kitchen",
+            "/rent?furnished=SEMI_FURNISHED"
+          ],
+          [
+            "Commercial Offices & ShopsRetail spaces, clinics & offices",
+            "/rent?type=Commercial"
+          ],
+          [
+            "OMR Tech CorridorNavalur, Sholinganallur, Thoraipakkam",
+            "/rent?locality=OMR"
+          ],
+          [
+            "Velachery & GuindyMetro hub & easy airport access",
+            "/rent?locality=Velachery"
+          ],
+          [
+            "Anna Nagar & KilpaukPrime educational & residential hub",
+            "/rent?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & ThiruvanmiyurWalk to beach & South Chennai",
+            "/rent?locality=Adyar"
+          ],
+          [
+            "Alwarpet & NungambakkamCentral Chennai high-end living",
+            "/rent?locality=Alwarpet"
+          ],
+          [
+            "Browse Rentals",
+            "/rent"
+          ]
+        ],
+        "directX": 468.875
+      },
+      "Resale": {
+        "panel": {
+          "x": 0,
+          "y": 75.45875549316406,
+          "width": 1024,
+          "height": 399.49998474121094
+        },
+        "links": [
+          [
+            "1 BHK Resale FlatsAffordable ready-to-move homes",
+            "/resale?bhk=1"
+          ],
+          [
+            "2 BHK Resale ApartmentsMost popular resale format",
+            "/resale?bhk=2"
+          ],
+          [
+            "3 BHK Resale HomesSpacious homes in settled areas",
+            "/resale?bhk=3"
+          ],
+          [
+            "4+ BHK Resale VillasPremium pre-owned residences",
+            "/resale?bhk=4+"
+          ],
+          [
+            "Under ₹50 Lac",
+            "/resale?maxPrice=5000000"
+          ],
+          [
+            "₹50L – ₹1 Cr",
+            "/resale?minPrice=5000000&maxPrice=10000000"
+          ],
+          [
+            "₹1 Cr – ₹2 Cr",
+            "/resale?minPrice=10000000&maxPrice=20000000"
+          ],
+          [
+            "Above ₹2 Cr",
+            "/resale?minPrice=20000000"
+          ],
+          [
+            "Resale ApartmentsEstablished communities",
+            "/resale?type=Apartments"
+          ],
+          [
+            "Independent HousesOwn land, parking & terrace",
+            "/resale?type=House"
+          ],
+          [
+            "Resale VillasPrivate gated villas",
+            "/resale?type=Villa"
+          ],
+          [
+            "Plots & LandApproved resale plots",
+            "/resale?type=Plots"
+          ],
+          [
+            "Commercial ResaleShops & offices",
+            "/resale?type=Commercial"
+          ],
+          [
+            "OMR Tech CorridorNavalur, Sholinganallur, Thoraipakkam",
+            "/resale?locality=OMR"
+          ],
+          [
+            "Velachery & GuindyMetro hub & easy airport access",
+            "/resale?locality=Velachery"
+          ],
+          [
+            "Anna Nagar & KilpaukPrime educational & residential hub",
+            "/resale?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & ThiruvanmiyurWalk to beach & South Chennai",
+            "/resale?locality=Adyar"
+          ],
+          [
+            "Tambaram & ChromepetValue homes with rail connectivity",
+            "/resale?locality=Tambaram"
+          ],
+          [
+            "Browse Resale Homes",
+            "/resale"
+          ]
+        ],
+        "directX": 552.453125
+      }
+    },
+    "reva": {
+      "x": 833.1875,
+      "y": 686,
+      "width": 166.8125,
+      "height": 58
+    }
+  },
+  {
+    "label": "1366x768",
+    "groups": {
+      "Buy": {
+        "panel": {
+          "x": 93,
+          "y": 75.45782470703125,
+          "width": 1180,
+          "height": 446
+        },
+        "links": [
+          [
+            "Flats & Apartments1, 2, 3 BHK high-rise & gated flats",
+            "/buy?type=Apartments"
+          ],
+          [
+            "Independent House / VillaLuxury villas & private residences",
+            "/buy?type=Villa"
+          ],
+          [
+            "Residential PlotsCMDA / DTCP approved layout plots",
+            "/buy?type=Plots"
+          ],
+          [
+            "Commercial PropertiesRetail showrooms & office spaces",
+            "/buy?type=Commercial"
+          ],
+          [
+            "Land & AcreageAgricultural & investment land parcels",
+            "/buy?type=Land"
+          ],
+          [
+            "Ready to Move",
+            "/buy?status=Ready"
+          ],
+          [
+            "Under Construction",
+            "/buy?status=Ongoing"
+          ],
+          [
+            "New Launch",
+            "/buy?status=New"
+          ],
+          [
+            "Under ₹30 LacBudget & starter homes",
+            "/buy?maxPrice=3000000"
+          ],
+          [
+            "₹30 Lac – ₹50 LacAffordable family homes",
+            "/buy?minPrice=3000000&maxPrice=5000000"
+          ],
+          [
+            "₹50 Lac – ₹1.5 CrMid-segment residences",
+            "/buy?minPrice=5000000&maxPrice=15000000"
+          ],
+          [
+            "Luxury Above ₹1.5 CrPenthouses & sea-facing villas",
+            "/buy?minPrice=15000000"
+          ],
+          [
+            "1 BHK",
+            "/buy?bhk=1"
+          ],
+          [
+            "2 BHK",
+            "/buy?bhk=2"
+          ],
+          [
+            "3 BHK",
+            "/buy?bhk=3"
+          ],
+          [
+            "4+ BHK",
+            "/buy?bhk=4+"
+          ],
+          [
+            "Anna NagarUpscale avenues & metro",
+            "/buy?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & Besant NagarSouth Chennai coastal elegance",
+            "/buy?locality=Adyar"
+          ],
+          [
+            "OMR (IT Corridor)Tech parks & integrated townships",
+            "/buy?locality=OMR"
+          ],
+          [
+            "VelacheryPrime hub & shopping malls",
+            "/buy?locality=Velachery"
+          ],
+          [
+            "ECR Beach RoadLuxury villas & sea breeze",
+            "/buy?locality=ECR"
+          ],
+          [
+            "Porur & T. NagarCentral trade & family hubs",
+            "/buy?locality=Porur"
+          ],
+          [
+            "Explore All Buy Homes",
+            "/buy"
+          ]
+        ],
+        "directX": 561.75
+      },
+      "Rent": {
+        "panel": {
+          "x": 93,
+          "y": 76,
+          "width": 1180,
+          "height": 399.5
+        },
+        "links": [
+          [
+            "1 BHK Flats & CompactsIdeal for singles & bachelors",
+            "/rent?bhk=1"
+          ],
+          [
+            "2 BHK Family ApartmentsMost popular rental format",
+            "/rent?bhk=2"
+          ],
+          [
+            "3 BHK Spacious ResidencesClubhouse & modern amenities",
+            "/rent?bhk=3"
+          ],
+          [
+            "4+ BHK Penthouses & VillasLuxury private homes for rent",
+            "/rent?bhk=4+"
+          ],
+          [
+            "Under ₹25k",
+            "/rent?maxPrice=25000"
+          ],
+          [
+            "₹25k – ₹50k",
+            "/rent?minPrice=25000&maxPrice=50000"
+          ],
+          [
+            "₹50k – ₹1L",
+            "/rent?minPrice=50000&maxPrice=100000"
+          ],
+          [
+            "Above ₹1L",
+            "/rent?minPrice=100000"
+          ],
+          [
+            "Flats & ApartmentsHigh-rise & gated community flats",
+            "/rent?type=Apartments"
+          ],
+          [
+            "Independent Houses & VillasPrivate garden, parking & terrace",
+            "/rent?type=House"
+          ],
+          [
+            "Fully Furnished HomesMove in ready with appliances",
+            "/rent?furnished=FURNISHED"
+          ],
+          [
+            "Semi-Furnished ApartmentsWardrobes & modular kitchen",
+            "/rent?furnished=SEMI_FURNISHED"
+          ],
+          [
+            "Commercial Offices & ShopsRetail spaces, clinics & offices",
+            "/rent?type=Commercial"
+          ],
+          [
+            "OMR Tech CorridorNavalur, Sholinganallur, Thoraipakkam",
+            "/rent?locality=OMR"
+          ],
+          [
+            "Velachery & GuindyMetro hub & easy airport access",
+            "/rent?locality=Velachery"
+          ],
+          [
+            "Anna Nagar & KilpaukPrime educational & residential hub",
+            "/rent?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & ThiruvanmiyurWalk to beach & South Chennai",
+            "/rent?locality=Adyar"
+          ],
+          [
+            "Alwarpet & NungambakkamCentral Chennai high-end living",
+            "/rent?locality=Alwarpet"
+          ],
+          [
+            "Browse Rentals",
+            "/rent"
+          ]
+        ],
+        "directX": 639.875
+      },
+      "Resale": {
+        "panel": {
+          "x": 93,
+          "y": 76,
+          "width": 1180,
+          "height": 399.5
+        },
+        "links": [
+          [
+            "1 BHK Resale FlatsAffordable ready-to-move homes",
+            "/resale?bhk=1"
+          ],
+          [
+            "2 BHK Resale ApartmentsMost popular resale format",
+            "/resale?bhk=2"
+          ],
+          [
+            "3 BHK Resale HomesSpacious homes in settled areas",
+            "/resale?bhk=3"
+          ],
+          [
+            "4+ BHK Resale VillasPremium pre-owned residences",
+            "/resale?bhk=4+"
+          ],
+          [
+            "Under ₹50 Lac",
+            "/resale?maxPrice=5000000"
+          ],
+          [
+            "₹50L – ₹1 Cr",
+            "/resale?minPrice=5000000&maxPrice=10000000"
+          ],
+          [
+            "₹1 Cr – ₹2 Cr",
+            "/resale?minPrice=10000000&maxPrice=20000000"
+          ],
+          [
+            "Above ₹2 Cr",
+            "/resale?minPrice=20000000"
+          ],
+          [
+            "Resale ApartmentsEstablished communities",
+            "/resale?type=Apartments"
+          ],
+          [
+            "Independent HousesOwn land, parking & terrace",
+            "/resale?type=House"
+          ],
+          [
+            "Resale VillasPrivate gated villas",
+            "/resale?type=Villa"
+          ],
+          [
+            "Plots & LandApproved resale plots",
+            "/resale?type=Plots"
+          ],
+          [
+            "Commercial ResaleShops & offices",
+            "/resale?type=Commercial"
+          ],
+          [
+            "OMR Tech CorridorNavalur, Sholinganallur, Thoraipakkam",
+            "/resale?locality=OMR"
+          ],
+          [
+            "Velachery & GuindyMetro hub & easy airport access",
+            "/resale?locality=Velachery"
+          ],
+          [
+            "Anna Nagar & KilpaukPrime educational & residential hub",
+            "/resale?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & ThiruvanmiyurWalk to beach & South Chennai",
+            "/resale?locality=Adyar"
+          ],
+          [
+            "Tambaram & ChromepetValue homes with rail connectivity",
+            "/resale?locality=Tambaram"
+          ],
+          [
+            "Browse Resale Homes",
+            "/resale"
+          ]
+        ],
+        "directX": 723.453125
+      }
+    },
+    "reva": {
+      "x": 1175.1875,
+      "y": 686,
+      "width": 166.8125,
+      "height": 58
+    }
+  },
+  {
+    "label": "1440x900",
+    "groups": {
+      "Buy": {
+        "panel": {
+          "x": 130,
+          "y": 75.45987701416016,
+          "width": 1180,
+          "height": 446.0000228881836
+        },
+        "links": [
+          [
+            "Flats & Apartments1, 2, 3 BHK high-rise & gated flats",
+            "/buy?type=Apartments"
+          ],
+          [
+            "Independent House / VillaLuxury villas & private residences",
+            "/buy?type=Villa"
+          ],
+          [
+            "Residential PlotsCMDA / DTCP approved layout plots",
+            "/buy?type=Plots"
+          ],
+          [
+            "Commercial PropertiesRetail showrooms & office spaces",
+            "/buy?type=Commercial"
+          ],
+          [
+            "Land & AcreageAgricultural & investment land parcels",
+            "/buy?type=Land"
+          ],
+          [
+            "Ready to Move",
+            "/buy?status=Ready"
+          ],
+          [
+            "Under Construction",
+            "/buy?status=Ongoing"
+          ],
+          [
+            "New Launch",
+            "/buy?status=New"
+          ],
+          [
+            "Under ₹30 LacBudget & starter homes",
+            "/buy?maxPrice=3000000"
+          ],
+          [
+            "₹30 Lac – ₹50 LacAffordable family homes",
+            "/buy?minPrice=3000000&maxPrice=5000000"
+          ],
+          [
+            "₹50 Lac – ₹1.5 CrMid-segment residences",
+            "/buy?minPrice=5000000&maxPrice=15000000"
+          ],
+          [
+            "Luxury Above ₹1.5 CrPenthouses & sea-facing villas",
+            "/buy?minPrice=15000000"
+          ],
+          [
+            "1 BHK",
+            "/buy?bhk=1"
+          ],
+          [
+            "2 BHK",
+            "/buy?bhk=2"
+          ],
+          [
+            "3 BHK",
+            "/buy?bhk=3"
+          ],
+          [
+            "4+ BHK",
+            "/buy?bhk=4+"
+          ],
+          [
+            "Anna NagarUpscale avenues & metro",
+            "/buy?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & Besant NagarSouth Chennai coastal elegance",
+            "/buy?locality=Adyar"
+          ],
+          [
+            "OMR (IT Corridor)Tech parks & integrated townships",
+            "/buy?locality=OMR"
+          ],
+          [
+            "VelacheryPrime hub & shopping malls",
+            "/buy?locality=Velachery"
+          ],
+          [
+            "ECR Beach RoadLuxury villas & sea breeze",
+            "/buy?locality=ECR"
+          ],
+          [
+            "Porur & T. NagarCentral trade & family hubs",
+            "/buy?locality=Porur"
+          ],
+          [
+            "Explore All Buy Homes",
+            "/buy"
+          ]
+        ],
+        "directX": 598.75
+      },
+      "Rent": {
+        "panel": {
+          "x": 130,
+          "y": 75.45938110351562,
+          "width": 1180,
+          "height": 399.5
+        },
+        "links": [
+          [
+            "1 BHK Flats & CompactsIdeal for singles & bachelors",
+            "/rent?bhk=1"
+          ],
+          [
+            "2 BHK Family ApartmentsMost popular rental format",
+            "/rent?bhk=2"
+          ],
+          [
+            "3 BHK Spacious ResidencesClubhouse & modern amenities",
+            "/rent?bhk=3"
+          ],
+          [
+            "4+ BHK Penthouses & VillasLuxury private homes for rent",
+            "/rent?bhk=4+"
+          ],
+          [
+            "Under ₹25k",
+            "/rent?maxPrice=25000"
+          ],
+          [
+            "₹25k – ₹50k",
+            "/rent?minPrice=25000&maxPrice=50000"
+          ],
+          [
+            "₹50k – ₹1L",
+            "/rent?minPrice=50000&maxPrice=100000"
+          ],
+          [
+            "Above ₹1L",
+            "/rent?minPrice=100000"
+          ],
+          [
+            "Flats & ApartmentsHigh-rise & gated community flats",
+            "/rent?type=Apartments"
+          ],
+          [
+            "Independent Houses & VillasPrivate garden, parking & terrace",
+            "/rent?type=House"
+          ],
+          [
+            "Fully Furnished HomesMove in ready with appliances",
+            "/rent?furnished=FURNISHED"
+          ],
+          [
+            "Semi-Furnished ApartmentsWardrobes & modular kitchen",
+            "/rent?furnished=SEMI_FURNISHED"
+          ],
+          [
+            "Commercial Offices & ShopsRetail spaces, clinics & offices",
+            "/rent?type=Commercial"
+          ],
+          [
+            "OMR Tech CorridorNavalur, Sholinganallur, Thoraipakkam",
+            "/rent?locality=OMR"
+          ],
+          [
+            "Velachery & GuindyMetro hub & easy airport access",
+            "/rent?locality=Velachery"
+          ],
+          [
+            "Anna Nagar & KilpaukPrime educational & residential hub",
+            "/rent?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & ThiruvanmiyurWalk to beach & South Chennai",
+            "/rent?locality=Adyar"
+          ],
+          [
+            "Alwarpet & NungambakkamCentral Chennai high-end living",
+            "/rent?locality=Alwarpet"
+          ],
+          [
+            "Browse Rentals",
+            "/rent"
+          ]
+        ],
+        "directX": 676.875
+      },
+      "Resale": {
+        "panel": {
+          "x": 130,
+          "y": 75.46080780029297,
+          "width": 1180,
+          "height": 399.50000762939453
+        },
+        "links": [
+          [
+            "1 BHK Resale FlatsAffordable ready-to-move homes",
+            "/resale?bhk=1"
+          ],
+          [
+            "2 BHK Resale ApartmentsMost popular resale format",
+            "/resale?bhk=2"
+          ],
+          [
+            "3 BHK Resale HomesSpacious homes in settled areas",
+            "/resale?bhk=3"
+          ],
+          [
+            "4+ BHK Resale VillasPremium pre-owned residences",
+            "/resale?bhk=4+"
+          ],
+          [
+            "Under ₹50 Lac",
+            "/resale?maxPrice=5000000"
+          ],
+          [
+            "₹50L – ₹1 Cr",
+            "/resale?minPrice=5000000&maxPrice=10000000"
+          ],
+          [
+            "₹1 Cr – ₹2 Cr",
+            "/resale?minPrice=10000000&maxPrice=20000000"
+          ],
+          [
+            "Above ₹2 Cr",
+            "/resale?minPrice=20000000"
+          ],
+          [
+            "Resale ApartmentsEstablished communities",
+            "/resale?type=Apartments"
+          ],
+          [
+            "Independent HousesOwn land, parking & terrace",
+            "/resale?type=House"
+          ],
+          [
+            "Resale VillasPrivate gated villas",
+            "/resale?type=Villa"
+          ],
+          [
+            "Plots & LandApproved resale plots",
+            "/resale?type=Plots"
+          ],
+          [
+            "Commercial ResaleShops & offices",
+            "/resale?type=Commercial"
+          ],
+          [
+            "OMR Tech CorridorNavalur, Sholinganallur, Thoraipakkam",
+            "/resale?locality=OMR"
+          ],
+          [
+            "Velachery & GuindyMetro hub & easy airport access",
+            "/resale?locality=Velachery"
+          ],
+          [
+            "Anna Nagar & KilpaukPrime educational & residential hub",
+            "/resale?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & ThiruvanmiyurWalk to beach & South Chennai",
+            "/resale?locality=Adyar"
+          ],
+          [
+            "Tambaram & ChromepetValue homes with rail connectivity",
+            "/resale?locality=Tambaram"
+          ],
+          [
+            "Browse Resale Homes",
+            "/resale"
+          ]
+        ],
+        "directX": 760.453125
+      }
+    },
+    "reva": {
+      "x": 1249.1875,
+      "y": 818,
+      "width": 166.8125,
+      "height": 58
+    }
+  },
+  {
+    "label": "1920x1080",
+    "groups": {
+      "Buy": {
+        "panel": {
+          "x": 370,
+          "y": 74.48665618896484,
+          "width": 1180,
+          "height": 445.9999771118164
+        },
+        "links": [
+          [
+            "Flats & Apartments1, 2, 3 BHK high-rise & gated flats",
+            "/buy?type=Apartments"
+          ],
+          [
+            "Independent House / VillaLuxury villas & private residences",
+            "/buy?type=Villa"
+          ],
+          [
+            "Residential PlotsCMDA / DTCP approved layout plots",
+            "/buy?type=Plots"
+          ],
+          [
+            "Commercial PropertiesRetail showrooms & office spaces",
+            "/buy?type=Commercial"
+          ],
+          [
+            "Land & AcreageAgricultural & investment land parcels",
+            "/buy?type=Land"
+          ],
+          [
+            "Ready to Move",
+            "/buy?status=Ready"
+          ],
+          [
+            "Under Construction",
+            "/buy?status=Ongoing"
+          ],
+          [
+            "New Launch",
+            "/buy?status=New"
+          ],
+          [
+            "Under ₹30 LacBudget & starter homes",
+            "/buy?maxPrice=3000000"
+          ],
+          [
+            "₹30 Lac – ₹50 LacAffordable family homes",
+            "/buy?minPrice=3000000&maxPrice=5000000"
+          ],
+          [
+            "₹50 Lac – ₹1.5 CrMid-segment residences",
+            "/buy?minPrice=5000000&maxPrice=15000000"
+          ],
+          [
+            "Luxury Above ₹1.5 CrPenthouses & sea-facing villas",
+            "/buy?minPrice=15000000"
+          ],
+          [
+            "1 BHK",
+            "/buy?bhk=1"
+          ],
+          [
+            "2 BHK",
+            "/buy?bhk=2"
+          ],
+          [
+            "3 BHK",
+            "/buy?bhk=3"
+          ],
+          [
+            "4+ BHK",
+            "/buy?bhk=4+"
+          ],
+          [
+            "Anna NagarUpscale avenues & metro",
+            "/buy?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & Besant NagarSouth Chennai coastal elegance",
+            "/buy?locality=Adyar"
+          ],
+          [
+            "OMR (IT Corridor)Tech parks & integrated townships",
+            "/buy?locality=OMR"
+          ],
+          [
+            "VelacheryPrime hub & shopping malls",
+            "/buy?locality=Velachery"
+          ],
+          [
+            "ECR Beach RoadLuxury villas & sea breeze",
+            "/buy?locality=ECR"
+          ],
+          [
+            "Porur & T. NagarCentral trade & family hubs",
+            "/buy?locality=Porur"
+          ],
+          [
+            "Explore All Buy Homes",
+            "/buy"
+          ]
+        ],
+        "directX": 838.75
+      },
+      "Rent": {
+        "panel": {
+          "x": 370,
+          "y": 76,
+          "width": 1180,
+          "height": 399.5
+        },
+        "links": [
+          [
+            "1 BHK Flats & CompactsIdeal for singles & bachelors",
+            "/rent?bhk=1"
+          ],
+          [
+            "2 BHK Family ApartmentsMost popular rental format",
+            "/rent?bhk=2"
+          ],
+          [
+            "3 BHK Spacious ResidencesClubhouse & modern amenities",
+            "/rent?bhk=3"
+          ],
+          [
+            "4+ BHK Penthouses & VillasLuxury private homes for rent",
+            "/rent?bhk=4+"
+          ],
+          [
+            "Under ₹25k",
+            "/rent?maxPrice=25000"
+          ],
+          [
+            "₹25k – ₹50k",
+            "/rent?minPrice=25000&maxPrice=50000"
+          ],
+          [
+            "₹50k – ₹1L",
+            "/rent?minPrice=50000&maxPrice=100000"
+          ],
+          [
+            "Above ₹1L",
+            "/rent?minPrice=100000"
+          ],
+          [
+            "Flats & ApartmentsHigh-rise & gated community flats",
+            "/rent?type=Apartments"
+          ],
+          [
+            "Independent Houses & VillasPrivate garden, parking & terrace",
+            "/rent?type=House"
+          ],
+          [
+            "Fully Furnished HomesMove in ready with appliances",
+            "/rent?furnished=FURNISHED"
+          ],
+          [
+            "Semi-Furnished ApartmentsWardrobes & modular kitchen",
+            "/rent?furnished=SEMI_FURNISHED"
+          ],
+          [
+            "Commercial Offices & ShopsRetail spaces, clinics & offices",
+            "/rent?type=Commercial"
+          ],
+          [
+            "OMR Tech CorridorNavalur, Sholinganallur, Thoraipakkam",
+            "/rent?locality=OMR"
+          ],
+          [
+            "Velachery & GuindyMetro hub & easy airport access",
+            "/rent?locality=Velachery"
+          ],
+          [
+            "Anna Nagar & KilpaukPrime educational & residential hub",
+            "/rent?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & ThiruvanmiyurWalk to beach & South Chennai",
+            "/rent?locality=Adyar"
+          ],
+          [
+            "Alwarpet & NungambakkamCentral Chennai high-end living",
+            "/rent?locality=Alwarpet"
+          ],
+          [
+            "Browse Rentals",
+            "/rent"
+          ]
+        ],
+        "directX": 916.875
+      },
+      "Resale": {
+        "panel": {
+          "x": 370,
+          "y": 76,
+          "width": 1180,
+          "height": 399.5
+        },
+        "links": [
+          [
+            "1 BHK Resale FlatsAffordable ready-to-move homes",
+            "/resale?bhk=1"
+          ],
+          [
+            "2 BHK Resale ApartmentsMost popular resale format",
+            "/resale?bhk=2"
+          ],
+          [
+            "3 BHK Resale HomesSpacious homes in settled areas",
+            "/resale?bhk=3"
+          ],
+          [
+            "4+ BHK Resale VillasPremium pre-owned residences",
+            "/resale?bhk=4+"
+          ],
+          [
+            "Under ₹50 Lac",
+            "/resale?maxPrice=5000000"
+          ],
+          [
+            "₹50L – ₹1 Cr",
+            "/resale?minPrice=5000000&maxPrice=10000000"
+          ],
+          [
+            "₹1 Cr – ₹2 Cr",
+            "/resale?minPrice=10000000&maxPrice=20000000"
+          ],
+          [
+            "Above ₹2 Cr",
+            "/resale?minPrice=20000000"
+          ],
+          [
+            "Resale ApartmentsEstablished communities",
+            "/resale?type=Apartments"
+          ],
+          [
+            "Independent HousesOwn land, parking & terrace",
+            "/resale?type=House"
+          ],
+          [
+            "Resale VillasPrivate gated villas",
+            "/resale?type=Villa"
+          ],
+          [
+            "Plots & LandApproved resale plots",
+            "/resale?type=Plots"
+          ],
+          [
+            "Commercial ResaleShops & offices",
+            "/resale?type=Commercial"
+          ],
+          [
+            "OMR Tech CorridorNavalur, Sholinganallur, Thoraipakkam",
+            "/resale?locality=OMR"
+          ],
+          [
+            "Velachery & GuindyMetro hub & easy airport access",
+            "/resale?locality=Velachery"
+          ],
+          [
+            "Anna Nagar & KilpaukPrime educational & residential hub",
+            "/resale?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & ThiruvanmiyurWalk to beach & South Chennai",
+            "/resale?locality=Adyar"
+          ],
+          [
+            "Tambaram & ChromepetValue homes with rail connectivity",
+            "/resale?locality=Tambaram"
+          ],
+          [
+            "Browse Resale Homes",
+            "/resale"
+          ]
+        ],
+        "directX": 1000.453125
+      }
+    },
+    "reva": {
+      "x": 1729.1875,
+      "y": 998,
+      "width": 166.8125,
+      "height": 58
+    }
+  },
+  {
+    "label": "2560x1440",
+    "groups": {
+      "Buy": {
+        "panel": {
+          "x": 690,
+          "y": 75.4583511352539,
+          "width": 1180,
+          "height": 446.0000228881836
+        },
+        "links": [
+          [
+            "Flats & Apartments1, 2, 3 BHK high-rise & gated flats",
+            "/buy?type=Apartments"
+          ],
+          [
+            "Independent House / VillaLuxury villas & private residences",
+            "/buy?type=Villa"
+          ],
+          [
+            "Residential PlotsCMDA / DTCP approved layout plots",
+            "/buy?type=Plots"
+          ],
+          [
+            "Commercial PropertiesRetail showrooms & office spaces",
+            "/buy?type=Commercial"
+          ],
+          [
+            "Land & AcreageAgricultural & investment land parcels",
+            "/buy?type=Land"
+          ],
+          [
+            "Ready to Move",
+            "/buy?status=Ready"
+          ],
+          [
+            "Under Construction",
+            "/buy?status=Ongoing"
+          ],
+          [
+            "New Launch",
+            "/buy?status=New"
+          ],
+          [
+            "Under ₹30 LacBudget & starter homes",
+            "/buy?maxPrice=3000000"
+          ],
+          [
+            "₹30 Lac – ₹50 LacAffordable family homes",
+            "/buy?minPrice=3000000&maxPrice=5000000"
+          ],
+          [
+            "₹50 Lac – ₹1.5 CrMid-segment residences",
+            "/buy?minPrice=5000000&maxPrice=15000000"
+          ],
+          [
+            "Luxury Above ₹1.5 CrPenthouses & sea-facing villas",
+            "/buy?minPrice=15000000"
+          ],
+          [
+            "1 BHK",
+            "/buy?bhk=1"
+          ],
+          [
+            "2 BHK",
+            "/buy?bhk=2"
+          ],
+          [
+            "3 BHK",
+            "/buy?bhk=3"
+          ],
+          [
+            "4+ BHK",
+            "/buy?bhk=4+"
+          ],
+          [
+            "Anna NagarUpscale avenues & metro",
+            "/buy?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & Besant NagarSouth Chennai coastal elegance",
+            "/buy?locality=Adyar"
+          ],
+          [
+            "OMR (IT Corridor)Tech parks & integrated townships",
+            "/buy?locality=OMR"
+          ],
+          [
+            "VelacheryPrime hub & shopping malls",
+            "/buy?locality=Velachery"
+          ],
+          [
+            "ECR Beach RoadLuxury villas & sea breeze",
+            "/buy?locality=ECR"
+          ],
+          [
+            "Porur & T. NagarCentral trade & family hubs",
+            "/buy?locality=Porur"
+          ],
+          [
+            "Explore All Buy Homes",
+            "/buy"
+          ]
+        ],
+        "directX": 1158.75
+      },
+      "Rent": {
+        "panel": {
+          "x": 690,
+          "y": 76,
+          "width": 1180,
+          "height": 399.5
+        },
+        "links": [
+          [
+            "1 BHK Flats & CompactsIdeal for singles & bachelors",
+            "/rent?bhk=1"
+          ],
+          [
+            "2 BHK Family ApartmentsMost popular rental format",
+            "/rent?bhk=2"
+          ],
+          [
+            "3 BHK Spacious ResidencesClubhouse & modern amenities",
+            "/rent?bhk=3"
+          ],
+          [
+            "4+ BHK Penthouses & VillasLuxury private homes for rent",
+            "/rent?bhk=4+"
+          ],
+          [
+            "Under ₹25k",
+            "/rent?maxPrice=25000"
+          ],
+          [
+            "₹25k – ₹50k",
+            "/rent?minPrice=25000&maxPrice=50000"
+          ],
+          [
+            "₹50k – ₹1L",
+            "/rent?minPrice=50000&maxPrice=100000"
+          ],
+          [
+            "Above ₹1L",
+            "/rent?minPrice=100000"
+          ],
+          [
+            "Flats & ApartmentsHigh-rise & gated community flats",
+            "/rent?type=Apartments"
+          ],
+          [
+            "Independent Houses & VillasPrivate garden, parking & terrace",
+            "/rent?type=House"
+          ],
+          [
+            "Fully Furnished HomesMove in ready with appliances",
+            "/rent?furnished=FURNISHED"
+          ],
+          [
+            "Semi-Furnished ApartmentsWardrobes & modular kitchen",
+            "/rent?furnished=SEMI_FURNISHED"
+          ],
+          [
+            "Commercial Offices & ShopsRetail spaces, clinics & offices",
+            "/rent?type=Commercial"
+          ],
+          [
+            "OMR Tech CorridorNavalur, Sholinganallur, Thoraipakkam",
+            "/rent?locality=OMR"
+          ],
+          [
+            "Velachery & GuindyMetro hub & easy airport access",
+            "/rent?locality=Velachery"
+          ],
+          [
+            "Anna Nagar & KilpaukPrime educational & residential hub",
+            "/rent?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & ThiruvanmiyurWalk to beach & South Chennai",
+            "/rent?locality=Adyar"
+          ],
+          [
+            "Alwarpet & NungambakkamCentral Chennai high-end living",
+            "/rent?locality=Alwarpet"
+          ],
+          [
+            "Browse Rentals",
+            "/rent"
+          ]
+        ],
+        "directX": 1236.875
+      },
+      "Resale": {
+        "panel": {
+          "x": 690,
+          "y": 76,
+          "width": 1180,
+          "height": 399.5
+        },
+        "links": [
+          [
+            "1 BHK Resale FlatsAffordable ready-to-move homes",
+            "/resale?bhk=1"
+          ],
+          [
+            "2 BHK Resale ApartmentsMost popular resale format",
+            "/resale?bhk=2"
+          ],
+          [
+            "3 BHK Resale HomesSpacious homes in settled areas",
+            "/resale?bhk=3"
+          ],
+          [
+            "4+ BHK Resale VillasPremium pre-owned residences",
+            "/resale?bhk=4+"
+          ],
+          [
+            "Under ₹50 Lac",
+            "/resale?maxPrice=5000000"
+          ],
+          [
+            "₹50L – ₹1 Cr",
+            "/resale?minPrice=5000000&maxPrice=10000000"
+          ],
+          [
+            "₹1 Cr – ₹2 Cr",
+            "/resale?minPrice=10000000&maxPrice=20000000"
+          ],
+          [
+            "Above ₹2 Cr",
+            "/resale?minPrice=20000000"
+          ],
+          [
+            "Resale ApartmentsEstablished communities",
+            "/resale?type=Apartments"
+          ],
+          [
+            "Independent HousesOwn land, parking & terrace",
+            "/resale?type=House"
+          ],
+          [
+            "Resale VillasPrivate gated villas",
+            "/resale?type=Villa"
+          ],
+          [
+            "Plots & LandApproved resale plots",
+            "/resale?type=Plots"
+          ],
+          [
+            "Commercial ResaleShops & offices",
+            "/resale?type=Commercial"
+          ],
+          [
+            "OMR Tech CorridorNavalur, Sholinganallur, Thoraipakkam",
+            "/resale?locality=OMR"
+          ],
+          [
+            "Velachery & GuindyMetro hub & easy airport access",
+            "/resale?locality=Velachery"
+          ],
+          [
+            "Anna Nagar & KilpaukPrime educational & residential hub",
+            "/resale?locality=Anna Nagar"
+          ],
+          [
+            "Adyar & ThiruvanmiyurWalk to beach & South Chennai",
+            "/resale?locality=Adyar"
+          ],
+          [
+            "Tambaram & ChromepetValue homes with rail connectivity",
+            "/resale?locality=Tambaram"
+          ],
+          [
+            "Browse Resale Homes",
+            "/resale"
+          ]
+        ],
+        "directX": 1320.453125
+      }
+    },
+    "reva": {
+      "x": 2369.1875,
+      "y": 1358,
+      "width": 166.8125,
+      "height": 58
+    }
+  },
+  {
+    "label": "390x844",
+    "mobile": true,
+    "reva": {
+      "x": 312,
+      "y": 766,
+      "width": 58,
+      "height": 58
+    }
+  }
+]

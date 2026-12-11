@@ -1,0 +1,112 @@
+[
+  {
+    "viewport": "320x800",
+    "placeholder": true,
+    "revaBounds": {
+      "x": 242,
+      "y": 722,
+      "width": 58,
+      "height": 58
+    },
+    "documentWidth": 320
+  },
+  {
+    "viewport": "360x800",
+    "placeholder": true,
+    "revaBounds": {
+      "x": 282,
+      "y": 722,
+      "width": 58,
+      "height": 58
+    },
+    "documentWidth": 360
+  },
+  {
+    "viewport": "390x844",
+    "placeholder": true,
+    "revaBounds": {
+      "x": 312,
+      "y": 766,
+      "width": 58,
+      "height": 58
+    },
+    "documentWidth": 390
+  },
+  {
+    "viewport": "430x932",
+    "placeholder": true,
+    "revaBounds": {
+      "x": 352,
+      "y": 854,
+      "width": 58,
+      "height": 58
+    },
+    "documentWidth": 430
+  },
+  {
+    "viewport": "768x1024",
+    "placeholder": true,
+    "revaBounds": {
+      "x": 577.1875,
+      "y": 942,
+      "width": 166.8125,
+      "height": 58
+    },
+    "documentWidth": 768
+  },
+  {
+    "viewport": "1024x768",
+    "placeholder": true,
+    "revaBounds": {
+      "x": 833.1875,
+      "y": 686,
+      "width": 166.8125,
+      "height": 58
+    },
+    "documentWidth": 1024
+  },
+  {
+    "viewport": "1366x768",
+    "placeholder": true,
+    "revaBounds": {
+      "x": 1175.1875,
+      "y": 686,
+      "width": 166.8125,
+      "height": 58
+    },
+    "documentWidth": 1366
+  },
+  {
+    "viewport": "1440x900",
+    "placeholder": true,
+    "revaBounds": {
+      "x": 1249.1875,
+      "y": 818,
+      "width": 166.8125,
+      "height": 58
+    },
+    "documentWidth": 1440
+  },
+  {
+    "viewport": "1920x1080",
+    "placeholder": true,
+    "revaBounds": {
+      "x": 1729.1875,
+      "y": 998,
+      "width": 166.8125,
+      "height": 58
+    },
+    "documentWidth": 1920
+  },
+  {
+    "viewport": "2560x1440",
+    "placeholder": true,
+    "revaBounds": {
+      "x": 2369.1875,
+      "y": 1358,
+      "width": 166.8125,
+      "height": 58
+    },
+    "documentWidth": 2560
+  }
+]

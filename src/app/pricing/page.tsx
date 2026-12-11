@@ -133,17 +133,17 @@ const CardFooter = () => (
 
 const STEPS: Record<Tab, { title: string; text: string }[]> = {
   buyer: [
-    { title: 'Log in with your mobile', text: 'Sign in with a one-time password (OTP) sent to your number.' },
+    { title: 'Log in with your email', text: 'Sign in with a one-time password (OTP) sent to your email address.' },
     { title: 'Pick a buyer plan', text: 'Start free, or choose a plan with more leads and a longer validity.' },
     { title: 'Contact owners directly', text: 'Reach property owners in your plan’s lead limit.' },
   ],
   owner: [
-    { title: 'Log in with your mobile', text: 'Sign in with a one-time password (OTP) and choose Owner.' },
+    { title: 'Log in with your email', text: 'Sign in with a one-time password (OTP) sent to your email address, then choose Owner.' },
     { title: 'Pick an owner plan', text: 'Choose how many properties you want to post and for how long.' },
     { title: 'Post and manage listings', text: 'Add properties and track buyer leads from your Owner Dashboard.' },
   ],
   dealer: [
-    { title: 'Log in with your mobile', text: 'Sign in with a one-time password (OTP) and choose Dealer.' },
+    { title: 'Log in with your email', text: 'Sign in with a one-time password (OTP) sent to your email address, then choose Dealer.' },
     { title: 'Choose your pincodes', text: 'Pick the localities you work in and a 30- or 60-day plan.' },
     { title: 'Work your Sales Hub', text: 'See owner properties and buyer leads in your pincodes from the Dealer Console.' },
   ],
@@ -387,16 +387,34 @@ export default function PricingPage() {
 
         <section id="plans" className="container-site scroll-mt-24 py-12 sm:py-16">
           <div className="flex flex-col items-center text-center">
-            <div role="tablist" className="inline-flex rounded-full bg-white p-1.5 shadow-md shadow-sky-100 ring-1 ring-sky-100">
+            <div role="tablist" aria-label="Pricing plans" className="inline-flex max-w-full flex-wrap justify-center rounded-full bg-white p-1.5 shadow-md shadow-sky-100 ring-1 ring-sky-100">
               {TABS.map((t) => {
                 const Icon = t.icon;
                 return (
                   <button
                     key={t.id}
+                    type="button"
                     role="tab"
+                    id={`pricing-tab-${t.id}`}
+                    aria-controls="pricing-plan-panel"
+                    tabIndex={t.id === tab ? 0 : -1}
+                    onKeyDown={(event) => {
+                      const index = TABS.indexOf(t);
+                      const positions: Record<string, number> = {
+                        ArrowLeft: (index + TABS.length - 1) % TABS.length,
+                        ArrowRight: (index + 1) % TABS.length,
+                        Home: 0,
+                        End: TABS.length - 1,
+                      };
+                      const next = positions[event.key];
+                      if (typeof next !== 'number') return;
+                      event.preventDefault();
+                      setTab(TABS[next].id);
+                      document.getElementById(`pricing-tab-${TABS[next].id}`)?.focus();
+                    }}
                     aria-selected={t.id === tab}
                     onClick={() => setTab(t.id)}
-                    className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition cursor-pointer ${
+                    className={`inline-flex items-center gap-2 rounded-full px-3 sm:px-5 py-2.5 text-sm font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#076aad] ${
                       t.id === tab ? 'bg-gradient-to-r from-[#087ed9] to-[#0369a1] text-white shadow-sm' : 'text-slate-600 hover:text-[#087ed9]'
                     }`}
                   >
@@ -408,6 +426,7 @@ export default function PricingPage() {
             <p className="mt-4 text-sm text-slate-500">{current.blurb}.</p>
           </div>
 
+          <div id="pricing-plan-panel" role="tabpanel" aria-labelledby={`pricing-tab-${tab}`} tabIndex={0}>
           {tab === 'buyer' && (
             <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {buyerPlans.map((p) => (
@@ -468,6 +487,7 @@ export default function PricingPage() {
               </p>
             </>
           )}
+          </div>
         </section>
 
         <HowItWorks tab={tab} />

@@ -1,1 +1,39 @@
-import Link from 'next/link';import Header from '@/components/layout/Header';import Footer from '@/components/layout/Footer';export default function Page(){return <><Header/><main className="container-site min-h-[65vh] py-20"><p className="eyebrow">Restamp</p><h1 className="section-title mt-3">New projects</h1><p className="mt-5 text-slate-500">This page is ready for your existing Lovable content and functionality to be migrated.</p><Link className="inline-block mt-8 text-[#087ed9]" href="/">← Back to homepage</Link></main><Footer/></>}
+import type { Metadata } from 'next';
+import Header from '@/components/layout/Header';
+import Footer from '@/components/layout/Footer';
+import ProjectsResults from './ProjectsResults';
+
+export const metadata: Metadata = {
+  title: 'New Projects | Restamp',
+  description: 'Explore newly launched properties available on Restamp.',
+};
+
+type ProjectsPageProps = {
+  searchParams: Promise<{ locality?: string | string[]; page?: string | string[] }>;
+};
+
+export default async function ProjectsPage({ searchParams }: ProjectsPageProps) {
+  const params = await searchParams;
+  const localityParam = Array.isArray(params.locality) ? params.locality[0] : params.locality;
+  const locality = localityParam?.trim().slice(0, 255) || undefined;
+  const requestedPage = typeof params.page === 'string' && /^\d+$/.test(params.page)
+    ? Number(params.page)
+    : 1;
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+
+  return (
+    <>
+      <Header />
+      <main className="min-h-[65vh] bg-slate-50 py-10 sm:py-14 lg:py-16">
+        <div className="container-site">
+          <h1 className="section-title">New Projects</h1>
+          <p className="mt-3 break-words text-sm leading-relaxed text-slate-600 sm:text-base">
+            {locality ? `Browse newly launched properties in ${locality}.` : 'Browse newly launched properties on Restamp.'}
+          </p>
+          <ProjectsResults key={JSON.stringify([locality, page])} locality={locality} page={page} />
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}

@@ -1,0 +1,470 @@
+[
+  {
+    "viewport": "768x1024",
+    "clientWidth": 768,
+    "scrollWidth": 875,
+    "budget": {
+      "left": 707.34375,
+      "right": 875.34375,
+      "width": 168,
+      "top": 395.5,
+      "height": 34,
+      "reachable": false
+    },
+    "controls": [
+      [
+        "All Filters",
+        {
+          "left": 24,
+          "right": 125.34375,
+          "width": 101.34375,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by purpose",
+        {
+          "left": 146.34375,
+          "right": 226.34375,
+          "width": 80,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by Chennai locality",
+        {
+          "left": 236.34375,
+          "right": 451.34375,
+          "width": 215,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by property type",
+        {
+          "left": 461.34375,
+          "right": 596.34375,
+          "width": 135,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by BHK",
+        {
+          "left": 606.34375,
+          "right": 697.34375,
+          "width": 91,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by budget",
+        {
+          "left": 707.34375,
+          "right": 875.34375,
+          "width": 168,
+          "top": 395.5,
+          "height": 34,
+          "reachable": false
+        }
+      ],
+      [
+        "Sort properties",
+        {
+          "left": 24,
+          "right": 164,
+          "width": 140,
+          "top": 441.5,
+          "height": 34,
+          "reachable": true
+        }
+      ]
+    ],
+    "localities": [
+      "All Chennai",
+      "OMR IT Corridor",
+      "Sholinganallur",
+      "Velachery",
+      "Perungudi & Kandanchavadi",
+      "Navalur & Siruseri SIPCOT",
+      "Medavakkam & Pallikaranai",
+      "Tambaram & Chromepet",
+      "Guindy & Alandur",
+      "Adyar & Besant Nagar",
+      "ECR Beachside & Neelankarai",
+      "Thiruvanmiyur & Kottivakkam",
+      "Palavakkam & Injambakkam",
+      "Anna Nagar & Shenoy Nagar",
+      "T. Nagar & West Mambalam",
+      "Nungambakkam & Central",
+      "Alwarpet & RA Puram",
+      "Mylapore & Mandaveli",
+      "Kilpauk & Chetpet",
+      "Porur & DLF Tech Park",
+      "Koyambedu & Vadapalani",
+      "Mogappair & Nolambur",
+      "Kattupakkam & Iyyappanthangal"
+    ]
+  },
+  {
+    "viewport": "1024x768",
+    "clientWidth": 1024,
+    "scrollWidth": 1024,
+    "budget": {
+      "left": 707.34375,
+      "right": 875.34375,
+      "width": 168,
+      "top": 395.5,
+      "height": 34,
+      "reachable": true
+    },
+    "controls": [
+      [
+        "All Filters",
+        {
+          "left": 24,
+          "right": 125.34375,
+          "width": 101.34375,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by purpose",
+        {
+          "left": 146.34375,
+          "right": 226.34375,
+          "width": 80,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by Chennai locality",
+        {
+          "left": 236.34375,
+          "right": 451.34375,
+          "width": 215,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by property type",
+        {
+          "left": 461.34375,
+          "right": 596.34375,
+          "width": 135,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by BHK",
+        {
+          "left": 606.34375,
+          "right": 697.34375,
+          "width": 91,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by budget",
+        {
+          "left": 707.34375,
+          "right": 875.34375,
+          "width": 168,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Sort properties",
+        {
+          "left": 24,
+          "right": 164,
+          "width": 140,
+          "top": 441.5,
+          "height": 34,
+          "reachable": true
+        }
+      ]
+    ],
+    "localities": [
+      "All Chennai",
+      "OMR IT Corridor",
+      "Sholinganallur",
+      "Velachery",
+      "Perungudi & Kandanchavadi",
+      "Navalur & Siruseri SIPCOT",
+      "Medavakkam & Pallikaranai",
+      "Tambaram & Chromepet",
+      "Guindy & Alandur",
+      "Adyar & Besant Nagar",
+      "ECR Beachside & Neelankarai",
+      "Thiruvanmiyur & Kottivakkam",
+      "Palavakkam & Injambakkam",
+      "Anna Nagar & Shenoy Nagar",
+      "T. Nagar & West Mambalam",
+      "Nungambakkam & Central",
+      "Alwarpet & RA Puram",
+      "Mylapore & Mandaveli",
+      "Kilpauk & Chetpet",
+      "Porur & DLF Tech Park",
+      "Koyambedu & Vadapalani",
+      "Mogappair & Nolambur",
+      "Kattupakkam & Iyyappanthangal"
+    ]
+  },
+  {
+    "viewport": "1440x900",
+    "clientWidth": 1440,
+    "scrollWidth": 1440,
+    "budget": {
+      "left": 837.34375,
+      "right": 1005.34375,
+      "width": 168,
+      "top": 395.5,
+      "height": 34,
+      "reachable": true
+    },
+    "controls": [
+      [
+        "All Filters",
+        {
+          "left": 154,
+          "right": 255.34375,
+          "width": 101.34375,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by purpose",
+        {
+          "left": 276.34375,
+          "right": 356.34375,
+          "width": 80,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by Chennai locality",
+        {
+          "left": 366.34375,
+          "right": 581.34375,
+          "width": 215,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by property type",
+        {
+          "left": 591.34375,
+          "right": 726.34375,
+          "width": 135,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by BHK",
+        {
+          "left": 736.34375,
+          "right": 827.34375,
+          "width": 91,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by budget",
+        {
+          "left": 837.34375,
+          "right": 1005.34375,
+          "width": 168,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Sort properties",
+        {
+          "left": 1146,
+          "right": 1286,
+          "width": 140,
+          "top": 395.5,
+          "height": 34,
+          "reachable": true
+        }
+      ]
+    ],
+    "localities": [
+      "All Chennai",
+      "OMR IT Corridor",
+      "Sholinganallur",
+      "Velachery",
+      "Perungudi & Kandanchavadi",
+      "Navalur & Siruseri SIPCOT",
+      "Medavakkam & Pallikaranai",
+      "Tambaram & Chromepet",
+      "Guindy & Alandur",
+      "Adyar & Besant Nagar",
+      "ECR Beachside & Neelankarai",
+      "Thiruvanmiyur & Kottivakkam",
+      "Palavakkam & Injambakkam",
+      "Anna Nagar & Shenoy Nagar",
+      "T. Nagar & West Mambalam",
+      "Nungambakkam & Central",
+      "Alwarpet & RA Puram",
+      "Mylapore & Mandaveli",
+      "Kilpauk & Chetpet",
+      "Porur & DLF Tech Park",
+      "Koyambedu & Vadapalani",
+      "Mogappair & Nolambur",
+      "Kattupakkam & Iyyappanthangal"
+    ]
+  },
+  {
+    "viewport": "390x844",
+    "clientWidth": 390,
+    "scrollWidth": 390,
+    "budget": {
+      "left": 686.34375,
+      "right": 854.34375,
+      "width": 168,
+      "top": 539.5,
+      "height": 34,
+      "reachable": false
+    },
+    "controls": [
+      [
+        "All Filters",
+        {
+          "left": 24,
+          "right": 125.34375,
+          "width": 101.34375,
+          "top": 539.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by purpose",
+        {
+          "left": 133.34375,
+          "right": 213.34375,
+          "width": 80,
+          "top": 539.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by Chennai locality",
+        {
+          "left": 221.34375,
+          "right": 436.34375,
+          "width": 215,
+          "top": 539.5,
+          "height": 34,
+          "reachable": true
+        }
+      ],
+      [
+        "Filter by property type",
+        {
+          "left": 444.34375,
+          "right": 579.34375,
+          "width": 135,
+          "top": 539.5,
+          "height": 34,
+          "reachable": false
+        }
+      ],
+      [
+        "Filter by BHK",
+        {
+          "left": 587.34375,
+          "right": 678.34375,
+          "width": 91,
+          "top": 539.5,
+          "height": 34,
+          "reachable": false
+        }
+      ],
+      [
+        "Filter by budget",
+        {
+          "left": 686.34375,
+          "right": 854.34375,
+          "width": 168,
+          "top": 539.5,
+          "height": 34,
+          "reachable": false
+        }
+      ],
+      [
+        "Sort properties",
+        {
+          "left": 862.34375,
+          "right": 1002.34375,
+          "width": 140,
+          "top": 539.5,
+          "height": 34,
+          "reachable": false
+        }
+      ]
+    ],
+    "localities": [
+      "All Chennai",
+      "OMR IT Corridor",
+      "Sholinganallur",
+      "Velachery",
+      "Perungudi & Kandanchavadi",
+      "Navalur & Siruseri SIPCOT",
+      "Medavakkam & Pallikaranai",
+      "Tambaram & Chromepet",
+      "Guindy & Alandur",
+      "Adyar & Besant Nagar",
+      "ECR Beachside & Neelankarai",
+      "Thiruvanmiyur & Kottivakkam",
+      "Palavakkam & Injambakkam",
+      "Anna Nagar & Shenoy Nagar",
+      "T. Nagar & West Mambalam",
+      "Nungambakkam & Central",
+      "Alwarpet & RA Puram",
+      "Mylapore & Mandaveli",
+      "Kilpauk & Chetpet",
+      "Porur & DLF Tech Park",
+      "Koyambedu & Vadapalani",
+      "Mogappair & Nolambur",
+      "Kattupakkam & Iyyappanthangal"
+    ]
+  }
+]

@@ -1,0 +1,121 @@
+[
+  {
+    "viewport": "320x800",
+    "startRoute": "/contact",
+    "blocked": {
+      "reachable": false,
+      "target": "A",
+      "width": 38,
+      "height": 38
+    },
+    "revaBounds": {
+      "x": 242,
+      "y": 722,
+      "width": 58,
+      "height": 58
+    },
+    "documentWidth": 320
+  },
+  {
+    "viewport": "360x800",
+    "startRoute": "/",
+    "blocked": {
+      "reachable": false,
+      "target": "A",
+      "width": 38,
+      "height": 38
+    },
+    "revaBounds": {
+      "x": 282,
+      "y": 722,
+      "width": 58,
+      "height": 58
+    },
+    "documentWidth": 360
+  },
+  {
+    "viewport": "390x844",
+    "startRoute": "/",
+    "blocked": {
+      "reachable": false,
+      "target": "A",
+      "width": 38,
+      "height": 38
+    },
+    "revaBounds": {
+      "x": 312,
+      "y": 766,
+      "width": 58,
+      "height": 58
+    },
+    "documentWidth": 390
+  },
+  {
+    "viewport": "430x932",
+    "startRoute": "/",
+    "blocked": {
+      "reachable": false,
+      "target": "A",
+      "width": 38,
+      "height": 38
+    },
+    "revaBounds": {
+      "x": 352,
+      "y": 854,
+      "width": 58,
+      "height": 58
+    },
+    "documentWidth": 430
+  },
+  {
+    "viewport": "768x1024",
+    "startRoute": "/",
+    "blocked": {
+      "reachable": false,
+      "target": "A",
+      "width": 38,
+      "height": 38
+    },
+    "revaBounds": {
+      "x": 577.1875,
+      "y": 942,
+      "width": 166.8125,
+      "height": 58
+    },
+    "documentWidth": 768
+  },
+  {
+    "viewport": "1024x768",
+    "startRoute": "/",
+    "blocked": {
+      "reachable": false,
+      "target": "A",
+      "width": 38,
+      "height": 38
+    },
+    "revaBounds": {
+      "x": 833.1875,
+      "y": 686,
+      "width": 166.8125,
+      "height": 58
+    },
+    "documentWidth": 1024
+  },
+  {
+    "viewport": "1440x900",
+    "startRoute": "/",
+    "blocked": {
+      "reachable": false,
+      "target": "A",
+      "width": 38,
+      "height": 38
+    },
+    "revaBounds": {
+      "x": 1249.1875,
+      "y": 818,
+      "width": 166.8125,
+      "height": 58
+    },
+    "documentWidth": 1440
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "viewport": "768x1024",
+    "stableHeader": true,
+    "panelsInViewport": true,
+    "tabExitCloses": true
+  },
+  {
+    "viewport": "1024x768",
+    "stableHeader": true,
+    "panelsInViewport": true,
+    "tabExitCloses": true
+  },
+  {
+    "viewport": "1366x768",
+    "stableHeader": true,
+    "panelsInViewport": true,
+    "tabExitCloses": true
+  },
+  {
+    "viewport": "1440x900",
+    "stableHeader": true,
+    "panelsInViewport": true,
+    "tabExitCloses": true
+  },
+  {
+    "viewport": "1920x1080",
+    "stableHeader": true,
+    "panelsInViewport": true,
+    "tabExitCloses": true
+  },
+  {
+    "viewport": "2560x1440",
+    "stableHeader": true,
+    "panelsInViewport": true,
+    "tabExitCloses": true
+  }
+]

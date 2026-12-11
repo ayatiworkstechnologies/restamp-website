@@ -1,0 +1,223 @@
+[
+  {
+    "viewport": "320x800",
+    "documentWidth": 320,
+    "empty": true,
+    "populated": true,
+    "revaBounds": {
+      "x": 242,
+      "y": 722,
+      "width": 58,
+      "height": 58
+    },
+    "request": {
+      "deal": "BUY",
+      "construction_status": "NEW_LAUNCH",
+      "page": "1",
+      "page_size": "24"
+    },
+    "unexpectedConsoleErrors": [],
+    "expectedFailures": 0,
+    "checks": {}
+  },
+  {
+    "viewport": "360x800",
+    "documentWidth": 360,
+    "empty": true,
+    "populated": true,
+    "revaBounds": {
+      "x": 282,
+      "y": 722,
+      "width": 58,
+      "height": 58
+    },
+    "request": {
+      "deal": "BUY",
+      "construction_status": "NEW_LAUNCH",
+      "page": "1",
+      "page_size": "24"
+    },
+    "unexpectedConsoleErrors": [],
+    "expectedFailures": 0,
+    "checks": {}
+  },
+  {
+    "viewport": "390x844",
+    "documentWidth": 390,
+    "empty": true,
+    "populated": true,
+    "revaBounds": {
+      "x": 312,
+      "y": 766,
+      "width": 58,
+      "height": 58
+    },
+    "request": {
+      "deal": "BUY",
+      "construction_status": "NEW_LAUNCH",
+      "page": "1",
+      "page_size": "24"
+    },
+    "unexpectedConsoleErrors": [],
+    "expectedFailures": 1,
+    "checks": {
+      "loadingErrorRetry": true,
+      "drawer": true,
+      "browseCta": true
+    }
+  },
+  {
+    "viewport": "430x932",
+    "documentWidth": 430,
+    "empty": true,
+    "populated": true,
+    "revaBounds": {
+      "x": 352,
+      "y": 854,
+      "width": 58,
+      "height": 58
+    },
+    "request": {
+      "deal": "BUY",
+      "construction_status": "NEW_LAUNCH",
+      "page": "1",
+      "page_size": "24"
+    },
+    "unexpectedConsoleErrors": [],
+    "expectedFailures": 0,
+    "checks": {}
+  },
+  {
+    "viewport": "768x1024",
+    "documentWidth": 768,
+    "empty": true,
+    "populated": true,
+    "revaBounds": {
+      "x": 577.1875,
+      "y": 942,
+      "width": 166.8125,
+      "height": 58
+    },
+    "request": {
+      "deal": "BUY",
+      "construction_status": "NEW_LAUNCH",
+      "page": "1",
+      "page_size": "24"
+    },
+    "unexpectedConsoleErrors": [],
+    "expectedFailures": 0,
+    "checks": {}
+  },
+  {
+    "viewport": "1024x768",
+    "documentWidth": 1024,
+    "empty": true,
+    "populated": true,
+    "revaBounds": {
+      "x": 833.1875,
+      "y": 686,
+      "width": 166.8125,
+      "height": 58
+    },
+    "request": {
+      "deal": "BUY",
+      "construction_status": "NEW_LAUNCH",
+      "page": "1",
+      "page_size": "24"
+    },
+    "unexpectedConsoleErrors": [],
+    "expectedFailures": 0,
+    "checks": {
+      "tabletHeroAndSearch": true
+    }
+  },
+  {
+    "viewport": "1366x768",
+    "documentWidth": 1366,
+    "empty": true,
+    "populated": true,
+    "revaBounds": {
+      "x": 1175.1875,
+      "y": 686,
+      "width": 166.8125,
+      "height": 58
+    },
+    "request": {
+      "deal": "BUY",
+      "construction_status": "NEW_LAUNCH",
+      "page": "1",
+      "page_size": "24"
+    },
+    "unexpectedConsoleErrors": [],
+    "expectedFailures": 0,
+    "checks": {}
+  },
+  {
+    "viewport": "1440x900",
+    "documentWidth": 1440,
+    "empty": true,
+    "populated": true,
+    "revaBounds": {
+      "x": 1249.1875,
+      "y": 818,
+      "width": 166.8125,
+      "height": 58
+    },
+    "request": {
+      "deal": "BUY",
+      "construction_status": "NEW_LAUNCH",
+      "page": "1",
+      "page_size": "24"
+    },
+    "unexpectedConsoleErrors": [],
+    "expectedFailures": 1,
+    "checks": {
+      "loadingErrorRetry": true,
+      "invalidPhotoFallback": true,
+      "localityAndPagination": true,
+      "desktopMegaMenus": true
+    }
+  },
+  {
+    "viewport": "1920x1080",
+    "documentWidth": 1920,
+    "empty": true,
+    "populated": true,
+    "revaBounds": {
+      "x": 1729.1875,
+      "y": 998,
+      "width": 166.8125,
+      "height": 58
+    },
+    "request": {
+      "deal": "BUY",
+      "construction_status": "NEW_LAUNCH",
+      "page": "1",
+      "page_size": "24"
+    },
+    "unexpectedConsoleErrors": [],
+    "expectedFailures": 0,
+    "checks": {}
+  },
+  {
+    "viewport": "2560x1440",
+    "documentWidth": 2560,
+    "empty": true,
+    "populated": true,
+    "revaBounds": {
+      "x": 2369.1875,
+      "y": 1358,
+      "width": 166.8125,
+      "height": 58
+    },
+    "request": {
+      "deal": "BUY",
+      "construction_status": "NEW_LAUNCH",
+      "page": "1",
+      "page_size": "24"
+    },
+    "unexpectedConsoleErrors": [],
+    "expectedFailures": 0,
+    "checks": {}
+  }
+]

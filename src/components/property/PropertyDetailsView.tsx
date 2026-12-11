@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { parseBuyerListingPurpose } from '@/lib/buyerListingPurpose';
 import {
   Search,
   MapPin,
@@ -60,6 +61,8 @@ const QUESTION_SENT = 'Your question has been sent to the owner. Their reply wil
 
 export default function PropertyDetailsView({ property, similar = [] }: PropertyDetailsViewProps) {
   const router = useRouter();
+  const purpose = parseBuyerListingPurpose(property.purpose);
+  const categoryHref = purpose === 'Buy' ? '/buy' : `/buy?${new URLSearchParams({ purpose })}`;
   const [activeTab, setActiveTab] = useState('overview');
   // "View Number" reveals the owner's real phone via the backend.
   const contact = useOwnerContact(property);
@@ -70,6 +73,29 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
   const [showMoreDesc, setShowMoreDesc] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
+  const galleryDialogRef = useRef<HTMLDialogElement>(null);
+  const galleryTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const dialog = galleryDialogRef.current;
+    if (!lightboxOpen || !dialog) return;
+    const trigger = galleryTriggerRef.current;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialog.showModal();
+
+    return () => {
+      dialog.close();
+      document.body.style.overflow = overflow;
+      trigger?.focus({ preventScroll: true });
+    };
+  }, [lightboxOpen]);
+
+  const openPhoto = (index: number, trigger: HTMLButtonElement) => {
+    galleryTriggerRef.current = trigger;
+    setLightboxIndex(index);
+    setLightboxOpen(true);
+  };
   const [specsModalOpen, setSpecsModalOpen] = useState(false);
 
   // Search in blue strip
@@ -331,19 +357,19 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
         <section className="bg-[#087ed9] text-white pt-5 pb-7">
           <div className="container-site">
             {/* Breadcrumb */}
-            <div className="text-white/80 text-xs flex items-center gap-1.5 font-medium mb-3">
+            <nav aria-label="Breadcrumb" className="text-white/80 text-xs flex items-center gap-1.5 font-medium mb-3">
               <Link href="/" className="hover:text-white transition">
                 Home
               </Link>
               <span>/</span>
-              <Link href="/buy" className="hover:text-white transition">
-                Buy Properties
+              <Link href={categoryHref} className="hover:text-white transition">
+                {purpose} Properties
               </Link>
               <span>/</span>
-              <span className="text-white font-semibold truncate max-w-xs">
+              <span aria-current="page" className="text-white font-semibold truncate max-w-xs">
                 {property.name}
               </span>
-            </div>
+            </nav>
 
             {/* Embedded Search Bar */}
             <form onSubmit={handleSearchSubmit} className="max-w-3xl">
@@ -368,7 +394,9 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
                   </div>
                   <div className="flex-1 flex items-center px-3">
                     <MapPin size={16} className="text-slate-400 shrink-0 mr-2" />
-                    <input
+                    <label className="sr-only" htmlFor="detail-search">Search by city, locality or property name</label>
+                  <input
+                    id="detail-search"
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
@@ -417,20 +445,16 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
           {/* Photo Gallery Grid / Flex */}
           <div className="flex flex-col md:flex-row gap-3 sm:gap-3.5 w-full h-auto md:h-[430px] lg:h-[460px]">
             {/* Left Big Hero Image */}
-            <div
-              onClick={() => {
-                if (!galleryImages.length) return;
-                setLightboxIndex(0);
-                setLightboxOpen(true);
-              }}
-              className="w-full md:w-[67%] lg:w-[68%] h-[260px] sm:h-[340px] md:h-full rounded-2xl overflow-hidden relative group cursor-pointer shadow-xs bg-slate-100 min-h-0 shrink-0"
-            >
+            <div className="w-full md:w-[67%] lg:w-[68%] h-[260px] sm:h-[340px] md:h-full rounded-2xl overflow-hidden relative shadow-xs bg-slate-100 min-h-0 shrink-0">
               {galleryImages[0] ? (
-                <img
-                  src={galleryImages[0]}
-                  alt={property.name}
-                  className="w-full h-full object-cover group-hover:scale-103 transition duration-500"
-                />
+                <button
+                  type="button"
+                  aria-label={`Open photo 1 of ${galleryImages.length}`}
+                  onClick={(event) => openPhoto(0, event.currentTarget)}
+                  className="group block h-full w-full cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
+                >
+                  <img src={galleryImages[0]} alt={property.name} className="w-full h-full object-cover group-hover:scale-103 transition duration-500" />
+                </button>
               ) : (
                 <div className="flex h-full items-center justify-center text-xs text-slate-400">No photo</div>
               )}
@@ -456,31 +480,24 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
               {[1, 2, 3].map((slot) => {
                 const img = galleryImages[slot];
                 const more = slot === 3 ? galleryImages.length - 4 : 0;
-                return (
-                  <div
+                const tile = 'flex-1 min-w-0 min-h-0 w-full h-full rounded-xl sm:rounded-2xl overflow-hidden relative shadow-xs';
+                return img ? (
+                  <button
                     key={slot}
-                    onClick={() => {
-                      if (!img) return;
-                      setLightboxIndex(slot);
-                      setLightboxOpen(true);
-                    }}
-                    className={`flex-1 min-w-0 min-h-0 w-full h-full rounded-xl sm:rounded-2xl overflow-hidden relative group shadow-xs ${img ? 'cursor-pointer' : ''} ${more > 0 ? 'bg-slate-900' : 'bg-slate-100'}`}
+                    type="button"
+                    aria-label={`Open photo ${slot + 1} of ${galleryImages.length}`}
+                    onClick={(event) => openPhoto(slot, event.currentTarget)}
+                    className={`${tile} group cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white ${more > 0 ? 'bg-slate-900' : 'bg-slate-100'}`}
                   >
-                    {img ? (
-                      <img
-                        src={img}
-                        alt={`${property.name} photo ${slot + 1}`}
-                        className={`w-full h-full object-cover group-hover:scale-105 transition duration-500 ${more > 0 ? 'opacity-60' : ''}`}
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-xs text-slate-400">No photo</div>
-                    )}
+                    <img src={img} alt={`${property.name} photo ${slot + 1}`} className={`w-full h-full object-cover group-hover:scale-105 transition duration-500 ${more > 0 ? 'opacity-60' : ''}`} />
                     {more > 0 && (
-                      <div className="absolute inset-0 flex items-center justify-center text-white text-xs sm:text-sm font-bold tracking-wide">
+                      <span className="absolute inset-0 flex items-center justify-center text-white text-xs sm:text-sm font-bold tracking-wide">
                         + {more} View All
-                      </div>
+                      </span>
                     )}
-                  </div>
+                  </button>
+                ) : (
+                  <div key={slot} className={`${tile} flex items-center justify-center bg-slate-100 text-xs text-slate-400`}>No photo</div>
                 );
               })}
             </div>
@@ -859,8 +876,31 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
 
       {/* Lightbox Photo Gallery Modal */}
       {lightboxOpen && galleryImages.length > 0 && (
-        <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4">
+        <dialog
+          ref={galleryDialogRef}
+          aria-label="Property photo gallery"
+          onCancel={(event) => {
+            event.preventDefault();
+            setLightboxOpen(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Tab') return;
+            const controls = event.currentTarget.querySelectorAll('button');
+            const first = controls[0];
+            const last = controls[controls.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+              event.preventDefault();
+              last?.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault();
+              first?.focus();
+            }
+          }}
+          className="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none flex-col items-center justify-center bg-black/90 p-4 backdrop:bg-transparent open:flex [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-white"
+        >
           <button
+            type="button"
+            autoFocus
             onClick={() => setLightboxOpen(false)}
             aria-label="Close photo gallery"
             className="absolute top-5 right-5 text-white/80 hover:text-white p-2"
@@ -874,7 +914,7 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
               className="max-h-[75vh] w-auto max-w-full rounded-xl object-contain shadow-2xl"
             />
             {/* Arrows */}
-            <button
+            <button type="button" aria-label="Previous photo"
               onClick={() =>
                 setLightboxIndex(
                   (lightboxIndex - 1 + galleryImages.length) % galleryImages.length
@@ -884,7 +924,7 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
             >
               <ArrowLeft size={20} />
             </button>
-            <button
+            <button type="button" aria-label="Next photo"
               onClick={() =>
                 setLightboxIndex((lightboxIndex + 1) % galleryImages.length)
               }
@@ -893,10 +933,13 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
               <ArrowRight size={20} />
             </button>
           </div>
-          <div className="flex items-center gap-2 mt-4">
+          <div className="mt-4 flex max-w-full flex-wrap items-center justify-center gap-2">
             {galleryImages.map((_, i) => (
               <button
                 key={i}
+                type="button"
+                aria-label={`Show photo ${i + 1}`}
+                aria-current={lightboxIndex === i ? 'true' : undefined}
                 onClick={() => setLightboxIndex(i)}
                 className={`w-2.5 h-2.5 rounded-full transition ${
                   lightboxIndex === i ? 'bg-white' : 'bg-white/40'
@@ -904,7 +947,7 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
               />
             ))}
           </div>
-        </div>
+        </dialog>
       )}
 
       {/* Contact Enquiry Modal */}

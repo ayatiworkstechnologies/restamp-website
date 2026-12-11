@@ -123,7 +123,8 @@ function LoginForm() {
   const requestCode = async (): Promise<boolean> => {
     const trimmed = email.trim();
     if (!EMAIL_RE.test(trimmed)) {
-      setError('Enter a valid email address.');
+      setError(trimmed ? 'Enter a valid email address.' : 'Enter your email address.');
+      document.getElementById('login-email')?.focus();
       return false;
     }
     setBusy(true);
@@ -334,12 +335,15 @@ function LoginForm() {
 
             <div className="pt-2">
               <label htmlFor="login-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Email address
+                Email address <span aria-hidden="true" className="text-red-700">*</span>
               </label>
               <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm focus-within:border-[#087ed9] transition shadow-2xs">
                 <Mail size={16} className="text-slate-400 shrink-0" />
                 <input
                   id="login-email"
+                  required
+                  aria-invalid={!!error && !EMAIL_RE.test(email.trim())}
+                  aria-describedby={error ? 'login-email-error' : undefined}
                   type="email"
                   autoFocus
                   autoComplete="email"
@@ -350,17 +354,17 @@ function LoginForm() {
                     setEmail(e.target.value);
                     if (error) setError('');
                   }}
-                  className="w-full bg-transparent text-slate-900 font-medium outline-none placeholder:text-slate-400 disabled:opacity-60"
+                  className="w-full bg-transparent text-slate-900 font-medium outline-none placeholder:text-slate-500 disabled:opacity-60"
                 />
               </div>
             </div>
 
-            {error && <p role="alert" data-testid="login-error" className="text-xs text-red-600 font-medium">{error}</p>}
+            {error && <p id="login-email-error" role="alert" data-testid="login-error" className="text-xs text-red-600 font-medium">{error}</p>}
 
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-xl bg-[#087ed9] hover:bg-[#0070c9] h-11 text-sm font-semibold text-white transition shadow-sm hover:shadow-md cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full rounded-xl bg-[#076aad] hover:bg-[#055990] h-11 text-sm font-semibold text-white transition shadow-sm hover:shadow-md cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span>{busy ? 'Sending code…' : 'Get OTP'}</span>
               <ArrowRight size={16} />

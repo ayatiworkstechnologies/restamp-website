@@ -18,13 +18,15 @@ import {
 import { searchListings, type ListingSearch } from '@/lib/api/buyer';
 import { errorMessage } from '@/lib/api/client';
 import { cardToProperty } from '@/lib/api/mappers';
+import { getBuyerBhkRequest, parseBuyerBhkQuery, setBuyerBhkQuery } from '@/lib/buyerListingBhk';
+import { BUYER_LISTING_PURPOSES, parseBuyerListingPurpose, type BuyerListingPurpose } from '@/lib/buyerListingPurpose';
 import { submitEnquiry } from '@/lib/buyerEnquiry';
 import { toast } from '@/lib/notify';
+import { ScrollReveal } from '@/components/common/ScrollReveal';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import PropertyCard from '@/components/property/PropertyCard';
 import FullFiltersModal, {
-  FilterValues,
   initialFilterValues,
   countActiveFilters,
   filterPropertiesWithValues,
@@ -33,9 +35,8 @@ import FullFiltersModal, {
 import type { Property } from '@/data/properties';
 
 const DEAL_BY_PURPOSE: Record<string, ListingSearch['deal']> = { Buy: 'BUY', Resale: 'RESALE', Rent: 'RENT', Lease: 'LEASE' };
-
-const purposeTabs = ['Buy', 'Resale', 'Rent', 'Lease'] as const;
-type PurposeType = (typeof purposeTabs)[number];
+const { bhk: _initialBhk, ...initialListingFilters } = initialFilterValues;
+type LocalListingFilters = typeof initialListingFilters;
 
 const propertyTypes = [
   'All property types',
@@ -98,7 +99,7 @@ function normalizeFurnishingParam(raw: string | null): string[] {
   return [];
 }
 
-function matchBudgetPreset(purpose: PurposeType, minPrice?: number, maxPrice?: number): string {
+function matchBudgetPreset(purpose: BuyerListingPurpose, minPrice?: number, maxPrice?: number): string {
   if (minPrice === undefined && maxPrice === undefined) return 'any';
   if (purpose === 'Rent' || purpose === 'Lease') {
     if (minPrice === undefined && maxPrice === 25000) return 'under-25k';
@@ -157,18 +158,10 @@ function budgetBoundsRupees(budget: string, customMin?: number, customMax?: numb
   return map[budget] || {};
 }
 
-function parseUrlFilters(sp: { get: (key: string) => string | null }): FilterValues {
-  const purposeParam = sp.get('purpose');
-  const purpose: PurposeType =
-    purposeParam && ['Buy', 'Resale', 'Rent', 'Lease'].includes(purposeParam)
-      ? (purposeParam as PurposeType)
-      : 'Buy';
+function parseUrlFilters(sp: { get: (key: string) => string | null }): LocalListingFilters {
+  const purpose = parseBuyerListingPurpose(sp.get('purpose'));
   const rawLoc = sp.get('locality') || sp.get('city') || 'All Chennai';
   const locality = rawLoc && rawLoc !== 'All cities' && rawLoc !== 'Chennai' ? rawLoc : 'All Chennai';
-  const rawBhk = (sp.get('bhk') || '').trim();
-  const bhk = rawBhk
-    ? rawBhk.split(',').map((b) => b.trim()).filter(Boolean)
-    : [];
   const rawMin = sp.get('minPrice');
   const rawMax = sp.get('maxPrice');
   const minPrice = rawMin && Number.isFinite(Number(rawMin)) ? Number(rawMin) : undefined;
@@ -176,12 +169,11 @@ function parseUrlFilters(sp: { get: (key: string) => string | null }): FilterVal
   const preset = matchBudgetPreset(purpose, minPrice, maxPrice);
 
   return {
-    ...initialFilterValues,
+    ...initialListingFilters,
     purpose,
     city: 'Chennai',
     locality,
     propertyType: normalizeTypeParam(sp.get('type')),
-    bhk,
     budget: preset,
     customMinPrice: preset === 'any' ? minPrice : undefined,
     customMaxPrice: preset === 'any' ? maxPrice : undefined,
@@ -230,16 +222,19 @@ const sortOptions = [
 ];
 
 export default function BuyerSearchPage() {
+  const mainRef = useRef<HTMLElement>(null);
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const searchParamsKey = searchParams.toString();
+  const filtersQuery = new URLSearchParams(searchParams.toString());
+  const rawBhk = filtersQuery.get('bhk');
+  filtersQuery.delete('bhk');
+  const filtersQueryKey = filtersQuery.toString();
+  const bhk = useMemo(() => parseBuyerBhkQuery(rawBhk), [rawBhk]);
 
-  // Read initial params
   const initialQuery = searchParams.get('q') || '';
-
-  // Core Unified Filter State - Focused 100% on Chennai
-  const [filterValues, setFilterValues] = useState<FilterValues>(() => parseUrlFilters(searchParams));
+  const [localFilters, setFilterValues] = useState(() => parseUrlFilters(searchParams));
+  const filterValues = useMemo(() => ({ ...localFilters, bhk }), [localFilters, bhk]);
 
   // Backend properties state
   const [backendProperties, setBackendProperties] = useState<Property[]>([]);
@@ -296,11 +291,21 @@ export default function BuyerSearchPage() {
     };
   }, []);
 
-  // Sync state whenever URL query params change (e.g. clicking Header mega menu links)
+  // A BHK-only history change must keep the filters applied locally.
   useEffect(() => {
-    setSearchQuery(searchParams.get('q') || '');
-    setFilterValues(parseUrlFilters(searchParams));
-  }, [searchParamsKey, searchParams]);
+    const params = new URLSearchParams(filtersQueryKey);
+    setSearchQuery(params.get('q') || '');
+    setFilterValues(parseUrlFilters(params));
+  }, [filtersQueryKey]);
+
+  useEffect(() => {
+    if (rawBhk === null || rawBhk === bhk.join(',')) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('bhk') !== rawBhk) return;
+
+    setBuyerBhkQuery(url.searchParams, bhk);
+    window.history.replaceState(null, '', url);
+  }, [rawBhk, bhk]);
 
   // Listings come only from the backend (GET /buyer/listings, public, verified + available only).
   const backendLocality =
@@ -314,19 +319,7 @@ export default function BuyerSearchPage() {
   const backendBounds = budgetBoundsRupees(filterValues.budget, filterValues.customMinPrice, filterValues.customMaxPrice);
   const backendMinPricePaise = backendBounds.min !== undefined ? Math.round(backendBounds.min * 100) : undefined;
   const backendMaxPricePaise = backendBounds.max !== undefined ? Math.round(backendBounds.max * 100) : undefined;
-  const backendBhkSingle = filterValues.bhk.length === 1 ? filterValues.bhk[0] : undefined;
-  const backendBedrooms =
-    backendBhkSingle && /^\d+$/.test(backendBhkSingle) && backendBhkSingle !== '5'
-      ? Number(backendBhkSingle)
-      : undefined;
-  const backendBedroomsMin =
-    backendBhkSingle === '4+'
-      ? 4
-      : backendBhkSingle === '5' || backendBhkSingle === '5+'
-      ? 5
-      : filterValues.bhk.length > 1
-      ? Math.min(...filterValues.bhk.map((b) => parseInt(b, 10)).filter(Number.isFinite))
-      : undefined;
+  const { bedrooms: backendBedrooms, bedrooms_min: backendBedroomsMin } = getBuyerBhkRequest(bhk);
   const backendConstructionStatus =
     filterValues.badges.length === 1 ? BACKEND_STATUS_BY_BADGE[filterValues.badges[0]] : undefined;
   const backendFurnishing =
@@ -354,6 +347,7 @@ export default function BuyerSearchPage() {
       controller.signal,
     )
       .then((page) => {
+        if (controller.signal.aborted) return;
         setBackendProperties(page.items.map(cardToProperty));
         setIsLoadingProperties(false);
       })
@@ -414,7 +408,7 @@ export default function BuyerSearchPage() {
   };
 
   // Filter helper setters
-  const updatePurpose = (purpose: PurposeType) => {
+  const updatePurpose = (purpose: BuyerListingPurpose) => {
     setFilterValues((prev) => ({
       ...prev,
       purpose,
@@ -455,12 +449,16 @@ export default function BuyerSearchPage() {
     setFilterValues((prev) => ({ ...prev, propertyType }));
   };
 
-  const updateBhk = (bhkVal: string) => {
-    setFilterValues((prev) => ({
-      ...prev,
-      bhk: bhkVal === 'any' ? [] : [bhkVal],
-    }));
+  const updateBhkQuery = (selections: string[]) => {
+    const url = new URL(window.location.href);
+    if ((url.searchParams.get('bhk') ?? '') === selections.join(',')) return;
+
+    setBuyerBhkQuery(url.searchParams, selections);
+    // Keep the current page and its other filter state while creating a Back entry.
+    window.history.pushState(null, '', url);
   };
+
+  const updateBhk = (value: string) => updateBhkQuery(value === 'any' ? [] : [value]);
 
   const updateBudget = (budget: string) => {
     setFilterValues((prev) => ({
@@ -476,7 +474,7 @@ export default function BuyerSearchPage() {
     setSearchQuery('');
     setSelectedSort('recommended');
     setFilterValues({
-      ...initialFilterValues,
+      ...initialListingFilters,
       purpose: filterValues.purpose,
     });
     if (baseRoute === '/rent' || baseRoute === '/resale' || filterValues.purpose === 'Buy') {
@@ -487,6 +485,10 @@ export default function BuyerSearchPage() {
   };
 
   const removeSingleFilter = (type: string, value?: string) => {
+    if (type === 'bhk') {
+      updateBhkQuery(bhk.filter((selection) => selection !== value));
+      return;
+    }
     setFilterValues((prev) => {
       switch (type) {
         case 'locality':
@@ -494,8 +496,6 @@ export default function BuyerSearchPage() {
           return { ...prev, locality: 'All Chennai', city: 'Chennai' };
         case 'propertyType':
           return { ...prev, propertyType: 'All property types' };
-        case 'bhk':
-          return { ...prev, bhk: prev.bhk.filter((b) => b !== value) };
         case 'budget':
           return { ...prev, budget: 'any', customMinPrice: undefined, customMaxPrice: undefined };
         case 'furnishing':
@@ -558,7 +558,7 @@ export default function BuyerSearchPage() {
     }, 2200);
   };
 
-  const heroTitles: Record<PurposeType, { eyebrow: string; title: string; subtitle: string }> = {
+  const heroTitles: Record<BuyerListingPurpose, { eyebrow: string; title: string; subtitle: string }> = {
     Buy: {
       eyebrow: 'PROPERTIES IN CHENNAI',
       title: 'Find a place to call your own in Chennai',
@@ -587,7 +587,8 @@ export default function BuyerSearchPage() {
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <Header />
 
-      <main className="flex-1">
+      <main ref={mainRef} data-local-scroll-reveal className="flex-1">
+        <ScrollReveal scope={mainRef} />
         {/* Blue Search Hero Section */}
         <section className={`relative bg-[#087ed9] text-white pt-6 pb-10 ${isSearchFocused ? "z-[45]" : ""}`}>
           <div className="container-site">
@@ -606,7 +607,7 @@ export default function BuyerSearchPage() {
 
             {/* Purpose Tabs: Buy, Resale, Rent, Lease */}
             <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 mb-5">
-              {purposeTabs.map((purpose) => {
+              {BUYER_LISTING_PURPOSES.map((purpose) => {
                 const isActive = selectedPurpose === purpose;
                 return (
                   <button
@@ -647,7 +648,9 @@ export default function BuyerSearchPage() {
                     size={18}
                     className="text-slate-400 absolute left-4 pointer-events-none"
                   />
+                  <label className="sr-only" htmlFor="listing-search">Search Chennai properties</label>
                   <input
+                    id="listing-search"
                     ref={searchInputRef}
                     type="text"
                     value={searchQuery}
@@ -878,10 +881,15 @@ export default function BuyerSearchPage() {
         {/* Filter Toolbar Bar */}
         <section className="bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs">
           <div className="container-site py-3">
-            {/* Mobile: one swipeable row so the sticky bar stays short. sm+: wraps as before. */}
-            <div className="no-scrollbar -mx-6 flex items-center gap-2 overflow-x-auto px-6 sm:mx-0 sm:flex-wrap sm:justify-between sm:gap-3 sm:overflow-visible sm:px-0 [&>*]:shrink-0">
+            {/* Let the controls share wrap rows below the desktop layout. */}
+            <div
+              role="group"
+              aria-label="Property filters"
+              data-property-filters
+              className="flex flex-wrap items-center gap-2 sm:gap-2.5 xl:justify-between xl:gap-3 [&_select]:max-w-full"
+            >
               {/* Left Filters */}
-              <div className="flex items-center gap-2 sm:flex-wrap sm:gap-2.5 [&>*]:shrink-0">
+              <div className="contents xl:flex xl:max-w-full xl:flex-wrap xl:items-center xl:gap-2.5">
                 {/* Full Filters Button with Counter */}
                 <button
                   type="button"
@@ -901,17 +909,17 @@ export default function BuyerSearchPage() {
                   )}
                 </button>
 
-                <span className="h-5 w-[1px] bg-slate-200 hidden sm:inline-block" />
+                <span className="hidden h-5 w-px bg-slate-200 xl:inline-block" />
 
                 {/* Purpose Dropdown Selector */}
-                <div className="relative">
+                <div className="relative min-w-0 max-w-full">
                   <select
                     value={filterValues.purpose}
-                    onChange={(e) => updatePurpose(e.target.value as PurposeType)}
+                    onChange={(e) => updatePurpose(e.target.value as BuyerListingPurpose)}
                     aria-label="Filter by purpose"
-                    className="appearance-none bg-sky-50 border border-sky-200 text-[#087ed9] font-bold rounded-lg pl-3 pr-7 py-2 text-xs focus:outline-hidden cursor-pointer"
+                    className="appearance-none bg-sky-50 border border-sky-200 text-[#087ed9] font-bold rounded-lg pl-3 pr-7 py-2 text-xs cursor-pointer"
                   >
-                    {purposeTabs.map((p) => (
+                    {BUYER_LISTING_PURPOSES.map((p) => (
                       <option key={p} value={p}>
                         {p}
                       </option>
@@ -924,12 +932,12 @@ export default function BuyerSearchPage() {
                 </div>
 
                 {/* Locality Dropdown */}
-                <div className="relative">
+                <div className="relative min-w-0 max-w-full">
                   <select
                     value={filterValues.locality}
                     onChange={(e) => updateLocality(e.target.value)}
                     aria-label="Filter by Chennai locality"
-                    className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-7 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 focus:outline-hidden cursor-pointer"
+                    className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-7 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 cursor-pointer"
                   >
                     {localityOptions.map((loc) => (
                       <option key={loc} value={loc}>
@@ -944,12 +952,12 @@ export default function BuyerSearchPage() {
                 </div>
 
                 {/* Property Type Dropdown */}
-                <div className="relative">
+                <div className="relative min-w-0 max-w-full">
                   <select
                     value={filterValues.propertyType}
                     onChange={(e) => updateType(e.target.value)}
                     aria-label="Filter by property type"
-                    className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-7 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 focus:outline-hidden cursor-pointer"
+                    className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-7 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 cursor-pointer"
                   >
                     {propertyTypes.map((t) => (
                       <option key={t} value={t}>
@@ -964,12 +972,12 @@ export default function BuyerSearchPage() {
                 </div>
 
                 {/* BHK Dropdown */}
-                <div className="relative">
+                <div className="relative min-w-0 max-w-full">
                   <select
-                    value={filterValues.bhk.length === 1 ? filterValues.bhk[0] : (filterValues.bhk.length > 1 ? 'multi' : 'any')}
+                    value={selectedBhk}
                     onChange={(e) => updateBhk(e.target.value)}
                     aria-label="Filter by BHK"
-                    className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-7 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 focus:outline-hidden cursor-pointer"
+                    className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-7 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 cursor-pointer"
                   >
                     <option value="any">Any BHK</option>
                     <option value="1">1 BHK</option>
@@ -991,12 +999,12 @@ export default function BuyerSearchPage() {
                 </div>
 
                 {/* Budget Dropdown */}
-                <div className="relative">
+                <div className="relative min-w-0 max-w-full">
                   <select
                     value={filterValues.budget}
                     onChange={(e) => updateBudget(e.target.value)}
                     aria-label="Filter by budget"
-                    className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-7 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 focus:outline-hidden cursor-pointer"
+                    className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-7 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 cursor-pointer"
                   >
                     {activeBudgetOptions.map((b) => (
                       <option key={b.value} value={b.value}>
@@ -1012,12 +1020,12 @@ export default function BuyerSearchPage() {
               </div>
 
               {/* Right Sort Dropdown */}
-              <div className="relative">
+              <div className="relative min-w-0 max-w-full sm:ml-auto">
                 <select
                   value={selectedSort}
                   onChange={(e) => setSelectedSort(e.target.value)}
                   aria-label="Sort properties"
-                  className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-7 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 focus:outline-hidden cursor-pointer"
+                  className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-7 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 cursor-pointer"
                 >
                   {sortOptions.map((s) => (
                     <option key={s.value} value={s.value}>
@@ -1038,8 +1046,8 @@ export default function BuyerSearchPage() {
                 <span className="text-slate-400 text-[11px] font-semibold mr-1">Active:</span>
 
                 {filterValues.locality && filterValues.locality !== 'All Chennai' && filterValues.locality !== 'All localities' && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[#087ed9] border border-sky-200 font-medium">
-                    <span>{filterValues.locality}</span>
+                  <span className="inline-flex max-w-full items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[#087ed9] border border-sky-200 font-medium">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{filterValues.locality}</span>
                     <button onClick={() => removeSingleFilter('locality')} className="hover:text-red-500 cursor-pointer">
                       <X size={12} />
                     </button>
@@ -1058,7 +1066,12 @@ export default function BuyerSearchPage() {
                 {filterValues.bhk.map((b) => (
                   <span key={b} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[#087ed9] border border-sky-200 font-medium">
                     <span>{b === '5' ? '5+ BHK' : `${b} BHK`}</span>
-                    <button onClick={() => removeSingleFilter('bhk', b)} className="hover:text-red-500 cursor-pointer">
+                    <button
+                      type="button"
+                      aria-label={`Remove ${b === '5' ? '5+' : b} BHK filter`}
+                      onClick={() => removeSingleFilter('bhk', b)}
+                      className="hover:text-red-500 cursor-pointer"
+                    >
                       <X size={12} />
                     </button>
                   </span>
@@ -1143,7 +1156,7 @@ export default function BuyerSearchPage() {
         <section className="container-site py-8">
           {/* Header Count & Inventory Disclaimer */}
           <div className="mb-6 flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+            <h2 className="min-w-0 text-base sm:text-lg font-bold text-slate-900 [overflow-wrap:anywhere]">
               {filteredProperties.length} {selectedPurpose} properties in {filterValues.locality === 'All Chennai' ? 'Chennai' : filterValues.locality}
             </h2>
             <p className="text-xs text-slate-400">
@@ -1291,13 +1304,14 @@ export default function BuyerSearchPage() {
         isOpen={isFilterModalOpen}
         onClose={() => setIsFilterModalOpen(false)}
         filters={filterValues}
-        onApply={(newFilters) => setFilterValues(newFilters)}
-        onReset={() =>
-          setFilterValues({
-            ...initialFilterValues,
-            purpose: filterValues.purpose,
-          })
-        }
+        onApply={({ bhk: selections, ...newFilters }) => {
+          setFilterValues(newFilters);
+          updateBhkQuery(selections);
+        }}
+        onReset={() => {
+          setFilterValues({ ...initialListingFilters, purpose: filterValues.purpose });
+          updateBhkQuery([]);
+        }}
         allProperties={backendProperties}
       />
 

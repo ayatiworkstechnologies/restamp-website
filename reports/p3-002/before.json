@@ -1,0 +1,77 @@
+[
+  {
+    "label": "Buy mega-menu 4+ link",
+    "url": "/buy?bhk=4+",
+    "selected": "4",
+    "request": {
+      "deal": "BUY",
+      "bedrooms": "4",
+      "sort": "relevance",
+      "page": "1",
+      "page_size": "100"
+    },
+    "visibleListings": [
+      "Mock 4 Bedroom Listing"
+    ]
+  },
+  {
+    "label": "Legacy Rent URL",
+    "url": "/buy?bhk=4+&purpose=Rent",
+    "selected": "4",
+    "request": {
+      "deal": "RENT",
+      "bedrooms": "4",
+      "sort": "relevance",
+      "page": "1",
+      "page_size": "100"
+    },
+    "visibleListings": [
+      "Mock 4 Bedroom Listing"
+    ]
+  },
+  {
+    "label": "Correctly encoded direct URL",
+    "url": "/buy?bhk=4%2B",
+    "selected": "4+",
+    "request": {
+      "deal": "BUY",
+      "bedrooms_min": "4",
+      "sort": "relevance",
+      "page": "1",
+      "page_size": "100"
+    },
+    "visibleListings": [
+      "Mock 4 Bedroom Listing",
+      "Mock 5 Bedroom Listing",
+      "Mock 6 Bedroom Listing"
+    ]
+  },
+  {
+    "label": "Toolbar selection only in local state",
+    "url": "/buy",
+    "selected": "4+",
+    "request": {
+      "deal": "BUY",
+      "bedrooms_min": "4",
+      "sort": "relevance",
+      "page": "1",
+      "page_size": "100"
+    },
+    "visibleListings": [
+      "Mock 4 Bedroom Listing",
+      "Mock 5 Bedroom Listing",
+      "Mock 6 Bedroom Listing"
+    ]
+  },
+  {
+    "label": "Refreshing toolbar selection",
+    "url": "/buy",
+    "selected": "any",
+    "request": {
+      "deal": "BUY",
+      "sort": "relevance",
+      "page": "1",
+      "page_size": "100"
+    }
+  }
+]

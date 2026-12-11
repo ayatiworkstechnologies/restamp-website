@@ -1,0 +1,13 @@
+id,root_cause,solution,changed_files,verification,status
+P3-003,Search fields relied on placeholders,Associated labels and scoped keyboard focus,BuyerSearchPage.tsx; PropertyDetailsView.tsx; SearchPanel.tsx; globals.css,focused.json,Verified
+P3-004,Clickable gallery containers and unlabelled controls,Photo buttons and native modal with keyboard dismissal and focus restoration,PropertyDetailsView.tsx,focused.json; after-gallery.png,Verified
+P3-006,Category breadcrumb was hard-coded to Buy,Derive category and destination from listing purpose,PropertyDetailsView.tsx,focused.json,Verified
+P3-007,Static generic detail metadata,Use the public listing response with bounded fallback,properties/[id]/page.tsx; backendUrl.ts; client.ts,focused.json; build.log,Verified with mocks
+P4-001,Button and placeholder contrast were too low,Use darker brand blue and placeholder text,login/page.tsx,focused.json; before-login-320x800.png; after-login-320x800.png,Verified
+P4-002,Email had no required marker or field error association,Add visible indicator and native requirement linked to inline validation,login/page.tsx,focused.json,Verified
+P4-003,Pricing tabs lacked roving focus and panel association,Associate tab panel and support Arrow keys Home and End,pricing/page.tsx,focused.json,Verified
+P4-004,Onboarding copy referred to mobile-first login,Describe email OTP and role selection,pricing/page.tsx,focused.json,Verified
+P4-005,Login inherited site metadata,Add login route metadata,login/layout.tsx,focused.json; build.log,Verified
+P5-001,Locality grid expanded to fit intrinsic card widths,Bound the grid track and let mobile text wrap,page.tsx,after.json; focused.json; before-localities-320x800.png; after-localities-320x800-double-text.png,Verified
+P3-005,Backend media association outstanding,Frontend preserved,,BACKEND_DEPENDENCIES.md,Outstanding
+P2-005,Live project integration outstanding,Existing frontend preserved,,BACKEND_DEPENDENCIES.md,Outstanding

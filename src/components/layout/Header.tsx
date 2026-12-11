@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useLayoutEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
@@ -73,7 +73,7 @@ const rentMegaData = {
     { label: '1 BHK Flats & Compacts', sub: 'Ideal for singles & bachelors', href: '/rent?bhk=1' },
     { label: '2 BHK Family Apartments', sub: 'Most popular rental format', href: '/rent?bhk=2' },
     { label: '3 BHK Spacious Residences', sub: 'Clubhouse & modern amenities', href: '/rent?bhk=3' },
-    { label: '4+ BHK Penthouses & Villas', sub: 'Luxury private homes for rent', href: '/rent?bhk=4+' },
+    { label: '4+ BHK Penthouses & Villas', sub: 'Luxury private homes for rent', href: `/rent?${new URLSearchParams({ bhk: '4+' })}` },
   ],
   categories: [
     { label: 'Flats & Apartments', sub: 'High-rise & gated community flats', href: '/rent?type=Apartments' },
@@ -103,7 +103,7 @@ const resaleMegaData = {
     { label: '1 BHK Resale Flats', sub: 'Affordable ready-to-move homes', href: '/resale?bhk=1' },
     { label: '2 BHK Resale Apartments', sub: 'Most popular resale format', href: '/resale?bhk=2' },
     { label: '3 BHK Resale Homes', sub: 'Spacious homes in settled areas', href: '/resale?bhk=3' },
-    { label: '4+ BHK Resale Villas', sub: 'Premium pre-owned residences', href: '/resale?bhk=4+' },
+    { label: '4+ BHK Resale Villas', sub: 'Premium pre-owned residences', href: `/resale?${new URLSearchParams({ bhk: '4+' })}` },
   ],
   categories: [
     { label: 'Resale Apartments', sub: 'Established communities', href: '/resale?type=Apartments' },
@@ -152,6 +152,16 @@ const projectsMegaData = {
 
 /* 5. Large For Dealers Mega Menu Data */
 
+const BUYER_MEGA_MENUS = [
+  { name: 'Buy', href: '/buy' },
+  { name: 'Rent', href: '/rent' },
+  { name: 'Resale', href: '/resale' },
+] as const;
+
+type MegaMenuName = (typeof BUYER_MEGA_MENUS)[number]['name'];
+
+const MEGA_MENU_FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087ed9]';
+
 /** Owner workspace links shown instead of Buyer navigation while the active role is OWNER. */
 const OWNER_HEADER_LINKS = [
   { label: 'Dashboard', href: '/owner/dashboard' },
@@ -165,30 +175,44 @@ const OWNER_HEADER_LINKS = [
 export default function Header() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  const [dropdown, setDropdown] = useState<{ name: MegaMenuName; pinned: boolean } | null>(null);
+  const activeDropdown = dropdown?.name;
   const [userDropdown, setUserDropdown] = useState(false);
   const pathname = usePathname();
   const wishlistCount = useWishlist().length;
   const [profile, setProfile] = useState<Profile | null>(null);
 
+  const drawerRef = useRef<HTMLDialogElement>(null);
+  const drawerTriggerRef = useRef<HTMLButtonElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const userDropdownRef = useRef<HTMLDivElement>(null);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const handleDropdownEnter = (name: string) => {
+  const cancelHoverClose = () => {
     if (hoverTimeoutRef.current) {
       clearTimeout(hoverTimeoutRef.current);
       hoverTimeoutRef.current = null;
     }
-    setActiveDropdown(name);
   };
 
-  const handleDropdownLeave = () => {
-    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+  const handleDropdownEnter = (name: MegaMenuName) => {
+    const activePanel = activeDropdown && document.getElementById(`desktop-panel-${activeDropdown}`);
+    if (activeDropdown !== name && activePanel && activePanel.contains(document.activeElement)) return;
+
+    cancelHoverClose();
+    setDropdown((current) => current?.name === name ? current : { name, pinned: false });
+  };
+
+  const handleDropdownLeave = (name: MegaMenuName) => {
+    cancelHoverClose();
     hoverTimeoutRef.current = setTimeout(() => {
-      setActiveDropdown(null);
+      const group = document.getElementById(`desktop-menu-${name}`);
+      if (group?.querySelector(':focus-visible')) return;
+      setDropdown((current) => current?.name === name && !current.pinned ? null : current);
     }, 220);
   };
+
+  useEffect(() => cancelHoverClose, []);
 
   const { session } = useSession();
   const [roleSwitchBusy, setRoleSwitchBusy] = useState(false);
@@ -205,48 +229,72 @@ export default function Header() {
   // Close menus on page route changes
   useEffect(() => {
     setOpen(false);
-    setActiveDropdown(null);
+    setDropdown(null);
     setUserDropdown(false);
   }, [pathname]);
 
-  // Lock body scroll when mobile drawer is open
-  useEffect(() => {
-    if (open) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+  useLayoutEffect(() => {
+    const drawer = drawerRef.current;
+    if (!open || !drawer) return;
+
+    const root = document.documentElement;
+    const body = document.body;
+    const previousRootOverflow = root.style.overflow;
+    const previousBodyOverflow = body.style.overflow;
+    const previousGutter = root.style.scrollbarGutter;
+    if (window.innerWidth > root.clientWidth) root.style.scrollbarGutter = 'stable';
+    root.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    drawer.showModal();
+    const openedAtWidth = root.clientWidth;
+
+    const handleResize = () => {
+      // Mobile browser chrome can resize the viewport vertically during scrolling.
+      if (root.clientWidth !== openedAtWidth) setOpen(false);
+    };
+    window.addEventListener('resize', handleResize);
     return () => {
-      document.body.style.overflow = '';
+      window.removeEventListener('resize', handleResize);
+      drawer.close();
+      root.style.overflow = previousRootOverflow;
+      root.style.scrollbarGutter = previousGutter;
+      body.style.overflow = previousBodyOverflow;
+      drawerTriggerRef.current?.focus({ preventScroll: true });
     };
   }, [open]);
 
   // Click outside to dismiss dropdowns
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
+      if (activeDropdown && !document.getElementById(`desktop-menu-${activeDropdown}`)?.contains(e.target as Node)) {
+        cancelHoverClose();
+        setDropdown(null);
+      }
       if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
-        setActiveDropdown(null);
         setUserDropdown(false);
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setActiveDropdown(null);
+      if (e.key === 'Escape' && !open) {
+        if (activeDropdown) {
+          cancelHoverClose();
+          document.getElementById(`desktop-toggle-${activeDropdown}`)?.focus();
+          setDropdown(null);
+        }
         setUserDropdown(false);
-        setOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('pointerdown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
+  }, [activeDropdown, open]);
 
   const closeMenu = () => {
     setOpen(false);
-    setActiveDropdown(null);
+    setDropdown(null);
   };
 
   const logout = async () => {
@@ -280,6 +328,518 @@ export default function Header() {
   const displayContact = profile?.email || formatPhoneDisplay(profile?.mobile) || 'Signed in';
 
 
+  const renderMegaMenu = (name: MegaMenuName | 'Projects') => (
+    <div className="pointer-events-auto rounded-[28px] border border-slate-100/90 bg-white p-7 sm:p-8 shadow-[0_25px_70px_rgba(0,0,0,0.18)] [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-[#087ed9]">
+      {/* ----------------- 1. BUY LARGE DROPDOWN ----------------- */}
+      {name === 'Buy' && (
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
+          {/* Col 1: Property Types (3 cols) */}
+          <div className="md:col-span-3">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
+              Property Types
+            </p>
+            <div className="space-y-3">
+              {buyMegaData.types.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  onClick={() => setDropdown(null)}
+                  className="group block"
+                >
+                  <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
+                    {item.label}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
+                    {item.sub}
+                  </p>
+                </Link>
+              ))}
+            </div>
+
+            <div className="mt-5 pt-4 border-t border-slate-100">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                Status & Availability
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {buyMegaData.statuses.map((st) => (
+                  <Link
+                    key={st.label}
+                    href={st.href}
+                    onClick={() => setDropdown(null)}
+                    className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#087ed9] hover:bg-sky-50 hover:text-[#087ed9] transition"
+                  >
+                    {st.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Col 2: By Budget & Bedrooms (3 cols) */}
+          <div className="md:col-span-3">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
+              By Budget
+            </p>
+            <div className="space-y-3">
+              {buyMegaData.budgets.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  onClick={() => setDropdown(null)}
+                  className="group block"
+                >
+                  <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
+                    {item.label}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
+                    {item.sub}
+                  </p>
+                </Link>
+              ))}
+            </div>
+
+            <div className="mt-5 pt-4 border-t border-slate-100">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                Quick BHK Filter
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {['1 BHK', '2 BHK', '3 BHK', '4+ BHK'].map((bhk, i) => (
+                  <Link
+                    key={bhk}
+                    href={`/buy?${new URLSearchParams({ bhk: i === 3 ? '4+' : String(i + 1) })}`}
+                    onClick={() => setDropdown(null)}
+                    className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#087ed9] hover:bg-sky-50 hover:text-[#087ed9] transition"
+                  >
+                    {bhk}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Col 3: Top Localities (3 cols) */}
+          <div className="md:col-span-3 rounded-2xl bg-slate-50/70 p-5 border border-slate-100">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-3.5">
+              Top Chennai Localities
+            </p>
+            <div className="space-y-3">
+              {buyMegaData.localities.map((item) => (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  onClick={() => setDropdown(null)}
+                  className="group block"
+                >
+                  <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
+                    {item.name}
+                  </p>
+                  <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
+                    {item.tag}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Col 4: Featured Promo Card (3 cols) */}
+          <div className="bg-gradient-to-br from-sky-50 to-white border border-sky-100 text-slate-900 md:col-span-3 rounded-2xl p-6 flex flex-col justify-between shadow-md relative overflow-hidden">
+            <div className="relative z-10">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087ed9]/30 border border-[#38bdf8]/40 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#38bdf8] uppercase">
+                Zero Brokerage Assurance
+              </span>
+              <h4 className="text-base font-extrabold text-slate-900 mt-3 leading-tight">
+                Direct From Verified Owners
+              </h4>
+              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+                Skip middleman commissions completely. Connect with genuine home sellers in Chennai directly.
+              </p>
+            </div>
+
+            <div className="relative z-10 pt-5 space-y-2.5">
+              <Link
+                href="/buy"
+                onClick={() => setDropdown(null)}
+                className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#087ed9] h-11 text-xs font-bold text-white hover:bg-[#0070c9] shadow-sm transition"
+              >
+                Explore All Buy Homes <ArrowRight size={13} />
+              </Link>
+              {isOwnerSession && (
+                <Link
+                  href="/sell"
+                  onClick={() => setDropdown(null)}
+                  className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
+                >
+                  Selling your property? List Your Property →
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ----------------- 2. RENT LARGE DROPDOWN ----------------- */}
+      {name === 'Rent' && (
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
+          {/* Col 1: Bedrooms (3 cols) */}
+          <div className="md:col-span-3">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
+              By Configuration
+            </p>
+            <div className="space-y-3">
+              {rentMegaData.bedrooms.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  onClick={() => setDropdown(null)}
+                  className="group block"
+                >
+                  <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
+                    {item.label}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
+                    {item.sub}
+                  </p>
+                </Link>
+              ))}
+            </div>
+
+            <div className="mt-5 pt-4 border-t border-slate-100">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                Monthly Rent Budget
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {rentMegaData.budgets.map((b) => (
+                  <Link
+                    key={b.label}
+                    href={b.href}
+                    onClick={() => setDropdown(null)}
+                    className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#087ed9] hover:bg-sky-50 hover:text-[#087ed9] transition"
+                  >
+                    {b.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Col 2: Categories (3 cols) */}
+          <div className="md:col-span-3">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
+              Property Category
+            </p>
+            <div className="space-y-3">
+              {rentMegaData.categories.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  onClick={() => setDropdown(null)}
+                  className="group block"
+                >
+                  <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
+                    {item.label}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
+                    {item.sub}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Col 3: Rental Hotspots (3 cols) */}
+          <div className="md:col-span-3 rounded-2xl bg-slate-50/70 p-5 border border-slate-100">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-3.5">
+              Top Rental Hotspots
+            </p>
+            <div className="space-y-3">
+              {rentMegaData.hotspots.map((item) => (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  onClick={() => setDropdown(null)}
+                  className="group block"
+                >
+                  <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
+                    {item.name}
+                  </p>
+                  <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
+                    {item.tag}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Col 4: Featured Promo Card (3 cols) */}
+          <div className="md:col-span-3 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-blue-50/70 border border-sky-100 p-6 flex flex-col justify-between shadow-xs">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087ed9] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">
+                Direct Landlords
+              </span>
+              <h4 className="text-base font-extrabold text-slate-900 mt-3 leading-tight">
+                Zero Commission Rentals
+              </h4>
+              <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+                Rent genuine homes directly from landlords. Encrypted phone number privacy protection included.
+              </p>
+            </div>
+
+            <div className="pt-5 space-y-2.5">
+              <Link
+                href="/rent"
+                onClick={() => setDropdown(null)}
+                className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#087ed9] h-11 text-xs font-bold text-white hover:bg-[#0070c9] shadow-sm transition"
+              >
+                Browse Rentals <ArrowRight size={13} />
+              </Link>
+              {isOwnerSession && (
+                <Link
+                  href="/sell?purpose=Rent"
+                  onClick={() => setDropdown(null)}
+                  className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
+                >
+                  Owner? List Your Property →
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ----------------- 2b. RESALE LARGE DROPDOWN ----------------- */}
+      {name === 'Resale' && (
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
+          {/* Col 1: Bedrooms (3 cols) */}
+          <div className="md:col-span-3">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
+              By Configuration
+            </p>
+            <div className="space-y-3">
+              {resaleMegaData.bedrooms.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  onClick={() => setDropdown(null)}
+                  className="group block"
+                >
+                  <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
+                    {item.label}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
+                    {item.sub}
+                  </p>
+                </Link>
+              ))}
+            </div>
+
+            <div className="mt-5 pt-4 border-t border-slate-100">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                Resale Budget
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {resaleMegaData.budgets.map((b) => (
+                  <Link
+                    key={b.label}
+                    href={b.href}
+                    onClick={() => setDropdown(null)}
+                    className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#087ed9] hover:bg-sky-50 hover:text-[#087ed9] transition"
+                  >
+                    {b.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Col 2: Categories (3 cols) */}
+          <div className="md:col-span-3">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
+              Property Category
+            </p>
+            <div className="space-y-3">
+              {resaleMegaData.categories.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  onClick={() => setDropdown(null)}
+                  className="group block"
+                >
+                  <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
+                    {item.label}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
+                    {item.sub}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Col 3: Resale Localities (3 cols) */}
+          <div className="md:col-span-3 rounded-2xl bg-slate-50/70 p-5 border border-slate-100">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-3.5">
+              Top Resale Localities
+            </p>
+            <div className="space-y-3">
+              {resaleMegaData.hotspots.map((item) => (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  onClick={() => setDropdown(null)}
+                  className="group block"
+                >
+                  <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
+                    {item.name}
+                  </p>
+                  <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
+                    {item.tag}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Col 4: Featured Promo Card (3 cols) */}
+          <div className="md:col-span-3 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-blue-50/70 border border-sky-100 p-6 flex flex-col justify-between shadow-xs">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087ed9] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">
+                Verified Sellers
+              </span>
+              <h4 className="text-base font-extrabold text-slate-900 mt-3 leading-tight">
+                Ready-to-Move Resale Homes
+              </h4>
+              <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+                Buy pre-owned homes directly from verified owners, with clear prices and no hidden brokerage.
+              </p>
+            </div>
+
+            <div className="pt-5 space-y-2.5">
+              <Link
+                href="/resale"
+                onClick={() => setDropdown(null)}
+                className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#087ed9] h-11 text-xs font-bold text-white hover:bg-[#0070c9] shadow-sm transition"
+              >
+                Browse Resale Homes <ArrowRight size={13} />
+              </Link>
+              {isOwnerSession && (
+                <Link
+                  href="/sell?purpose=Sell"
+                  onClick={() => setDropdown(null)}
+                  className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
+                >
+                  Owner? Sell your home free →
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ----------------- 3. NEW PROJECTS LARGE DROPDOWN ----------------- */}
+      {name === 'Projects' && (
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
+          {/* Col 1: Stages (3 cols) */}
+          <div className="md:col-span-3">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
+              Construction Stage
+            </p>
+            <div className="space-y-3">
+              {projectsMegaData.stages.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  onClick={() => setDropdown(null)}
+                  className="group block"
+                >
+                  <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
+                    {item.label}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
+                    {item.sub}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Col 2: Collections (3 cols) */}
+          <div className="md:col-span-3">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
+              Themed Collections
+            </p>
+            <div className="space-y-3">
+              {projectsMegaData.collections.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  onClick={() => setDropdown(null)}
+                  className="group block"
+                >
+                  <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
+                    {item.label}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
+                    {item.sub}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Col 3: Corridors (3 cols) */}
+          <div className="md:col-span-3 rounded-2xl bg-slate-50/70 p-5 border border-slate-100">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-3.5">
+              Chennai Growth Corridors
+            </p>
+            <div className="space-y-3">
+              {projectsMegaData.corridors.map((item) => (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  onClick={() => setDropdown(null)}
+                  className="group block"
+                >
+                  <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
+                    {item.name}
+                  </p>
+                  <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
+                    {item.tag}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Col 4: Featured Promo Card (3 cols) */}
+          <div className="bg-gradient-to-br from-sky-50 to-white border border-sky-100 text-slate-900 md:col-span-3 rounded-2xl p-6 flex flex-col justify-between shadow-md">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087ed9]/30 border border-[#38bdf8]/40 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#38bdf8] uppercase">
+                VIP Concierge
+              </span>
+              <h4 className="text-base font-extrabold text-slate-900 mt-3 leading-tight">
+                Free Site Visit &amp; Advisory
+              </h4>
+              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+                Complimentary cab visits, floor plans, RERA clearance verification &amp; negotiated builder pricing.
+              </p>
+            </div>
+
+            <div className="pt-5 space-y-2.5">
+              <Link
+                href="/projects"
+                onClick={() => setDropdown(null)}
+                className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#087ed9] h-11 text-xs font-bold text-white hover:bg-[#0070c9] shadow-sm transition"
+              >
+                Explore All Projects <ArrowRight size={13} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+
   return (
     <header
       ref={headerRef}
@@ -295,7 +855,7 @@ export default function Header() {
         </Link>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden md:flex items-center gap-1 lg:gap-2.5 text-sm font-medium">
+        <nav className="hidden md:flex items-center gap-1 lg:gap-2.5">
           {/* Owner: Owner workspace links only (hidden on /profile where the left sidebar already lists them). */}
           {isOwnerSession ? (
             !hideOwnerTopNav &&
@@ -306,8 +866,8 @@ export default function Header() {
                   key={l.href}
                   href={l.href}
                   data-testid="owner-header-link"
-                  className={`flex items-center py-2 px-3 rounded-xl transition ${
-                    active ? 'text-[#087ed9] font-bold bg-sky-50' : 'text-slate-700 hover:text-[#087ed9] hover:bg-slate-50'
+                  className={`flex items-center py-2 px-3 rounded-xl text-sm transition ${
+                    active ? 'text-[#087ed9] font-bold bg-sky-50' : 'font-medium text-slate-700 hover:text-[#087ed9] hover:bg-slate-50'
                   }`}
                 >
                   {l.label}
@@ -315,83 +875,71 @@ export default function Header() {
               );
             })
           ) : (
-          <>
-          {/* 1. BUY TAB */}
-          <div
-            className="relative py-4"
-            onMouseEnter={() => handleDropdownEnter('Buy')}
-            onMouseLeave={handleDropdownLeave}
-          >
-            <Link
-              href="/buy"
-              onClick={() => setActiveDropdown(null)}
-              className={`flex items-center gap-1.5 py-2 px-3 rounded-xl transition cursor-pointer ${
-                pathname.startsWith('/buy') || activeDropdown === 'Buy'
-                  ? 'text-[#087ed9] font-bold bg-sky-50'
-                  : 'text-slate-700 hover:text-[#087ed9] hover:bg-slate-50'
-              }`}
-            >
-              <span>Buy</span>
-              <ChevronDown
-                size={14}
-                className={`transition-transform duration-200 ${
-                  activeDropdown === 'Buy' ? 'rotate-180 text-[#087ed9]' : 'text-slate-400'
-                }`}
-              />
-            </Link>
-          </div>
-
-          {/* 2. RENT TAB */}
-          <div
-            className="relative py-4"
-            onMouseEnter={() => handleDropdownEnter('Rent')}
-            onMouseLeave={handleDropdownLeave}
-          >
-            <Link
-              href="/rent"
-              onClick={() => setActiveDropdown(null)}
-              className={`flex items-center gap-1.5 py-2 px-3 rounded-xl transition cursor-pointer ${
-                pathname.startsWith('/rent') || activeDropdown === 'Rent'
-                  ? 'text-[#087ed9] font-bold bg-sky-50'
-                  : 'text-slate-700 hover:text-[#087ed9] hover:bg-slate-50'
-              }`}
-            >
-              <span>Rent</span>
-              <ChevronDown
-                size={14}
-                className={`transition-transform duration-200 ${
-                  activeDropdown === 'Rent' ? 'rotate-180 text-[#087ed9]' : 'text-slate-400'
-                }`}
-              />
-            </Link>
-          </div>
-
-          {/* 2b. RESALE TAB */}
-          <div
-            className="relative py-4"
-            onMouseEnter={() => handleDropdownEnter('Resale')}
-            onMouseLeave={handleDropdownLeave}
-          >
-            <Link
-              href="/resale"
-              onClick={() => setActiveDropdown(null)}
-              className={`flex items-center gap-1.5 py-2 px-3 rounded-xl transition cursor-pointer ${
-                pathname.startsWith('/resale') || activeDropdown === 'Resale'
-                  ? 'text-[#087ed9] font-bold bg-sky-50'
-                  : 'text-slate-700 hover:text-[#087ed9] hover:bg-slate-50'
-              }`}
-            >
-              <span>Resale</span>
-              <ChevronDown
-                size={14}
-                className={`transition-transform duration-200 ${
-                  activeDropdown === 'Resale' ? 'rotate-180 text-[#087ed9]' : 'text-slate-400'
-                }`}
-              />
-            </Link>
-          </div>
-
-          </>
+            BUYER_MEGA_MENUS.map(({ name, href }) => {
+              const expanded = activeDropdown === name;
+              const panelId = `desktop-panel-${name}`;
+              return (
+                <div
+                  key={name}
+                  id={`desktop-menu-${name}`}
+                  className="py-4"
+                  onPointerEnter={(event) => {
+                    if (event.pointerType === 'mouse') handleDropdownEnter(name);
+                  }}
+                  onPointerLeave={(event) => {
+                    if (event.pointerType === 'mouse') handleDropdownLeave(name);
+                  }}
+                  onBlur={(event) => {
+                    if (!event.relatedTarget || event.currentTarget.contains(event.relatedTarget)) return;
+                    setDropdown((current) => current?.name === name ? null : current);
+                  }}
+                >
+                  <div className={`flex items-center rounded-xl text-sm transition ${
+                    pathname.startsWith(href) || expanded
+                      ? 'text-[#087ed9] font-bold bg-sky-50'
+                      : 'font-medium text-slate-700 hover:text-[#087ed9] hover:bg-slate-50'
+                  }`}>
+                    <Link
+                      href={href}
+                      onClick={() => setDropdown(null)}
+                      data-label={name}
+                      className={`grid rounded-l-xl py-2 pl-3 after:invisible after:col-start-1 after:row-start-1 after:font-bold after:content-[attr(data-label)] ${MEGA_MENU_FOCUS}`}
+                    >
+                      <span className="col-start-1 row-start-1">{name}</span>
+                    </Link>
+                    <button
+                      id={`desktop-toggle-${name}`}
+                      type="button"
+                      aria-label={`${name} menu`}
+                      aria-expanded={expanded}
+                      aria-controls={panelId}
+                      className={`flex h-9 cursor-pointer items-center rounded-r-xl pl-1.5 pr-3 ${MEGA_MENU_FOCUS}`}
+                      onClick={() => {
+                        cancelHoverClose();
+                        setDropdown((current) => current?.name === name && current.pinned
+                          ? null
+                          : { name, pinned: true });
+                      }}
+                    >
+                      <ChevronDown
+                        aria-hidden="true"
+                        size={14}
+                        className={`transition-transform duration-200 ${
+                          expanded ? 'rotate-180 text-[#087ed9]' : 'text-slate-400'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                  <div
+                    id={panelId}
+                    hidden={!expanded}
+                    className="pointer-events-none absolute top-full left-0 right-0 mx-auto max-w-[1180px] px-6 pt-2 z-50 animate-fadeIn"
+                  >
+                    {expanded && renderMegaMenu(name)}
+                  </div>
+                </div>
+              );
+            })
           )}
         </nav>
 
@@ -589,659 +1137,176 @@ export default function Header() {
           <button
             type="button"
             className="p-2 hover:bg-slate-100 rounded-xl transition text-slate-700 cursor-pointer flex items-center justify-center"
-            aria-label={open ? 'Close navigation' : 'Open navigation'}
+            ref={drawerTriggerRef}
+            aria-label="Open navigation"
+            aria-haspopup="dialog"
+            aria-controls="navigation-drawer"
             aria-expanded={open}
-            onClick={() => setOpen(!open)}
+            onClick={() => {
+              cancelHoverClose();
+              setDropdown(null);
+              setUserDropdown(false);
+              setOpen(true);
+            }}
           >
-            {open ? <X size={22} /> : <Menu size={22} />}
+            <Menu size={22} aria-hidden="true" />
           </button>
         </div>
 
-        {/* =========================================================================
-            LARGE FULL-CONTAINER MEGA DROPDOWN (Positioned relative to container-site)
-           ========================================================================= */}
-        {activeDropdown && (
-          <div
-            className="absolute top-full left-0 right-0 mx-auto max-w-[1180px] px-6 pt-2 z-50 animate-fadeIn"
-            onMouseEnter={() => {
-              if (hoverTimeoutRef.current) {
-                clearTimeout(hoverTimeoutRef.current);
-                hoverTimeoutRef.current = null;
-              }
-            }}
-            onMouseLeave={handleDropdownLeave}
-          >
-            <div className="rounded-[28px] border border-slate-100/90 bg-white p-7 sm:p-8 shadow-[0_25px_70px_rgba(0,0,0,0.18)]">
-              {/* ----------------- 1. BUY LARGE DROPDOWN ----------------- */}
-              {activeDropdown === 'Buy' && (
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-                  {/* Col 1: Property Types (3 cols) */}
-                  <div className="md:col-span-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
-                      Property Types
-                    </p>
-                    <div className="space-y-3">
-                      {buyMegaData.types.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.label}
-                          </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-
-                    <div className="mt-5 pt-4 border-t border-slate-100">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                        Status & Availability
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {buyMegaData.statuses.map((st) => (
-                          <Link
-                            key={st.label}
-                            href={st.href}
-                            onClick={() => setActiveDropdown(null)}
-                            className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#087ed9] hover:bg-sky-50 hover:text-[#087ed9] transition"
-                          >
-                            {st.label}
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Col 2: By Budget & Bedrooms (3 cols) */}
-                  <div className="md:col-span-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
-                      By Budget
-                    </p>
-                    <div className="space-y-3">
-                      {buyMegaData.budgets.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.label}
-                          </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-
-                    <div className="mt-5 pt-4 border-t border-slate-100">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                        Quick BHK Filter
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {['1 BHK', '2 BHK', '3 BHK', '4+ BHK'].map((bhk, i) => (
-                          <Link
-                            key={bhk}
-                            href={`/buy?bhk=${i === 3 ? '4+' : i + 1}`}
-                            onClick={() => setActiveDropdown(null)}
-                            className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#087ed9] hover:bg-sky-50 hover:text-[#087ed9] transition"
-                          >
-                            {bhk}
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Col 3: Top Localities (3 cols) */}
-                  <div className="md:col-span-3 rounded-2xl bg-slate-50/70 p-5 border border-slate-100">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-3.5">
-                      Top Chennai Localities
-                    </p>
-                    <div className="space-y-3">
-                      {buyMegaData.localities.map((item) => (
-                        <Link
-                          key={item.name}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.name}
-                          </p>
-                          <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.tag}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 4: Featured Promo Card (3 cols) */}
-                  <div className="bg-gradient-to-br from-sky-50 to-white border border-sky-100 text-slate-900 md:col-span-3 rounded-2xl p-6 flex flex-col justify-between shadow-md relative overflow-hidden">
-                    <div className="relative z-10">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087ed9]/30 border border-[#38bdf8]/40 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#38bdf8] uppercase">
-                        Zero Brokerage Assurance
-                      </span>
-                      <h4 className="text-base font-extrabold text-slate-900 mt-3 leading-tight">
-                        Direct From Verified Owners
-                      </h4>
-                      <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                        Skip middleman commissions completely. Connect with genuine home sellers in Chennai directly.
-                      </p>
-                    </div>
-
-                    <div className="relative z-10 pt-5 space-y-2.5">
-                      <Link
-                        href="/buy"
-                        onClick={() => setActiveDropdown(null)}
-                        className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#087ed9] h-11 text-xs font-bold text-white hover:bg-[#0070c9] shadow-sm transition"
-                      >
-                        Explore All Buy Homes <ArrowRight size={13} />
-                      </Link>
-                      {isOwnerSession && (
-                        <Link
-                          href="/sell"
-                          onClick={() => setActiveDropdown(null)}
-                          className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
-                        >
-                          Selling your property? List Your Property →
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ----------------- 2. RENT LARGE DROPDOWN ----------------- */}
-              {activeDropdown === 'Rent' && (
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-                  {/* Col 1: Bedrooms (3 cols) */}
-                  <div className="md:col-span-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
-                      By Configuration
-                    </p>
-                    <div className="space-y-3">
-                      {rentMegaData.bedrooms.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.label}
-                          </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-
-                    <div className="mt-5 pt-4 border-t border-slate-100">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                        Monthly Rent Budget
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {rentMegaData.budgets.map((b) => (
-                          <Link
-                            key={b.label}
-                            href={b.href}
-                            onClick={() => setActiveDropdown(null)}
-                            className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#087ed9] hover:bg-sky-50 hover:text-[#087ed9] transition"
-                          >
-                            {b.label}
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Col 2: Categories (3 cols) */}
-                  <div className="md:col-span-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
-                      Property Category
-                    </p>
-                    <div className="space-y-3">
-                      {rentMegaData.categories.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.label}
-                          </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 3: Rental Hotspots (3 cols) */}
-                  <div className="md:col-span-3 rounded-2xl bg-slate-50/70 p-5 border border-slate-100">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-3.5">
-                      Top Rental Hotspots
-                    </p>
-                    <div className="space-y-3">
-                      {rentMegaData.hotspots.map((item) => (
-                        <Link
-                          key={item.name}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.name}
-                          </p>
-                          <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.tag}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 4: Featured Promo Card (3 cols) */}
-                  <div className="md:col-span-3 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-blue-50/70 border border-sky-100 p-6 flex flex-col justify-between shadow-xs">
-                    <div>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087ed9] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">
-                        Direct Landlords
-                      </span>
-                      <h4 className="text-base font-extrabold text-slate-900 mt-3 leading-tight">
-                        Zero Commission Rentals
-                      </h4>
-                      <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                        Rent genuine homes directly from landlords. Encrypted phone number privacy protection included.
-                      </p>
-                    </div>
-
-                    <div className="pt-5 space-y-2.5">
-                      <Link
-                        href="/rent"
-                        onClick={() => setActiveDropdown(null)}
-                        className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#087ed9] h-11 text-xs font-bold text-white hover:bg-[#0070c9] shadow-sm transition"
-                      >
-                        Browse Rentals <ArrowRight size={13} />
-                      </Link>
-                      {isOwnerSession && (
-                        <Link
-                          href="/sell?purpose=Rent"
-                          onClick={() => setActiveDropdown(null)}
-                          className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
-                        >
-                          Owner? List Your Property →
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ----------------- 2b. RESALE LARGE DROPDOWN ----------------- */}
-              {activeDropdown === 'Resale' && (
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-                  {/* Col 1: Bedrooms (3 cols) */}
-                  <div className="md:col-span-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
-                      By Configuration
-                    </p>
-                    <div className="space-y-3">
-                      {resaleMegaData.bedrooms.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.label}
-                          </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-
-                    <div className="mt-5 pt-4 border-t border-slate-100">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                        Resale Budget
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {resaleMegaData.budgets.map((b) => (
-                          <Link
-                            key={b.label}
-                            href={b.href}
-                            onClick={() => setActiveDropdown(null)}
-                            className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#087ed9] hover:bg-sky-50 hover:text-[#087ed9] transition"
-                          >
-                            {b.label}
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Col 2: Categories (3 cols) */}
-                  <div className="md:col-span-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
-                      Property Category
-                    </p>
-                    <div className="space-y-3">
-                      {resaleMegaData.categories.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.label}
-                          </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 3: Resale Localities (3 cols) */}
-                  <div className="md:col-span-3 rounded-2xl bg-slate-50/70 p-5 border border-slate-100">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-3.5">
-                      Top Resale Localities
-                    </p>
-                    <div className="space-y-3">
-                      {resaleMegaData.hotspots.map((item) => (
-                        <Link
-                          key={item.name}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.name}
-                          </p>
-                          <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.tag}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 4: Featured Promo Card (3 cols) */}
-                  <div className="md:col-span-3 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-blue-50/70 border border-sky-100 p-6 flex flex-col justify-between shadow-xs">
-                    <div>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087ed9] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">
-                        Verified Sellers
-                      </span>
-                      <h4 className="text-base font-extrabold text-slate-900 mt-3 leading-tight">
-                        Ready-to-Move Resale Homes
-                      </h4>
-                      <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                        Buy pre-owned homes directly from verified owners, with clear prices and no hidden brokerage.
-                      </p>
-                    </div>
-
-                    <div className="pt-5 space-y-2.5">
-                      <Link
-                        href="/resale"
-                        onClick={() => setActiveDropdown(null)}
-                        className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#087ed9] h-11 text-xs font-bold text-white hover:bg-[#0070c9] shadow-sm transition"
-                      >
-                        Browse Resale Homes <ArrowRight size={13} />
-                      </Link>
-                      {isOwnerSession && (
-                        <Link
-                          href="/sell?purpose=Sell"
-                          onClick={() => setActiveDropdown(null)}
-                          className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
-                        >
-                          Owner? Sell your home free →
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ----------------- 3. NEW PROJECTS LARGE DROPDOWN ----------------- */}
-              {activeDropdown === 'Projects' && (
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-                  {/* Col 1: Stages (3 cols) */}
-                  <div className="md:col-span-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
-                      Construction Stage
-                    </p>
-                    <div className="space-y-3">
-                      {projectsMegaData.stages.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.label}
-                          </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 2: Collections (3 cols) */}
-                  <div className="md:col-span-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-4">
-                      Themed Collections
-                    </p>
-                    <div className="space-y-3">
-                      {projectsMegaData.collections.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.label}
-                          </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.sub}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 3: Corridors (3 cols) */}
-                  <div className="md:col-span-3 rounded-2xl bg-slate-50/70 p-5 border border-slate-100">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-3.5">
-                      Chennai Growth Corridors
-                    </p>
-                    <div className="space-y-3">
-                      {projectsMegaData.corridors.map((item) => (
-                        <Link
-                          key={item.name}
-                          href={item.href}
-                          onClick={() => setActiveDropdown(null)}
-                          className="group block"
-                        >
-                          <p className="text-xs font-bold text-slate-800 group-hover:text-[#087ed9] transition">
-                            {item.name}
-                          </p>
-                          <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
-                            {item.tag}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Col 4: Featured Promo Card (3 cols) */}
-                  <div className="bg-gradient-to-br from-sky-50 to-white border border-sky-100 text-slate-900 md:col-span-3 rounded-2xl p-6 flex flex-col justify-between shadow-md">
-                    <div>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087ed9]/30 border border-[#38bdf8]/40 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#38bdf8] uppercase">
-                        VIP Concierge
-                      </span>
-                      <h4 className="text-base font-extrabold text-slate-900 mt-3 leading-tight">
-                        Free Site Visit &amp; Advisory
-                      </h4>
-                      <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                        Complimentary cab visits, floor plans, RERA clearance verification &amp; negotiated builder pricing.
-                      </p>
-                    </div>
-
-                    <div className="pt-5 space-y-2.5">
-                      <Link
-                        href="/projects"
-                        onClick={() => setActiveDropdown(null)}
-                        className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#087ed9] h-11 text-xs font-bold text-white hover:bg-[#0070c9] shadow-sm transition"
-                      >
-                        Explore All Projects <ArrowRight size={13} />
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Slide-Over Drawer Menu (Mobile & Quick Nav) */}
-      {open && (
-        <div className="fixed inset-0 z-50">
-          <div
-            className="absolute inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity"
-            onClick={closeMenu}
-          />
+      <dialog
+        id="navigation-drawer"
+        ref={drawerRef}
+        inert={!open}
+        aria-label="Navigation"
+        className="navigation-drawer fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 text-inherit"
+        onCancel={(event) => {
+          event.preventDefault();
+          closeMenu();
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Tab') return;
 
-          <aside className="absolute right-0 top-0 h-full w-[88%] max-w-sm bg-white shadow-2xl flex flex-col overflow-y-auto animate-slideInRight">
-            {/* Drawer Header: highlighted Login when signed out, profile when signed in */}
-            <div className="bg-slate-50 px-4 py-4 border-b border-slate-100">
-              {profile ? (
-                <Link
-                  href="/profile"
-                  onClick={closeMenu}
-                  className="flex items-center gap-3 text-slate-800 hover:text-[#087ed9] transition"
-                >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-[#087ed9] border border-sky-100 font-bold text-sm">
-                    {(profile.name || 'U').charAt(0).toUpperCase()}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-slate-900 truncate">{profile.name || displayContact}</p>
-                    <p className="text-[10px] text-slate-400 truncate">
-                      {roleLabel(activeBackendRole)}
-                      {availableRoles.length > 1 ? ' · Tap Profile to switch' : ''}
-                    </p>
-                  </div>
-                </Link>
-              ) : (
-                <Link
-                  href="/login"
-                  onClick={closeMenu}
-                  className="flex items-center gap-3 rounded-xl bg-[#087ed9] px-4 py-3 text-white shadow-sm hover:bg-[#0070c9] transition"
-                >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20">
-                    <CircleUserRound size={22} />
-                  </span>
-                  <span className="flex-1">
-                    <span className="block text-sm font-bold">Login / Register</span>
-                    <span className="block text-[11px] text-white/80">Buyer · Owner · Dealer</span>
-                  </span>
-                  <ChevronRight size={18} />
-                </Link>
-              )}
-            </div>
+          const controls = event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not([disabled])');
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last?.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first?.focus();
+          }
+        }}
+      >
+        <div
+          className="absolute inset-0 bg-slate-950/40 backdrop-blur-xs"
+          aria-hidden="true"
+          onClick={closeMenu}
+        />
 
-            {/* Quick Action: Post Property (Owner-only) */}
-            {isOwnerSession && (
-              <div className="p-4 border-b border-slate-100">
-                <Link
-                  href="/sell"
-                  data-testid="drawer-list-property-btn"
-                  onClick={closeMenu}
-                  className="flex items-center justify-between rounded-xl bg-[#087ed9] px-4 h-11 text-xs font-bold text-white shadow-sm hover:bg-[#0070c9] transition"
-                >
-                  <span className="flex items-center gap-2">
-                    <Home size={16} />
-                    List Your Property
-                  </span>
-                </Link>
-              </div>
+        <aside className="navigation-drawer-panel absolute right-0 top-0 flex h-full w-[88%] max-w-sm flex-col overflow-y-auto overscroll-contain bg-white shadow-2xl">
+          {/* Drawer Header: highlighted Login when signed out, profile when signed in */}
+          <div className="sticky top-0 z-10 flex shrink-0 items-start gap-2 border-b border-slate-100 bg-slate-50 pb-4 pl-4 pr-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))]">
+            <button
+              type="button"
+              aria-label="Close navigation"
+              onClick={closeMenu}
+              className={`order-last flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-700 transition hover:bg-slate-100 ${MEGA_MENU_FOCUS}`}
+            >
+              <X size={22} aria-hidden="true" />
+            </button>
+            {profile ? (
+              <Link
+                href="/profile"
+                onClick={closeMenu}
+                className="flex min-w-0 flex-1 items-center gap-3 text-slate-800 hover:text-[#087ed9] transition"
+              >
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-[#087ed9] border border-sky-100 font-bold text-sm">
+                  {(profile.name || 'U').charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-slate-900 truncate">{profile.name || displayContact}</p>
+                  <p className="text-[10px] text-slate-400 truncate">
+                    {roleLabel(activeBackendRole)}
+                    {availableRoles.length > 1 ? ' · Tap Profile to switch' : ''}
+                  </p>
+                </div>
+              </Link>
+            ) : (
+              <Link
+                href="/login"
+                onClick={closeMenu}
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-[#087ed9] px-4 py-3 text-white shadow-sm hover:bg-[#0070c9] transition"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20">
+                  <CircleUserRound size={22} />
+                </span>
+                <span className="flex-1">
+                  <span className="block text-sm font-bold">Login / Register</span>
+                  <span className="block text-[11px] text-white/80">Buyer · Owner · Dealer</span>
+                </span>
+                <ChevronRight size={18} />
+              </Link>
             )}
+          </div>
 
-            {/* Menu links */}
-            <div className="flex-1 px-3 py-2">
-              {isOwnerSession &&
-                OWNER_HEADER_LINKS.map((l) => (
-                  <Link
-                    key={l.href}
-                    href={l.href}
-                    onClick={closeMenu}
-                    data-testid="owner-drawer-link"
-                    className="mt-1 flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 hover:text-[#087ed9] transition"
-                  >
-                    <span>{l.label}</span>
-                    <ChevronRight size={16} className="text-slate-400" />
-                  </Link>
-                ))}
+          {/* Quick Action: Post Property (Owner-only) */}
+          {isOwnerSession && (
+            <div className="p-4 border-b border-slate-100">
               <Link
-                href="/about-us"
+                href="/sell"
+                data-testid="drawer-list-property-btn"
                 onClick={closeMenu}
-                className="mt-1 flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 hover:text-[#087ed9] transition"
+                className="flex items-center justify-between rounded-xl bg-[#087ed9] px-4 h-11 text-xs font-bold text-white shadow-sm hover:bg-[#0070c9] transition"
               >
-                <span>About Us</span>
-                <ChevronRight size={16} className="text-slate-400" />
-              </Link>
-              <Link
-                href="/contact"
-                onClick={closeMenu}
-                className="mt-1 flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 hover:text-[#087ed9] transition"
-              >
-                <span>Contact Us</span>
-                <ChevronRight size={16} className="text-slate-400" />
+                <span className="flex items-center gap-2">
+                  <Home size={16} />
+                  List Your Property
+                </span>
               </Link>
             </div>
+          )}
 
-            {/* Drawer Footer */}
-            <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
-              {isOwnerSession ? (
-                <span />
-              ) : (
-                <Link href="/saved" onClick={closeMenu} className="flex items-center gap-1.5 hover:text-[#087ed9]">
-                  <Heart size={14} /> Saved ({wishlistCount})
+          {/* Menu links */}
+          <div className="flex-1 px-3 py-2">
+            {isOwnerSession &&
+              OWNER_HEADER_LINKS.map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  onClick={closeMenu}
+                  data-testid="owner-drawer-link"
+                  className="mt-1 flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 hover:text-[#087ed9] transition"
+                >
+                  <span>{l.label}</span>
+                  <ChevronRight size={16} className="text-slate-400" />
                 </Link>
-              )}
-              {profile ? (
-                <button type="button" onClick={logout} className="flex items-center gap-1.5 text-rose-600 hover:underline cursor-pointer">
-                  <LogOut size={14} /> Sign out
-                </button>
-              ) : (
-                <Link href="/login" onClick={closeMenu} className="text-[#087ed9] font-bold hover:underline">
-                  Sign in →
-                </Link>
-              )}
-            </div>
-          </aside>
-        </div>
-      )}
+              ))}
+            <Link
+              href="/about-us"
+              onClick={closeMenu}
+              className="mt-1 flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 hover:text-[#087ed9] transition"
+            >
+              <span>About Us</span>
+              <ChevronRight size={16} className="text-slate-400" />
+            </Link>
+            <Link
+              href="/contact"
+              onClick={closeMenu}
+              className="mt-1 flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 hover:text-[#087ed9] transition"
+            >
+              <span>Contact Us</span>
+              <ChevronRight size={16} className="text-slate-400" />
+            </Link>
+          </div>
+
+          {/* Drawer Footer */}
+          <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
+            {isOwnerSession ? (
+              <span />
+            ) : (
+              <Link href="/saved" onClick={closeMenu} className="flex items-center gap-1.5 hover:text-[#087ed9]">
+                <Heart size={14} /> Saved ({wishlistCount})
+              </Link>
+            )}
+            {profile ? (
+              <button type="button" onClick={() => {
+                closeMenu();
+                void logout();
+              }} className="flex items-center gap-1.5 text-rose-600 hover:underline cursor-pointer">
+                <LogOut size={14} /> Sign out
+              </button>
+            ) : (
+              <Link href="/login" onClick={closeMenu} className="text-[#087ed9] font-bold hover:underline">
+                Sign in →
+              </Link>
+            )}
+          </div>
+        </aside>
+      </dialog>
     </header>
   );
 }

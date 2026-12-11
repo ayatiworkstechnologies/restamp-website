@@ -21,16 +21,9 @@ import {
   saveSession,
 } from './session';
 
-const DEFAULT_PROD_API_URL = 'https://api.restamp.in';
+import { BACKEND_URL } from './backendUrl';
 
-function resolveApiBaseUrl(): string {
-  const configured = (process.env.NEXT_PUBLIC_API_URL || '').trim().replace(/\/+$/, '');
-  if (configured) return configured;
-  return DEFAULT_PROD_API_URL;
-}
-
-/** Real backend URL (used by the dev proxy in next.config.ts). */
-export const BACKEND_URL = resolveApiBaseUrl();
+export { BACKEND_URL } from './backendUrl';
 
 /**
  * In development the browser calls the backend through the Next dev server

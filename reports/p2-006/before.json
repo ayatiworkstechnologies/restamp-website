@@ -1,0 +1,367 @@
+{
+  "routes": [
+    {
+      "route": "/buy",
+      "purpose": "Buy",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=Buy",
+      "purpose": "Buy",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=Rent",
+      "purpose": "Rent",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=Resale",
+      "purpose": "Resale",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=Lease",
+      "purpose": "Lease",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=Unknown",
+      "purpose": "Buy",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=rent",
+      "purpose": "Buy",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=",
+      "purpose": "Buy",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=Rent&purpose=Lease",
+      "purpose": "Rent",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=&purpose=Rent",
+      "purpose": "Buy",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    }
+  ],
+  "aliases": [],
+  "consoleErrors": [
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpo...\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpo...\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpo...\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpo...\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpo...\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpo...\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpo...\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpo...\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpo...\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpo...\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpo...\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpo...\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpose=\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url=\"/buy?purpose=\" tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url={\"/buy?pur...\"} tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url={\"/buy?pur...\"} tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url={\"/buy?pur...\"} tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n",
+    "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <InnerScrollAndFocusHandler segmentPath={[...]} focusAndScrollRef={{apply:false, ...}}>\n      <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>\n        <LoadingBoundary loading={null}>\n          <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>\n            <RedirectBoundary>\n              <RedirectErrorBoundary router={{...}}>\n                <InnerLayoutRouter url={\"/buy?pur...\"} tree={[...]} cacheNode={{lazyData:null, ...}} segmentPath={[...]}>\n                  <SegmentViewNode type=\"page\" pagePath=\"buy/page.tsx\">\n                    <SegmentTrieNode>\n                    <BuyPage>\n                      <Suspense fallback={<div>}>\n                        <BuyerSearchPage>\n                          <div className=\"min-h-scre...\">\n                            <Header>\n                            <main className=\"flex-1\">\n                              <section\n                                className={\"relative bg-[#087ed9] text-white pt-6 pb-10 \"}\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs\"\n-                               data-reveal=\"in\"\n                              >\n                              <section\n                                className=\"container-site py-8\"\n-                               data-reveal=\"in\"\n                              >\n                            ...\n                  ...\n                ...\n      ...\n"
+  ]
+}

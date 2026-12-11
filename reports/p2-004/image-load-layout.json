@@ -1,0 +1,14 @@
+[
+  {
+    "viewport": "768x1024",
+    "heroHeight": 320,
+    "searchTop": 369,
+    "unchangedAfterDecode": true
+  },
+  {
+    "viewport": "1024x768",
+    "heroHeight": 426.65625,
+    "searchTop": 475.65625,
+    "unchangedAfterDecode": true
+  }
+]

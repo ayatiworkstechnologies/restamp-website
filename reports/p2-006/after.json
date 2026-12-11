@@ -1,0 +1,407 @@
+{
+  "routes": [
+    {
+      "route": "/buy",
+      "purpose": "Buy",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=Buy",
+      "purpose": "Buy",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=Rent",
+      "purpose": "Rent",
+      "server": {
+        "browser": {
+          "titles": [
+            "Properties for Rent in Chennai | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and other properties for rent across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Properties for Rent in Chennai | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and other properties for rent across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Properties for Rent in Chennai | Restamp",
+        "description": "Explore homes, apartments, and other properties for rent across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Properties for Rent in Chennai | Restamp",
+        "description": "Explore homes, apartments, and other properties for rent across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=Resale",
+      "purpose": "Resale",
+      "server": {
+        "browser": {
+          "titles": [
+            "Resale Properties in Chennai | Restamp"
+          ],
+          "descriptions": [
+            "Explore resale homes, apartments, and other properties across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Resale Properties in Chennai | Restamp"
+          ],
+          "descriptions": [
+            "Explore resale homes, apartments, and other properties across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Resale Properties in Chennai | Restamp",
+        "description": "Explore resale homes, apartments, and other properties across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Resale Properties in Chennai | Restamp",
+        "description": "Explore resale homes, apartments, and other properties across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=Lease",
+      "purpose": "Lease",
+      "server": {
+        "browser": {
+          "titles": [
+            "Properties for Lease in Chennai | Restamp"
+          ],
+          "descriptions": [
+            "Explore offices, commercial spaces, and other properties for lease across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Properties for Lease in Chennai | Restamp"
+          ],
+          "descriptions": [
+            "Explore offices, commercial spaces, and other properties for lease across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Properties for Lease in Chennai | Restamp",
+        "description": "Explore offices, commercial spaces, and other properties for lease across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Properties for Lease in Chennai | Restamp",
+        "description": "Explore offices, commercial spaces, and other properties for lease across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=Unknown",
+      "purpose": "Buy",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=rent",
+      "purpose": "Buy",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=",
+      "purpose": "Buy",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=Rent&purpose=Lease",
+      "purpose": "Rent",
+      "server": {
+        "browser": {
+          "titles": [
+            "Properties for Rent in Chennai | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and other properties for rent across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Properties for Rent in Chennai | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and other properties for rent across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Properties for Rent in Chennai | Restamp",
+        "description": "Explore homes, apartments, and other properties for rent across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Properties for Rent in Chennai | Restamp",
+        "description": "Explore homes, apartments, and other properties for rent across Chennai on Restamp."
+      }
+    },
+    {
+      "route": "/buy?purpose=&purpose=Rent",
+      "purpose": "Buy",
+      "server": {
+        "browser": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        },
+        "crawler": {
+          "titles": [
+            "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp"
+          ],
+          "descriptions": [
+            "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+          ],
+          "robots": [],
+          "canonicals": []
+        }
+      },
+      "direct": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      },
+      "refresh": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    }
+  ],
+  "aliases": [
+    {
+      "route": "/rent?locality=Anna+Nagar",
+      "final": "/buy?locality=Anna+Nagar&purpose=Rent",
+      "title": "Properties for Rent in Chennai | Restamp",
+      "description": "Explore homes, apartments, and other properties for rent across Chennai on Restamp."
+    },
+    {
+      "route": "/resale?locality=Anna+Nagar",
+      "final": "/buy?locality=Anna+Nagar&purpose=Resale",
+      "title": "Resale Properties in Chennai | Restamp",
+      "description": "Explore resale homes, apartments, and other properties across Chennai on Restamp."
+    },
+    {
+      "route": "/lease",
+      "final": "/buy?purpose=Lease",
+      "title": "Properties for Lease in Chennai | Restamp",
+      "description": "Explore offices, commercial spaces, and other properties for lease across Chennai on Restamp."
+    }
+  ],
+  "navigation": {
+    "updates": [
+      {
+        "purpose": "Rent",
+        "title": "Properties for Rent in Chennai | Restamp",
+        "description": "Explore homes, apartments, and other properties for rent across Chennai on Restamp."
+      },
+      {
+        "purpose": "Resale",
+        "title": "Resale Properties in Chennai | Restamp",
+        "description": "Explore resale homes, apartments, and other properties across Chennai on Restamp."
+      },
+      {
+        "purpose": "Lease",
+        "title": "Properties for Lease in Chennai | Restamp",
+        "description": "Explore offices, commercial spaces, and other properties for lease across Chennai on Restamp."
+      },
+      {
+        "purpose": "Buy",
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    ],
+    "history": {
+      "back": {
+        "title": "Properties for Lease in Chennai | Restamp",
+        "description": "Explore offices, commercial spaces, and other properties for lease across Chennai on Restamp."
+      },
+      "forward": {
+        "title": "Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp",
+        "description": "Explore homes, apartments, and residential properties listed across Chennai on Restamp."
+      }
+    },
+    "filtersPreserved": true
+  },
+  "previousFixes": {
+    "projectsEmptyState": true,
+    "megaMenu": true,
+    "tabletHero": true,
+    "revaReachable": true,
+    "drawer": true
+  },
+  "consoleErrors": []
+}

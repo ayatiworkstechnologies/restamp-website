@@ -1,0 +1,896 @@
+[
+  {
+    "viewport": "320x800",
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 320,
+      "height": 73,
+      "top": 0,
+      "right": 320,
+      "bottom": 73,
+      "left": 0
+    },
+    "img": {
+      "x": 0,
+      "y": 73,
+      "width": 320,
+      "height": 133.328125,
+      "top": 73,
+      "right": 320,
+      "bottom": 206.328125,
+      "left": 0
+    },
+    "section": {
+      "x": 0,
+      "y": 73,
+      "width": 320,
+      "height": 133.328125,
+      "top": 73,
+      "right": 320,
+      "bottom": 206.328125,
+      "left": 0
+    },
+    "search": {
+      "x": 24,
+      "y": 226.328125,
+      "width": 272,
+      "height": 293,
+      "top": 226.328125,
+      "right": 296,
+      "bottom": 519.328125,
+      "left": 24
+    },
+    "source": "/images/restamp-web-banner-2.png",
+    "objectFit": "cover",
+    "objectPosition": "50% 50%",
+    "cropX": 0,
+    "cropY": 0.011718749999957367,
+    "renderedWidth": 320,
+    "renderedHeight": 133.33333333333331,
+    "points": [
+      {
+        "x": 217.1111111111111,
+        "y": 141.44184027777777,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 290.4444444444444,
+        "y": 141.44184027777777,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 217.1111111111111,
+        "y": 187.21961805555554,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 290.4444444444444,
+        "y": 187.21961805555554,
+        "inBanner": true,
+        "reachable": true
+      }
+    ],
+    "documentWidth": 340,
+    "clientWidth": 320,
+    "heroImages": 1,
+    "heroButtons": 0,
+    "revaBounds": {
+      "x": 262,
+      "y": 772,
+      "width": 58,
+      "height": 58
+    },
+    "searchControls": true,
+    "regression": {}
+  },
+  {
+    "viewport": "360x800",
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "height": 73,
+      "top": 0,
+      "right": 360,
+      "bottom": 73,
+      "left": 0
+    },
+    "img": {
+      "x": 0,
+      "y": 73,
+      "width": 360,
+      "height": 150,
+      "top": 73,
+      "right": 360,
+      "bottom": 223,
+      "left": 0
+    },
+    "section": {
+      "x": 0,
+      "y": 73,
+      "width": 360,
+      "height": 150,
+      "top": 73,
+      "right": 360,
+      "bottom": 223,
+      "left": 0
+    },
+    "search": {
+      "x": 24,
+      "y": 243,
+      "width": 312,
+      "height": 293,
+      "top": 243,
+      "right": 336,
+      "bottom": 536,
+      "left": 24
+    },
+    "source": "/images/restamp-web-banner-2.png",
+    "objectFit": "cover",
+    "objectPosition": "50% 50%",
+    "cropX": 0,
+    "cropY": 0,
+    "renderedWidth": 360,
+    "renderedHeight": 150,
+    "points": [
+      {
+        "x": 244.25,
+        "y": 150,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 326.75,
+        "y": 150,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 244.25,
+        "y": 201.5,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 326.75,
+        "y": 201.5,
+        "inBanner": true,
+        "reachable": true
+      }
+    ],
+    "documentWidth": 360,
+    "clientWidth": 360,
+    "heroImages": 1,
+    "heroButtons": 0,
+    "revaBounds": {
+      "x": 282,
+      "y": 722,
+      "width": 58,
+      "height": 58
+    },
+    "searchControls": true,
+    "regression": {}
+  },
+  {
+    "viewport": "390x844",
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 73,
+      "top": 0,
+      "right": 390,
+      "bottom": 73,
+      "left": 0
+    },
+    "img": {
+      "x": 0,
+      "y": 73,
+      "width": 390,
+      "height": 162.5,
+      "top": 73,
+      "right": 390,
+      "bottom": 235.5,
+      "left": 0
+    },
+    "section": {
+      "x": 0,
+      "y": 73,
+      "width": 390,
+      "height": 162.5,
+      "top": 73,
+      "right": 390,
+      "bottom": 235.5,
+      "left": 0
+    },
+    "search": {
+      "x": 24,
+      "y": 255.5,
+      "width": 342,
+      "height": 293,
+      "top": 255.5,
+      "right": 366,
+      "bottom": 548.5,
+      "left": 24
+    },
+    "source": "/images/restamp-web-banner-2.png",
+    "objectFit": "cover",
+    "objectPosition": "50% 50%",
+    "cropX": 0,
+    "cropY": 0,
+    "renderedWidth": 390,
+    "renderedHeight": 162.5,
+    "points": [
+      {
+        "x": 264.60416666666663,
+        "y": 156.41666666666666,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 353.97916666666663,
+        "y": 156.41666666666666,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 264.60416666666663,
+        "y": 212.20833333333331,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 353.97916666666663,
+        "y": 212.20833333333331,
+        "inBanner": true,
+        "reachable": true
+      }
+    ],
+    "documentWidth": 390,
+    "clientWidth": 390,
+    "heroImages": 1,
+    "heroButtons": 0,
+    "revaBounds": {
+      "x": 312,
+      "y": 766,
+      "width": 58,
+      "height": 58
+    },
+    "searchControls": true,
+    "regression": {}
+  },
+  {
+    "viewport": "430x932",
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 430,
+      "height": 73,
+      "top": 0,
+      "right": 430,
+      "bottom": 73,
+      "left": 0
+    },
+    "img": {
+      "x": 0,
+      "y": 73,
+      "width": 430,
+      "height": 179.15625,
+      "top": 73,
+      "right": 430,
+      "bottom": 252.15625,
+      "left": 0
+    },
+    "section": {
+      "x": 0,
+      "y": 73,
+      "width": 430,
+      "height": 179.15625,
+      "top": 73,
+      "right": 430,
+      "bottom": 252.15625,
+      "left": 0
+    },
+    "search": {
+      "x": 24,
+      "y": 272.15625,
+      "width": 382,
+      "height": 293,
+      "top": 272.15625,
+      "right": 406,
+      "bottom": 565.15625,
+      "left": 24
+    },
+    "source": "/images/restamp-web-banner-2.png",
+    "objectFit": "cover",
+    "objectPosition": "50% 50%",
+    "cropX": 0,
+    "cropY": 0.017441860465100417,
+    "renderedWidth": 430,
+    "renderedHeight": 179.16666666666666,
+    "points": [
+      {
+        "x": 291.74305555555554,
+        "y": 164.96701388888889,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 390.28472222222223,
+        "y": 164.96701388888889,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 291.74305555555554,
+        "y": 226.48090277777777,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 390.28472222222223,
+        "y": 226.48090277777777,
+        "inBanner": true,
+        "reachable": true
+      }
+    ],
+    "documentWidth": 430,
+    "clientWidth": 430,
+    "heroImages": 1,
+    "heroButtons": 0,
+    "revaBounds": {
+      "x": 352,
+      "y": 854,
+      "width": 58,
+      "height": 58
+    },
+    "searchControls": true,
+    "regression": {}
+  },
+  {
+    "viewport": "768x1024",
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 768,
+      "height": 73,
+      "top": 0,
+      "right": 768,
+      "bottom": 73,
+      "left": 0
+    },
+    "img": {
+      "x": 0,
+      "y": 73,
+      "width": 768,
+      "height": 320,
+      "top": 73,
+      "right": 768,
+      "bottom": 393,
+      "left": 0
+    },
+    "section": {
+      "x": 0,
+      "y": 73,
+      "width": 768,
+      "height": 320,
+      "top": 73,
+      "right": 768,
+      "bottom": 393,
+      "left": 0
+    },
+    "search": {
+      "x": 24,
+      "y": 369,
+      "width": 720,
+      "height": 192,
+      "top": 369,
+      "right": 744,
+      "bottom": 561,
+      "left": 24
+    },
+    "source": "/images/restamp-web-banner-2.png",
+    "objectFit": "cover",
+    "objectPosition": "50% 50%",
+    "cropX": 0,
+    "cropY": 0,
+    "renderedWidth": 768,
+    "renderedHeight": 320,
+    "points": [
+      {
+        "x": 521.0666666666666,
+        "y": 237.26666666666665,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 697.0666666666666,
+        "y": 237.26666666666665,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 521.0666666666666,
+        "y": 347.1333333333333,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 697.0666666666666,
+        "y": 347.1333333333333,
+        "inBanner": true,
+        "reachable": true
+      }
+    ],
+    "documentWidth": 768,
+    "clientWidth": 768,
+    "heroImages": 1,
+    "heroButtons": 0,
+    "revaBounds": {
+      "x": 577.1875,
+      "y": 942,
+      "width": 166.8125,
+      "height": 58
+    },
+    "searchControls": true,
+    "regression": {}
+  },
+  {
+    "viewport": "1024x768",
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 1024,
+      "height": 73,
+      "top": 0,
+      "right": 1024,
+      "bottom": 73,
+      "left": 0
+    },
+    "img": {
+      "x": 0,
+      "y": 73,
+      "width": 1024,
+      "height": 426.65625,
+      "top": 73,
+      "right": 1024,
+      "bottom": 499.65625,
+      "left": 0
+    },
+    "section": {
+      "x": 0,
+      "y": 73,
+      "width": 1024,
+      "height": 426.65625,
+      "top": 73,
+      "right": 1024,
+      "bottom": 499.65625,
+      "left": 0
+    },
+    "search": {
+      "x": 64,
+      "y": 475.65625,
+      "width": 896,
+      "height": 192,
+      "top": 475.65625,
+      "right": 960,
+      "bottom": 667.65625,
+      "left": 64
+    },
+    "source": "/images/restamp-web-banner-2.png",
+    "objectFit": "cover",
+    "objectPosition": "50% 50%",
+    "cropX": 0,
+    "cropY": 0.007324218750013323,
+    "renderedWidth": 1024,
+    "renderedHeight": 426.6666666666667,
+    "points": [
+      {
+        "x": 694.7555555555556,
+        "y": 292.01701388888887,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 929.4222222222222,
+        "y": 292.01701388888887,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 694.7555555555556,
+        "y": 438.5059027777778,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 929.4222222222222,
+        "y": 438.5059027777778,
+        "inBanner": true,
+        "reachable": true
+      }
+    ],
+    "documentWidth": 1024,
+    "clientWidth": 1024,
+    "heroImages": 1,
+    "heroButtons": 0,
+    "revaBounds": {
+      "x": 833.1875,
+      "y": 686,
+      "width": 166.8125,
+      "height": 58
+    },
+    "searchControls": true,
+    "regression": {
+      "listingCarousels": [
+        "Recommended Projects",
+        "Recently added properties",
+        "Verified properties"
+      ],
+      "drawer": true,
+      "searchSubmission": true
+    }
+  },
+  {
+    "viewport": "1366x768",
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 1366,
+      "height": 73,
+      "top": 0,
+      "right": 1366,
+      "bottom": 73,
+      "left": 0
+    },
+    "img": {
+      "x": 0,
+      "y": 73,
+      "width": 1366,
+      "height": 600,
+      "top": 73,
+      "right": 1366,
+      "bottom": 673,
+      "left": 0
+    },
+    "section": {
+      "x": 0,
+      "y": 73,
+      "width": 1366,
+      "height": 600,
+      "top": 73,
+      "right": 1366,
+      "bottom": 673,
+      "left": 0
+    },
+    "search": {
+      "x": 235,
+      "y": 609,
+      "width": 896,
+      "height": 192,
+      "top": 609,
+      "right": 1131,
+      "bottom": 801,
+      "left": 235
+    },
+    "source": "/images/restamp-web-banner-2.png",
+    "objectFit": "cover",
+    "objectPosition": "50% 50%",
+    "cropX": 37,
+    "cropY": 0,
+    "renderedWidth": 1440,
+    "renderedHeight": 600,
+    "points": [
+      {
+        "x": 940,
+        "y": 381,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 1270,
+        "y": 381,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 940,
+        "y": 587,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 1270,
+        "y": 587,
+        "inBanner": true,
+        "reachable": true
+      }
+    ],
+    "documentWidth": 1366,
+    "clientWidth": 1366,
+    "heroImages": 1,
+    "heroButtons": 0,
+    "revaBounds": {
+      "x": 1175.1875,
+      "y": 686,
+      "width": 166.8125,
+      "height": 58
+    },
+    "searchControls": true,
+    "regression": {}
+  },
+  {
+    "viewport": "1440x900",
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 73,
+      "top": 0,
+      "right": 1440,
+      "bottom": 73,
+      "left": 0
+    },
+    "img": {
+      "x": 0,
+      "y": 73,
+      "width": 1440,
+      "height": 600,
+      "top": 73,
+      "right": 1440,
+      "bottom": 673,
+      "left": 0
+    },
+    "section": {
+      "x": 0,
+      "y": 73,
+      "width": 1440,
+      "height": 600,
+      "top": 73,
+      "right": 1440,
+      "bottom": 673,
+      "left": 0
+    },
+    "search": {
+      "x": 272,
+      "y": 609,
+      "width": 896,
+      "height": 192,
+      "top": 609,
+      "right": 1168,
+      "bottom": 801,
+      "left": 272
+    },
+    "source": "/images/restamp-web-banner-2.png",
+    "objectFit": "cover",
+    "objectPosition": "50% 50%",
+    "cropX": 0,
+    "cropY": 0,
+    "renderedWidth": 1440,
+    "renderedHeight": 600,
+    "points": [
+      {
+        "x": 977,
+        "y": 381,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 1307,
+        "y": 381,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 977,
+        "y": 587,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 1307,
+        "y": 587,
+        "inBanner": true,
+        "reachable": true
+      }
+    ],
+    "documentWidth": 1440,
+    "clientWidth": 1440,
+    "heroImages": 1,
+    "heroButtons": 0,
+    "revaBounds": {
+      "x": 1249.1875,
+      "y": 818,
+      "width": 166.8125,
+      "height": 58
+    },
+    "searchControls": true,
+    "regression": {
+      "desktopMenus": {
+        "Buy": 23,
+        "Rent": 19,
+        "Resale": 19
+      }
+    }
+  },
+  {
+    "viewport": "1920x1080",
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 1920,
+      "height": 73,
+      "top": 0,
+      "right": 1920,
+      "bottom": 73,
+      "left": 0
+    },
+    "img": {
+      "x": 0,
+      "y": 73,
+      "width": 1920,
+      "height": 600,
+      "top": 73,
+      "right": 1920,
+      "bottom": 673,
+      "left": 0
+    },
+    "section": {
+      "x": 0,
+      "y": 73,
+      "width": 1920,
+      "height": 600,
+      "top": 73,
+      "right": 1920,
+      "bottom": 673,
+      "left": 0
+    },
+    "search": {
+      "x": 512,
+      "y": 609,
+      "width": 896,
+      "height": 192,
+      "top": 609,
+      "right": 1408,
+      "bottom": 801,
+      "left": 512
+    },
+    "source": "/images/restamp-web-banner-12.png",
+    "objectFit": "cover",
+    "objectPosition": "50% 50%",
+    "cropX": 64,
+    "cropY": 0,
+    "renderedWidth": 2048,
+    "renderedHeight": 600,
+    "points": [
+      {
+        "x": 1291,
+        "y": 382,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 1629,
+        "y": 382,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 1291,
+        "y": 587,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 1629,
+        "y": 587,
+        "inBanner": true,
+        "reachable": true
+      }
+    ],
+    "documentWidth": 1920,
+    "clientWidth": 1920,
+    "heroImages": 1,
+    "heroButtons": 0,
+    "revaBounds": {
+      "x": 1729.1875,
+      "y": 998,
+      "width": 166.8125,
+      "height": 58
+    },
+    "searchControls": true,
+    "regression": {}
+  },
+  {
+    "viewport": "2560x1440",
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 2560,
+      "height": 73,
+      "top": 0,
+      "right": 2560,
+      "bottom": 73,
+      "left": 0
+    },
+    "img": {
+      "x": 0,
+      "y": 73,
+      "width": 2560,
+      "height": 600,
+      "top": 73,
+      "right": 2560,
+      "bottom": 673,
+      "left": 0
+    },
+    "section": {
+      "x": 0,
+      "y": 73,
+      "width": 2560,
+      "height": 600,
+      "top": 73,
+      "right": 2560,
+      "bottom": 673,
+      "left": 0
+    },
+    "search": {
+      "x": 832,
+      "y": 609,
+      "width": 896,
+      "height": 192,
+      "top": 609,
+      "right": 1728,
+      "bottom": 801,
+      "left": 832
+    },
+    "source": "/images/restamp-web-banner-12.png",
+    "objectFit": "cover",
+    "objectPosition": "50% 50%",
+    "cropX": 0,
+    "cropY": 60,
+    "renderedWidth": 2560,
+    "renderedHeight": 750,
+    "points": [
+      {
+        "x": 1693.75,
+        "y": 384.25,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 2116.25,
+        "y": 384.25,
+        "inBanner": true,
+        "reachable": true
+      },
+      {
+        "x": 1693.75,
+        "y": 640.5,
+        "inBanner": true,
+        "reachable": false
+      },
+      {
+        "x": 2116.25,
+        "y": 640.5,
+        "inBanner": true,
+        "reachable": true
+      }
+    ],
+    "documentWidth": 2560,
+    "clientWidth": 2560,
+    "heroImages": 1,
+    "heroButtons": 0,
+    "revaBounds": {
+      "x": 2369.1875,
+      "y": 1358,
+      "width": 166.8125,
+      "height": 58
+    },
+    "searchControls": true,
+    "regression": {}
+  }
+]

@@ -1,0 +1,17 @@
+{
+  "viewports": [],
+  "interactions": {
+    "api": {
+      "deal": "RENT",
+      "property_type": "APARTMENT",
+      "locality": "Anna Nagar & Shenoy Nagar",
+      "bedrooms": "2",
+      "min_price_paise": "2500000",
+      "max_price_paise": "5000000",
+      "sort": "price_asc",
+      "page": "1",
+      "page_size": "100"
+    },
+    "consoleErrors": []
+  }
+}

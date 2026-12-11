@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { parseBuyerBhkQuery, setBuyerBhkQuery } from '@/lib/buyerListingBhk';
 
 export default async function RentIndexPage({
   searchParams,
@@ -14,6 +15,7 @@ export default async function RentIndexPage({
     if (typeof v === 'string' && v) next.set(k, v);
     else if (Array.isArray(v) && v[0]) next.set(k, v[0]);
   }
+  setBuyerBhkQuery(next, parseBuyerBhkQuery(next.get('bhk')));
   next.set('purpose', 'Rent');
   redirect(`/buy?${next.toString()}`);
 }

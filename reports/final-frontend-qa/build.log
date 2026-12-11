@@ -1,0 +1,87 @@
+   ▲ Next.js 15.5.29
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 62s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/61) ...
+   Generating static pages (15/61) 
+   Generating static pages (30/61) 
+   Generating static pages (45/61) 
+ ✓ Generating static pages (61/61)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                             Size  First Load JS
+┌ ○ /                                                11.2 kB         167 kB
+├ ○ /_not-found                                        149 B         103 kB
+├ ○ /about-us                                        1.85 kB         155 kB
+├ ○ /account-deletion                                  149 B         103 kB
+├ ○ /activity                                        13.8 kB         167 kB
+├ ○ /admin                                             149 B         103 kB
+├ ○ /admin-dashboard                                 10.3 kB         155 kB
+├ ○ /admin-dashboard/analytics                       7.79 kB         147 kB
+├ ○ /admin-dashboard/enquiries                       12.3 kB         151 kB
+├ ○ /admin-dashboard/locations                       6.91 kB         152 kB
+├ ○ /admin-dashboard/notifications                   7.58 kB         160 kB
+├ ○ /admin-dashboard/properties                      19.1 kB         158 kB
+├ ○ /admin-dashboard/settings                        14.8 kB         154 kB
+├ ○ /admin-dashboard/subscriptions/active            5.47 kB         151 kB
+├ ○ /admin-dashboard/subscriptions/invoice-settings  3.68 kB         153 kB
+├ ○ /admin-dashboard/subscriptions/payments          6.25 kB         151 kB
+├ ○ /admin-dashboard/subscriptions/plans             10.9 kB         160 kB
+├ ○ /admin-dashboard/subscriptions/pricing-history    2.5 kB         148 kB
+├ ○ /admin-dashboard/users                             14 kB         157 kB
+├ ○ /admin-dashboard/users/buyers                      342 B         161 kB
+├ ○ /admin-dashboard/users/dealers                     340 B         161 kB
+├ ○ /admin-dashboard/users/owners                      339 B         161 kB
+├ ○ /admin-login                                       174 B         120 kB
+├ ○ /admin/login                                       174 B         120 kB
+├ ƒ /buy                                               161 B         180 kB
+├ ○ /contact                                         1.84 kB         158 kB
+├ ○ /dealer/dashboard                                4.06 kB         136 kB
+├ ○ /dealer/dashboard/contact                        2.04 kB         108 kB
+├ ○ /dealer/dashboard/leads                          2.03 kB         134 kB
+├ ƒ /dealer/dashboard/leads/[id]                     1.45 kB         108 kB
+├ ○ /dealer/dashboard/payments                       3.75 kB         124 kB
+├ ○ /dealer/dashboard/profile                          388 B         103 kB
+├ ○ /dealer/dashboard/properties                     7.53 kB         135 kB
+├ ƒ /dealer/login                                      149 B         103 kB
+├ ○ /dealer/payment                                  15.6 kB         172 kB
+├ ○ /help                                            1.85 kB         155 kB
+├ ƒ /invoice/[id]                                    1.89 kB         129 kB
+├ ○ /login                                           7.05 kB         126 kB
+├ ○ /owner/dashboard                                 6.88 kB         149 kB
+├ ○ /owner/dashboard/add-property                    5.86 kB         162 kB
+├ ○ /owner/dashboard/contact                         2.04 kB         108 kB
+├ ○ /owner/dashboard/leads                           3.69 kB         130 kB
+├ ƒ /owner/dashboard/leads/[id]                      4.87 kB         132 kB
+├ ○ /owner/dashboard/payments                        4.41 kB         118 kB
+├ ○ /owner/dashboard/profile                         5.44 kB         133 kB
+├ ○ /owner/dashboard/properties                      13.9 kB         148 kB
+├ ○ /owner/dashboard/visits                          4.54 kB         128 kB
+├ ○ /owner/payment                                   9.37 kB         163 kB
+├ ○ /payments/cca-avenue/result                      9.26 kB         165 kB
+├ ○ /plans                                           7.41 kB         161 kB
+├ ○ /post-property                                   1.74 kB         187 kB
+├ ○ /pricing                                         10.3 kB         164 kB
+├ ○ /privacy-policy                                  1.85 kB         155 kB
+├ ○ /profile                                         9.43 kB         163 kB
+├ ƒ /projects                                        3.39 kB         157 kB
+├ ○ /properties                                        161 B         180 kB
+├ ƒ /properties/[id]                                 12.8 kB         175 kB
+├ ○ /refund-policy                                   1.85 kB         155 kB
+├ ƒ /rent                                              149 B         103 kB
+├ ƒ /resale                                            149 B         103 kB
+├ ○ /saved                                           9.84 kB         163 kB
+├ ○ /sell                                            1.74 kB         187 kB
+└ ○ /terms                                           1.85 kB         155 kB
++ First Load JS shared by all                         103 kB
+  ├ chunks/5772-7df5d8772de76874.js                  46.7 kB
+  ├ chunks/6811f897-82a4b898a7d3a9d9.js              54.2 kB
+  └ other shared chunks (total)                      2.13 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
