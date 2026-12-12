@@ -1,21 +1,31 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
   ArrowRight,
   Briefcase,
   Check,
   ChevronDown,
   Headset,
   Home,
+  Loader2,
   type LucideIcon,
   Minus,
+  RefreshCw,
   Search,
 } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { useSession } from '@/lib/api/session';
+import { errorMessage } from '@/lib/api/client';
+import {
+  getBrokerPricing,
+  listPublicPlans,
+  type BrokerPinPricingItem,
+  type PublicPlan,
+} from '@/lib/api/subscriptions';
 
 /**
  * Public pricing page. Plans are the business's published price list
@@ -34,26 +44,79 @@ const TABS: { id: Tab; label: string; cta: string; icon: LucideIcon; blurb: stri
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
-const buyerPlans = [
-  { name: 'Starter', leads: '0–3 leads', price: 0, validity: '15 days' },
-  { name: 'Basic', leads: '4–10 leads', price: 1499, validity: '30 days' },
-  { name: 'Standard', leads: '11–30 leads', price: 2499, validity: '60 days', recommended: true },
-  { name: 'Unlimited', leads: 'Unlimited leads', price: 4999, validity: '90 days' },
-];
+type BuyerPricingCard = {
+  code: string;
+  name: string;
+  leads: string;
+  price: number;
+  validity: string;
+  recommended?: boolean;
+};
 
-const ownerPlans = [
-  { name: 'Super Plan', price: 1600, offer: 999, validity: '45 days', posts: '3', rm: false, social: false },
-  { name: 'Premium Plan', price: 2000, offer: 1799, validity: '60 days', posts: '5', rm: false, social: false },
-  { name: 'Elite Plan', price: 3000, offer: 2499, validity: '90 days', posts: '20', rm: true, social: true, recommended: true },
-  { name: 'Special Plan', price: 4000, offer: 3499, validity: '90 days', posts: '50', rm: true, social: true },
-  { name: 'Business Plan', price: 70000, offer: 49999, validity: '90 days', posts: '250', rm: true, social: true },
-  { name: 'Unlimited Business Plan', price: 125000, offer: 99999, validity: '180 days', posts: 'Unlimited', rm: true, social: true },
-];
+type OwnerPricingCard = {
+  code: string;
+  name: string;
+  price: number;
+  offer: number;
+  validity: string;
+  posts: string;
+  rm: boolean;
+  social: boolean;
+  recommended?: boolean;
+};
 
-const dealerPlans = [
-  { name: '30-day access', price: 200, validity: '30 days' },
-  { name: '60-day access', price: 300, validity: '60 days', recommended: true },
-];
+type DealerPricingCard = {
+  durationDays: number;
+  name: string;
+  price: number;
+  validity: string;
+  recommended?: boolean;
+};
+
+function mapBuyerPlan(p: PublicPlan): BuyerPricingCard {
+  const leads =
+    p.lead_limit == null || p.lead_limit < 0
+      ? 'Unlimited leads'
+      : p.description?.trim() || `${p.lead_limit} leads`;
+  const validity = p.duration_days ? `${p.duration_days} days` : 'No expiry';
+  return {
+    code: p.code,
+    name: p.name,
+    leads,
+    price: Math.round(p.price_paise / 100),
+    validity,
+    recommended: p.recommended,
+  };
+}
+
+function mapOwnerPlan(p: PublicPlan): OwnerPricingCard {
+  const offer = Math.round(p.price_paise / 100);
+  const price = p.mrp_paise != null ? Math.round(p.mrp_paise / 100) : offer;
+  const posts =
+    p.listing_limit == null || p.listing_limit < 0 ? 'Unlimited' : String(p.listing_limit);
+  const features = p.features || [];
+  return {
+    code: p.code,
+    name: p.name,
+    price,
+    offer,
+    validity: p.duration_days ? `${p.duration_days} days` : 'Until deal closed',
+    posts,
+    rm: features.some((f) => /relationship manager/i.test(f)),
+    social: features.some((f) => /social media/i.test(f)),
+    recommended: p.recommended,
+  };
+}
+
+function mapDealerPlan(item: BrokerPinPricingItem): DealerPricingCard {
+  return {
+    durationDays: item.duration_days,
+    name: `${item.duration_days}-day access`,
+    price: Math.round(item.price_per_pin_paise / 100),
+    validity: `${item.duration_days} days`,
+    recommended: item.duration_days === 60,
+  };
+}
 
 /* ---------- Plan card pieces ---------- */
 
@@ -214,7 +277,22 @@ const Yes = () => (
 );
 const No = () => <Minus className="mx-auto h-4 w-4 text-slate-300" aria-label="Not included" />;
 
-function ComparePlans({ tab }: { tab: Tab }) {
+function ComparePlans({
+  tab,
+  buyerPlans,
+  ownerPlans,
+  dealerPlans,
+  loading,
+  error,
+}: {
+  tab: Tab;
+  buyerPlans: BuyerPricingCard[];
+  ownerPlans: OwnerPricingCard[];
+  dealerPlans: DealerPricingCard[];
+  loading: boolean;
+  error: string;
+}) {
+  if (loading || error) return null;
   let head: string[];
   let rows: { rec?: boolean; cells: React.ReactNode[] }[];
   if (tab === 'buyer') {
@@ -230,6 +308,7 @@ function ComparePlans({ tab }: { tab: Tab }) {
     head = ['Plan', 'Price per pincode', 'Validity', 'Sales Hub access', 'Buyer leads'];
     rows = dealerPlans.map((p) => ({ rec: p.recommended, cells: [p.name, inr(p.price), p.validity, <Yes />, <Yes />] }));
   }
+  if (rows.length === 0) return null;
   return (
     <section className="container-site pb-12 sm:pb-16">
       <div className="text-center">
@@ -345,6 +424,38 @@ function FinalCta({ signedIn }: { signedIn: boolean }) {
 export default function PricingPage() {
   const { session } = useSession();
   const [tab, setTab] = useState<Tab>('buyer');
+  const [buyerPlans, setBuyerPlans] = useState<BuyerPricingCard[]>([]);
+  const [ownerPlans, setOwnerPlans] = useState<OwnerPricingCard[]>([]);
+  const [dealerPlans, setDealerPlans] = useState<DealerPricingCard[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  const loadPricing = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const [buyerItems, ownerItems, brokerPricing] = await Promise.all([
+        listPublicPlans('BUYER'),
+        listPublicPlans('OWNER'),
+        getBrokerPricing(),
+      ]);
+      setBuyerPlans(buyerItems.map(mapBuyerPlan));
+      setOwnerPlans(ownerItems.map(mapOwnerPlan));
+      setDealerPlans((brokerPricing.items || []).map(mapDealerPlan));
+    } catch (err) {
+      setBuyerPlans([]);
+      setOwnerPlans([]);
+      setDealerPlans([]);
+      setLoadError(errorMessage(err, 'Could not load current published plan prices. Please try again.'));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPricing();
+  }, [loadPricing]);
+
   const current = TABS.find((t) => t.id === tab)!;
   const cta =
     tab === 'buyer'
@@ -436,10 +547,37 @@ export default function PricingPage() {
           </div>
 
           <div id="pricing-plan-panel" role="tabpanel" aria-labelledby={`pricing-tab-${tab}`} tabIndex={0}>
-          {tab === 'buyer' && (
+          {loading && (
+            <div className="mt-10 flex flex-col items-center justify-center rounded-3xl border border-sky-100 bg-white py-14 text-center shadow-sm">
+              <Loader2 className="h-7 w-7 animate-spin text-[#087ed9]" />
+              <p className="mt-3 text-sm font-medium text-slate-600">Loading published plans...</p>
+            </div>
+          )}
+
+          {!loading && loadError && (
+            <div className="mx-auto mt-10 max-w-xl rounded-3xl border border-rose-200 bg-rose-50/70 p-6 text-center shadow-sm">
+              <AlertTriangle className="mx-auto h-7 w-7 text-rose-600" />
+              <h3 className="mt-2 text-base font-bold text-slate-900">Unable to load published pricing</h3>
+              <p className="mt-1 text-sm text-rose-700">{loadError}</p>
+              <button
+                type="button"
+                onClick={() => void loadPricing()}
+                className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#087ed9] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#076aad] cursor-pointer"
+              >
+                <RefreshCw size={15} /> Retry
+              </button>
+            </div>
+          )}
+
+          {!loading && !loadError && tab === 'buyer' && (
+            buyerPlans.length === 0 ? (
+              <div className="mt-10 rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600 shadow-sm">
+                No published buyer plans are available right now.
+              </div>
+            ) : (
             <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {buyerPlans.map((p) => (
-                <div key={p.name} className={card(p.recommended)}>
+                <div key={p.code} className={card(p.recommended)}>
                   <PlanName rec={p.recommended}>{p.name}</PlanName>
                   <Price rec={p.recommended} validity={p.validity}>{p.price === 0 ? 'Free' : inr(p.price)}</Price>
                   <Cta href={cta} rec={p.recommended} />
@@ -451,12 +589,18 @@ export default function PricingPage() {
                 </div>
               ))}
             </div>
+            )
           )}
 
-          {tab === 'owner' && (
+          {!loading && !loadError && tab === 'owner' && (
+            ownerPlans.length === 0 ? (
+              <div className="mt-10 rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600 shadow-sm">
+                No published owner plans are available right now.
+              </div>
+            ) : (
             <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {ownerPlans.map((p) => (
-                <div key={p.name} className={card(p.recommended)}>
+                <div key={p.code} className={card(p.recommended)}>
                   <PlanName rec={p.recommended}>{p.name}</PlanName>
                   <Price rec={p.recommended} validity={p.validity}>{inr(p.offer)}</Price>
                   <Cta href={cta} rec={p.recommended} />
@@ -471,13 +615,19 @@ export default function PricingPage() {
                 </div>
               ))}
             </div>
+            )
           )}
 
-          {tab === 'dealer' && (
+          {!loading && !loadError && tab === 'dealer' && (
+            dealerPlans.length === 0 ? (
+              <div className="mt-10 rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600 shadow-sm">
+                No published dealer pricing is available right now.
+              </div>
+            ) : (
             <>
               <div className="mx-auto mt-10 grid max-w-3xl gap-5 sm:grid-cols-2">
                 {dealerPlans.map((p) => (
-                  <div key={p.name} className={card(p.recommended)}>
+                  <div key={p.durationDays} className={card(p.recommended)}>
                     <PlanName rec={p.recommended}>{p.name}</PlanName>
                     <Price rec={p.recommended} unit="per pincode" validity={p.validity}>
                       {inr(p.price)}
@@ -495,12 +645,20 @@ export default function PricingPage() {
                 A dealer plan unlocks the Sales Hub for the pincodes you choose. Dealers work with owner-listed properties and do not post their own.
               </p>
             </>
+            )
           )}
           </div>
         </section>
 
         <HowItWorks tab={tab} />
-        <ComparePlans tab={tab} />
+        <ComparePlans
+          tab={tab}
+          buyerPlans={buyerPlans}
+          ownerPlans={ownerPlans}
+          dealerPlans={dealerPlans}
+          loading={loading}
+          error={loadError}
+        />
         <Faqs />
         <FinalCta signedIn={!!session} />
       </main>

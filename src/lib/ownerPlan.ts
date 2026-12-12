@@ -50,10 +50,14 @@ const EMPTY_CATALOG: Record<'Residential' | 'Commercial', OwnerPlan[]> = { Resid
 /** Backend owner plan -> the OwnerPlan shape the existing screens render. */
 function fromBackend(p: PublicPlan): OwnerPlan {
   const limit = p.listing_limit === null || p.listing_limit < 0 ? 999 : p.listing_limit;
+  const priceRupees = Math.round(p.price_paise / 100);
+  const mrpRupees = p.mrp_paise != null ? Math.round(p.mrp_paise / 100) : undefined;
   return {
     id: p.code,
     name: p.name,
-    price: Math.round(p.price_paise / 100),
+    highlight: p.badge || undefined,
+    price: priceRupees,
+    mrp: mrpRupees && mrpRupees > priceRupees ? mrpRupees : undefined,
     priceSub1: `${BILLING_LABEL[(p.billing_cycle as keyof typeof BILLING_LABEL)] ?? 'One-time'} payment · ${p.duration_days ? `${p.duration_days} Days` : 'Until deal closed'}`,
     priceSub2: limit >= 999 ? 'Unlimited property posts' : `${limit} property post${limit === 1 ? '' : 's'}`,
     validityDays: p.duration_days,

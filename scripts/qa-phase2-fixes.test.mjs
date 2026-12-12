@@ -262,4 +262,14 @@ await check('CCAvenue-only Payment Enforcement: no bypass/Razorpay checkout rema
   assert.match(subsApi, /completeDealerPinActivation[\s\S]*?throw new Error\('Bypass and Razorpay/i);
 });
 
+await check('Published Pricing: /pricing fetches live Buyer, Owner, and Dealer plans with no hardcoded price lists', () => {
+  const pricingSrc = readFileSync(join(root, 'src/app/pricing/page.tsx'), 'utf8');
+  assert.match(pricingSrc, /listPublicPlans\('BUYER'\)/);
+  assert.match(pricingSrc, /listPublicPlans\('OWNER'\)/);
+  assert.match(pricingSrc, /getBrokerPricing\(\)/);
+  assert.doesNotMatch(pricingSrc, /const\s+(buyerPlans|ownerPlans|dealerPlans)\s*=\s*\[/);
+  assert.match(pricingSrc, /Unable to load published pricing/);
+  assert.match(pricingSrc, /Retry/);
+});
+
 console.log(`qa-phase2-fixes.test.mjs: ${passed} checks passed`);

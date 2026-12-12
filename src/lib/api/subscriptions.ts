@@ -18,6 +18,8 @@ export type PublicPlan = {
   description: string | null;
   role: BackendRole;
   price_paise: number;
+  mrp_paise?: number | null;
+  badge?: string | null;
   duration_days: number | null;
   billing_cycle: string;
   listing_limit: number | null;
