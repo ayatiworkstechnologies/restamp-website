@@ -370,3 +370,40 @@ export async function fetchAll<T>(load: (q: Q) => Promise<Page<T>>, q: Q = {}, m
   }
   return out;
 }
+
+export type AdminAgentPinPricingTier = {
+  duration_days: 30 | 60;
+  price_per_pin_paise: number;
+  price_per_pin_rupees: number;
+  currency: string;
+  is_active: boolean;
+  version: number;
+  published_at?: string | null;
+  updated_at?: string | null;
+  has_draft?: boolean;
+  draft_price_per_pin_paise?: number | null;
+  draft_price_per_pin_rupees?: number | null;
+};
+
+export const getAdminAgentPricing = () =>
+  apiGet<{ currency: string; items: AdminAgentPinPricingTier[] }>('/admin/agent-pricing');
+
+export const saveAdminAgentPricingDraft = (
+  durationDays: 30 | 60,
+  pricePerPinPaise: number,
+  note?: string,
+) =>
+  apiPut<AdminAgentPinPricingTier>(`/admin/agent-pricing/${durationDays}`, {
+    price_per_pin_paise: pricePerPinPaise,
+    publish: false,
+    ...(note ? { note } : {}),
+  });
+
+export const publishAdminAgentPricing = (durationDays: 30 | 60, note?: string) =>
+  apiPost<AdminAgentPinPricingTier>(
+    `/admin/agent-pricing/${durationDays}/publish`,
+    note ? { note } : {},
+  );
+
+export const discardAdminAgentPricingDraft = (durationDays: 30 | 60) =>
+  apiPost<AdminAgentPinPricingTier>(`/admin/agent-pricing/${durationDays}/discard-draft`, {});

@@ -4,6 +4,7 @@ import { toast } from "@/lib/notify";
 import React, { useEffect, useMemo, useState } from "react";
 import { Archive, Eye, EyeOff, MonitorSmartphone, Pause, Pencil, Play, Plus, Save, Star, Trash2, RotateCcw } from "lucide-react";
 import { AdminShell } from "@/components/dashboard/admin-shell";
+import { DealerPinPricingCard } from "@/components/subscriptions/dealer-pin-pricing-card";
 import { PlanEditor, PlanPreviewCard, emptyDraft, toDraft } from "@/components/subscriptions/plan-editor";
 import OwnerAssistancePlans from "@/components/owner/OwnerAssistancePlans";
 import { toOwnerPlan } from "@/lib/ownerPlan";
@@ -221,6 +222,8 @@ export default function SubscriptionPlansPage() {
           Prices exclude 18% GST, which is added at checkout.
         </p>
       </Card>
+
+      {role === "dealer" && <DealerPinPricingCard canManage={canManage} />}
 
       {!ready ? (
         <Card><TableSkeleton rows={4} /></Card>

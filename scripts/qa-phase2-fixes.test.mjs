@@ -272,4 +272,16 @@ await check('Published Pricing: /pricing fetches live Buyer, Owner, and Dealer p
   assert.match(pricingSrc, /Retry/);
 });
 
+await check('Dealer PIN Pricing Admin & Public: Admin draft/publish wired and public/checkout use /broker/pricing', () => {
+  const adminPlansSrc = readFileSync(join(root, 'src/app/admin-dashboard/subscriptions/plans/page.tsx'), 'utf8');
+  const pinCardSrc = readFileSync(join(root, 'src/components/subscriptions/dealer-pin-pricing-card.tsx'), 'utf8');
+  const dealerPaySrc = readFileSync(join(root, 'src/app/dealer/payment/page.tsx'), 'utf8');
+  assert.match(adminPlansSrc, /DealerPinPricingCard/);
+  assert.match(pinCardSrc, /getAdminAgentPricing/);
+  assert.match(pinCardSrc, /saveAdminAgentPricingDraft/);
+  assert.match(pinCardSrc, /publishAdminAgentPricing/);
+  assert.match(pinCardSrc, /discardAdminAgentPricingDraft/);
+  assert.match(dealerPaySrc, /getBrokerPricing/);
+});
+
 console.log(`qa-phase2-fixes.test.mjs: ${passed} checks passed`);
