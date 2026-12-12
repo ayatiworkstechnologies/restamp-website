@@ -20,10 +20,10 @@ import RecentlyAddedSection, { VerifiedPropertiesSection } from '@/components/ho
 
 const HERO_ALT =
   'Your property journey starts here. Easy-ah vithudunga. Buy and resale, rent and lease, explore new projects, list your property, search by location, owner and dealer portal.';
-/** Above 1440px: 2048x600 artwork. */
-const { props: { srcSet: heroWideSrcSet } } = getImageProps({ src: '/images/restamp-web-banner-12.png', alt: '', width: 2048, height: 600, sizes: '100vw', quality: 85 });
-/** 1440px and below: 1440x600 artwork. */
-const { props: heroStd } = getImageProps({ src: '/images/restamp-web-banner-2.png', alt: HERO_ALT, width: 1440, height: 600, sizes: '100vw', quality: 85, priority: true });
+/** Mobile (below 768px): mob-banner artwork. */
+const { props: { srcSet: heroMobileSrcSet } } = getImageProps({ src: '/images/banner/mob-banner.png', alt: '', width: 420, height: 600, sizes: '100vw', quality: 85 });
+/** Website (768px and up): web-banner-2 artwork. */
+const { props: heroStd } = getImageProps({ src: '/images/banner/web-banner-2.png', alt: HERO_ALT, width: 2550, height: 600, sizes: '100vw', quality: 85, priority: true });
 
 const categories = [
   { name: 'Buy a home', url: '/buy', img: '/images/cat-buy.jpg' },
@@ -73,12 +73,14 @@ export default function HomePage() {
       <Header />
       <main className="bg-[#E6F1FA]">
         {/* Hero Section: art-directed banner.
-            Up to 1440px wide: 1440x600 artwork (scales to fit below 1280px).
-            Above 1440px: 2048x600 artwork at a fixed 600px height. */}
-        <section className="relative w-full overflow-hidden bg-[#bcd9f2] aspect-[1440/600] xl:aspect-auto xl:h-[600px]">
+            Below 768px: mob-banner (420x600), scales with the screen width.
+            768px and up: web-banner-2. Up to 1440px the hero keeps a 1440:600
+            shape (scales with width); above 1440px it is a fixed 600px tall.
+            The crop is anchored at 57% so the text and buttons stay in view. */}
+        <section className="relative w-full overflow-hidden bg-[#bcd9f2] aspect-[420/600] md:aspect-[1440/600] min-[1441px]:aspect-auto min-[1441px]:h-[600px]">
           <picture>
-            <source media="(min-width: 1441px)" srcSet={heroWideSrcSet} />
-            <img {...heroStd} alt={HERO_ALT} className="absolute inset-0 h-full w-full object-cover object-center" />
+            <source media="(max-width: 767px)" srcSet={heroMobileSrcSet} />
+            <img {...heroStd} alt={HERO_ALT} className="absolute inset-0 h-full w-full object-cover object-center md:object-[57%_50%]" />
           </picture>
           <h1 className="sr-only">Restamp: your property journey starts here. Search smart, find better.</h1>
         </section>

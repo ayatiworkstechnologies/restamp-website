@@ -8,6 +8,9 @@ import { RevaChatbot } from '@/components/reva/RevaChatbot';
 import { BackToTop } from '@/components/common/BackToTop';
 import { ScrollReveal } from '@/components/common/ScrollReveal';
 
+// Reva AI chatbot is hidden for now. Set to true to bring it back.
+const SHOW_REVA_CHATBOT = false;
+
 const manrope = Manrope({
   subsets: ['latin'],
   weight: ['300', '400', '500', '600', '700', '800'],
@@ -41,7 +44,7 @@ export default function RootLayout({
         <ConfirmDialogHost />
         <BackToTop />
         <ScrollReveal />
-        <RevaChatbot />
+        {SHOW_REVA_CHATBOT && <RevaChatbot />}
       </body>
     </html>
   );
