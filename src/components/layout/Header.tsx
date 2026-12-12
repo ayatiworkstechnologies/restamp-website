@@ -851,7 +851,7 @@ export default function Header() {
           href={isOwnerSession ? '/owner/dashboard' : '/'}
           className="flex items-center gap-2 text-[#087ed9] font-extrabold text-xl tracking-tight shrink-0"
         >
-          <Image src="/restamp-logo.svg" alt="Restamp" width={149} height={40} className="h-10 w-auto" priority />
+          <Image src="/restamp-logo-1.svg" alt="Restamp" width={182} height={52} className="h-[52px] w-auto" priority />
         </Link>
 
         {/* Desktop Navigation Links */}
