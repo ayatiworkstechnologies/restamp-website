@@ -33,6 +33,7 @@ export type TokenOut = {
   role: string | null;
   profile_completed: boolean;
   available_roles: string[];
+  pending_role?: string | null;
   owner_payment_prompt_seen_at?: string | null;
   dealer_payment_prompt_seen_at?: string | null;
 };
@@ -49,6 +50,7 @@ export type MeOut = {
   profile_completed: boolean;
   available_roles: string[];
   capabilities?: Record<string, unknown> | null;
+  pending_role?: string | null;
   owner_payment_prompt_seen_at: string | null;
   dealer_payment_prompt_seen_at: string | null;
 };

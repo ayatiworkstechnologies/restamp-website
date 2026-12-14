@@ -44,9 +44,65 @@ async function mockBackendSession(page: Page, role: 'BUYER' | 'OWNER' | 'BROKER'
   const origin = new URL(process.env.E2E_BASE_URL || 'http://localhost:3001').origin;
   await page.route('**/*', (route) => {
     const url = route.request().url();
-    if (url.includes('/backend-api/') || url.startsWith('http://localhost:8000')) {
+    if (url.includes('/backend-api/') || url.startsWith('http://localhost:8000') || url.startsWith('https://api.restamp.in')) {
       if (url.endsWith('/auth/me')) {
         return json(route, 200, { id: 101, role, profile_completed: true });
+      }
+      if (url.includes('/subscriptions/plans?role=OWNER')) {
+        return json(route, 200, {
+          items: [
+            {
+              id: 7,
+              code: 'OWNER_BASIC',
+              name: 'Owner Basic',
+              description: null,
+              role: 'OWNER',
+              price_paise: 99900,
+              mrp_paise: 149900,
+              duration_days: 90,
+              billing_cycle: 'ONE_TIME',
+              listing_limit: 3,
+              lead_limit: null,
+              location_limit: null,
+              features: ['3 property listings', 'Relationship manager'],
+              recommended: true,
+              is_free: false,
+              version: 1,
+            },
+          ],
+        });
+      }
+      if (url.includes('/subscriptions/plans')) {
+        return json(route, 200, {
+          items: [
+            {
+              id: 1,
+              code: 'BUYER_FREE',
+              name: 'Buyer Free',
+              description: '3 leads',
+              role: 'BUYER',
+              price_paise: 0,
+              duration_days: null,
+              billing_cycle: 'FREE',
+              listing_limit: null,
+              lead_limit: 3,
+              location_limit: null,
+              features: ['Contact property owners directly'],
+              recommended: false,
+              is_free: true,
+              version: 1,
+            },
+          ],
+        });
+      }
+      if (url.includes('/broker/pricing')) {
+        return json(route, 200, {
+          currency: 'INR',
+          items: [
+            { duration_days: 30, price_per_pin_paise: 20000, is_active: true, version: 1 },
+            { duration_days: 60, price_per_pin_paise: 30000, is_active: true, version: 1 },
+          ],
+        });
       }
       return json(route, 200, {});
     }

@@ -19,7 +19,7 @@ import { apiPatch, errorMessage } from '@/lib/api/client';
 import { CREDITS_CHANGE_EVENT, getContactCredits } from '@/lib/api/buyer';
 import { getSession, type BackendRole } from '@/lib/api/session';
 import SwitchRoleDialog from '@/components/profile/SwitchRoleDialog';
-import { RoleSwitchError, switchWorkspaceRole } from '@/lib/roleSwitch';
+import { resolvePendingPaymentPage, RoleSwitchError, switchWorkspaceRole } from '@/lib/roleSwitch';
 import { Smartphone, Mail, MapPin, User, LogOut, Heart, Building2, Check, Activity, Repeat, LayoutDashboard, PlusCircle, MessageSquareText, CreditCard } from 'lucide-react';
 
 /** Left sidebar links per active workspace role. Owners never see Buyer links; Dealers see Dealer links. */
@@ -52,19 +52,20 @@ function resolveProfileSwitchRoles(
   fallbackRoles: readonly BackendRole[],
 ): BackendRole[] {
   const caps = me?.capabilities as
-    | { owner?: boolean; dealer?: boolean; switchable_roles?: string[] }
+    | { owner?: boolean; dealer?: boolean; buyer?: boolean; switchable_roles?: string[] }
     | null
     | undefined;
-  if (Array.isArray(caps?.switchable_roles) && caps.switchable_roles.length > 0) {
-    const parsed = normalizeRoles(caps.switchable_roles);
-    if (!parsed.includes('BUYER')) parsed.unshift('BUYER');
-    return parsed;
+  if (Array.isArray(caps?.switchable_roles)) {
+    return normalizeRoles(caps.switchable_roles);
   }
-  const avail = me ? normalizeRoles(me.available_roles) : [...fallbackRoles];
-  const out: BackendRole[] = ['BUYER'];
-  if (caps?.owner === true || avail.includes('OWNER')) out.push('OWNER');
-  if (caps?.dealer === true || avail.includes('BROKER')) out.push('BROKER');
-  return out;
+  if (me) {
+    const out = normalizeRoles(me.available_roles);
+    if (caps?.buyer === true && !out.includes('BUYER')) out.unshift('BUYER');
+    if (caps?.owner === true && !out.includes('OWNER')) out.push('OWNER');
+    if (caps?.dealer === true && !out.includes('BROKER')) out.push('BROKER');
+    return out;
+  }
+  return [...fallbackRoles];
 }
 
 export default function ProfilePage() {
@@ -96,9 +97,18 @@ export default function ProfilePage() {
     fetchMe()
       .then((me) => {
         if (cancelled) return;
+        if (!me.profile_completed) {
+          router.replace('/login');
+          return;
+        }
+        const resolved = resolveProfileSwitchRoles(me, session.availableRoles);
+        if (resolved.length === 0) {
+          router.replace(resolvePendingPaymentPage(me.pending_role));
+          return;
+        }
         const fresh = getProfile();
         if (fresh) setProfile(fresh);
-        setAvailableRoles(resolveProfileSwitchRoles(me, session.availableRoles));
+        setAvailableRoles(resolved);
         setCurrentRole(asRole(me.role));
       })
       .catch(() => undefined);

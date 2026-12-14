@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { getSession } from '@/lib/api/session';
-import { fetchMe } from '@/lib/api/auth';
+import { fetchMe, normalizeRoles } from '@/lib/api/auth';
 import {
   getMySubscriptions,
   getPaymentConfig,
@@ -32,6 +32,7 @@ export default function OwnerPaymentPage() {
   // 409 OWNER_PLAN_ACTIVE_WITH_CREDITS: the backend refused a second purchase.
   const [conflict, setConflict] = useState('');
   const [ready, setReady] = useState(false);
+  const [isReturningOwner, setIsReturningOwner] = useState(false);
 
   useEffect(() => {
     const session = getSession();
@@ -51,6 +52,7 @@ export default function OwnerPaymentPage() {
         router.replace('/login');
         return;
       }
+      setIsReturningOwner(Boolean(me && normalizeRoles(me.available_roles).length > 0));
       setPaymentConfig(cfg);
       setReady(true);
     });
@@ -121,24 +123,18 @@ export default function OwnerPaymentPage() {
                 Choose Your Owner Plan
               </h1>
               <p className="mt-1 text-xs sm:text-sm text-slate-500">
-                Activate an Owner plan to list properties directly and receive verified buyer leads, or skip to explore your dashboard first.
+                Activate an Owner plan to list properties directly and receive verified buyer leads.
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 rounded-full">
-                <ShieldCheck size={15} className="text-emerald-600" />
-                <span>Verified Owner Onboarding</span>
+            {!isReturningOwner && (
+              <div className="flex items-center gap-3">
+                <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 rounded-full">
+                  <ShieldCheck size={15} className="text-emerald-600" />
+                  <span>Verified Owner Onboarding</span>
+                </div>
               </div>
-              <button
-                type="button"
-                data-testid="owner-payment-skip-btn"
-                onClick={() => router.push('/owner/dashboard')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 h-10 text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-              >
-                Skip for now <ArrowRight size={14} />
-              </button>
-            </div>
+            )}
           </div>
 
           {plans.length === 0 ? (
@@ -268,14 +264,6 @@ export default function OwnerPaymentPage() {
                 >
                   <span>{busy ? 'Redirecting…' : 'Pay with CCAvenue'}</span>
                   <ArrowRight size={16} />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => router.push('/owner/dashboard')}
-                  className="w-full h-10 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
-                >
-                  Skip for now &amp; open Dashboard
                 </button>
               </div>
             </div>

@@ -6,7 +6,8 @@ import { NotificationBell } from '@/components/common/notification-bell';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { getProfile, type Profile } from '@/lib/profile';
-import { fetchMe, logoutSession, markFirstLoginComplete } from '@/lib/api/auth';
+import { asRole, fetchMe, logoutSession, normalizeRoles, selectRoleAndConfirm } from '@/lib/api/auth';
+import { getSession } from '@/lib/api/session';
 import {
   getDealerSubscription,
   syncDealerSubscription,
@@ -56,39 +57,40 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
 
   useEffect(() => {
     const p = getProfile();
+    const session = getSession();
     // Protect route: require dealer authentication
-    if (!p) {
+    if (!p || !session) {
       router.replace('/login?role=dealer&next=/dealer/dashboard');
       return;
     }
     setProfile(p);
 
-    // Returning Dealers enter Dealer Console directly; first-time Dealers see /dealer/payment once.
+    // Entitled Dealers enter Dealer Console directly; unentitled accounts are
+    // redirected to Dealer payment and never render the dashboard.
     let cancelled = false;
-    Promise.all([
-      fetchMe().catch(() => null),
-      // GET /broker/plan (has_plan): null when no active plan or on failure.
-      syncDealerSubscription().catch(() => null),
-    ]).then(([backendMe, backendPlan]) => {
-      if (cancelled) return;
-      if (backendMe && !backendMe.profile_completed) {
-        router.replace('/login');
-        return;
-      }
-      // First-time payment prompt: shown (and its one-way timestamp recorded) only
-      // when the backend does not confirm an active Dealer plan. The timestamp never
-      // grants access; a dealer with an active plan is never sent to the prompt.
-      if (backendMe && !backendMe.dealer_payment_prompt_seen_at && !backendPlan) {
-        markFirstLoginComplete('BROKER')
-          .catch(() => null)
-          .finally(() => {
-            if (!cancelled) router.replace('/dealer/payment');
-          });
-        return;
-      }
-      setSub(getDealerSubscription());
-      setReady(true);
-    });
+    fetchMe()
+      .then(async (backendMe) => {
+        if (cancelled) return;
+        if (!backendMe.profile_completed) {
+          router.replace('/login');
+          return;
+        }
+        const avail = normalizeRoles(backendMe.available_roles);
+        if (!avail.includes('BROKER')) {
+          router.replace('/dealer/payment');
+          return;
+        }
+        if (asRole(backendMe.role) !== 'BROKER') {
+          await selectRoleAndConfirm('BROKER').catch(() => null);
+        }
+        await syncDealerSubscription().catch(() => null);
+        if (cancelled) return;
+        setSub(getDealerSubscription());
+        setReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) router.replace('/login?role=dealer&next=/dealer/dashboard');
+      });
 
     const refresh = () => {
       const current = getProfile();

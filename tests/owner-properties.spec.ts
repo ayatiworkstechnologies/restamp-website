@@ -124,7 +124,7 @@ async function setup(page: Page, s: State) {
       const req = route.request();
       if (req.isNavigationRequest() || req.resourceType() === 'script' || req.resourceType() === 'image') return route.continue();
       const url = new URL(req.url());
-      if (url.origin !== APP_ORIGIN && !/127\.0\.0\.1|localhost/.test(url.hostname)) return route.abort();
+      if (url.origin !== APP_ORIGIN && !/127\.0\.0\.1|localhost|api\.restamp\.in/.test(url.hostname)) return route.abort();
       const path = url.pathname.replace(/^\/backend-api/, '');
       const method = req.method();
       s.calls.push(`${method} ${path}${url.search}`);

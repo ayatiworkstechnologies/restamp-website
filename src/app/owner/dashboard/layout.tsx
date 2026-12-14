@@ -5,7 +5,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { clearProfile, formatPhoneDisplay, getProfile, type Profile } from '@/lib/profile';
-import { fetchMe, logoutSession, markFirstLoginComplete } from '@/lib/api/auth';
+import { asRole, fetchMe, logoutSession, normalizeRoles, selectRoleAndConfirm } from '@/lib/api/auth';
+import { getSession } from '@/lib/api/session';
 import { NotificationBell } from '@/components/common/notification-bell';
 import { getSubscription, syncOwnerSubscription, type OwnerSubscription } from '@/lib/ownerPlan';
 import { Building2, CreditCard, MessageSquareText, Crown, Headset, LayoutDashboard, LogOut, Menu, PlusCircle, UserRound, X, type LucideIcon } from 'lucide-react';
@@ -30,39 +31,37 @@ export default function OwnerDashboardLayout({ children }: { children: React.Rea
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
 
-  // Authenticated owners enter Owner Studio; first-time owners see /owner/payment once.
+  // Authenticated, entitled Owners enter Owner Studio directly; unentitled accounts
+  // are redirected to Owner payment and never render the dashboard.
   useEffect(() => {
     const profile = getProfile();
-    if (!profile) return router.replace('/login?role=owner');
+    const session = getSession();
+    if (!profile || !session) return router.replace('/login?role=owner');
     let cancelled = false;
-    Promise.all([
-      fetchMe().catch(() => null),
-      // `fromBackend` is true only when GET /subscriptions/me answered; the local
-      // copy is a display fallback and never counts as an active plan.
-      syncOwnerSubscription()
-        .then((s) => ({ subscription: s, fromBackend: true }))
-        .catch(() => ({ subscription: getSubscription(), fromBackend: false })),
-    ]).then(([backendMe, { subscription, fromBackend }]) => {
-      if (cancelled) return;
-      if (backendMe && !backendMe.profile_completed) {
-        return router.replace('/login');
-      }
-      // First-time payment prompt: shown (and its one-way timestamp recorded) only
-      // when the backend does not confirm an active Owner plan. The timestamp never
-      // grants access; an owner with an active plan is never sent to the prompt.
-      const hasActivePlan = fromBackend && !!subscription;
-      if (backendMe && !backendMe.owner_payment_prompt_seen_at && !hasActivePlan) {
-        markFirstLoginComplete('OWNER')
-          .catch(() => null)
-          .finally(() => {
-            if (!cancelled) router.replace('/owner/payment');
-          });
-        return;
-      }
-      setMe(profile);
-      setSub(subscription ?? null);
-      setReady(true);
-    });
+    fetchMe()
+      .then(async (backendMe) => {
+        if (cancelled) return;
+        if (!backendMe.profile_completed) {
+          router.replace('/login');
+          return;
+        }
+        const avail = normalizeRoles(backendMe.available_roles);
+        if (!avail.includes('OWNER')) {
+          router.replace('/owner/payment');
+          return;
+        }
+        if (asRole(backendMe.role) !== 'OWNER') {
+          await selectRoleAndConfirm('OWNER').catch(() => null);
+        }
+        const subscription = await syncOwnerSubscription().catch(() => getSubscription());
+        if (cancelled) return;
+        setMe(getProfile() || profile);
+        setSub(subscription ?? null);
+        setReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) router.replace('/login?role=owner');
+      });
     // Session expired, refused (401) or logged out elsewhere in this tab: back to login.
     const refresh = () => {
       const current = getProfile();

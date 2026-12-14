@@ -15,7 +15,11 @@ import {
   type MeOut,
 } from '@/lib/api/auth';
 import { errorMessage, isApiError } from '@/lib/api/client';
-import { activateRoleAndResolveDestination } from '@/lib/roleSwitch';
+import {
+  activateRoleAndResolveDestination,
+  resolveAuthenticatedEntryDestination,
+  resolvePendingPaymentPage,
+} from '@/lib/roleSwitch';
 import { getSession, type BackendRole } from '@/lib/api/session';
 import RoleSelector from '@/components/auth/RoleSelector';
 import { ArrowLeft, ArrowRight, Mail, ShieldCheck, Smartphone, UserRound } from 'lucide-react';
@@ -85,7 +89,7 @@ function LoginForm() {
         if (!fetched.profile_completed) {
           setStep('details');
         } else {
-          setStep('select-role');
+          router.replace(resolveAuthenticatedEntryDestination(fetched));
         }
       })
       .catch(() => {
@@ -176,12 +180,17 @@ function LoginForm() {
       }
 
       const available = normalizeRoles(verifiedMe.available_roles);
-      if (available.length === 1) {
-        await navigateWithRole(verifiedMe, available[0]);
+      if (available.length === 0) {
+        router.replace(resolvePendingPaymentPage(verifiedMe.pending_role));
         return;
       }
-
-      setStep('select-role');
+      const activeRole = asRole(verifiedMe.role);
+      const targetRole = activeRole && available.includes(activeRole) ? activeRole : available[0];
+      if (targetRole === 'BUYER' && next && !next.startsWith('/login')) {
+        router.replace(next);
+        return;
+      }
+      router.replace(resolveAuthenticatedEntryDestination(verifiedMe));
     } catch (err) {
       setError(errorMessage(err, 'Invalid or expired OTP. Please try again.'));
     } finally {
@@ -209,14 +218,19 @@ function LoginForm() {
     setBusy(true);
     setError('');
     try {
+      const chosenRole = toBackendRole(regRole);
       const registeredMe = await completeRegistration({
         display_name: trimmedName,
         email: trimmedEmail || null,
         phone: fullPhone,
-        role: toBackendRole(regRole),
+        role: chosenRole,
       });
       setMe(registeredMe);
-      setStep('select-role');
+      if (normalizeRoles(registeredMe.available_roles).length === 0) {
+        router.replace(resolvePendingPaymentPage(registeredMe.pending_role || chosenRole));
+        return;
+      }
+      router.replace(resolveAuthenticatedEntryDestination(registeredMe));
     } catch (err) {
       if (isApiError(err, 'conflict') && err.code === 'PHONE_ALREADY_REGISTERED') {
         setError(err.detail || 'This mobile number is already registered with another account.');

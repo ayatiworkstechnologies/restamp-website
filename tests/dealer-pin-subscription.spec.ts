@@ -18,16 +18,16 @@ type MockGroup = {
 
 type DealerMockState = {
   groups: MockGroup[];
-  /** Group ids bought in this test run (mocked /payments/verify and bypass). */
+  /** Group ids bought in this test run (mocked CCAvenue checkout + status). */
   boughtGroupIds: number[];
   groupsError: boolean;
   pricingError: boolean;
-  paymentProvider: 'razorpay' | 'none';
-  bypassEnabled: boolean;
-  razorpayOutcome: 'success' | 'cancelled' | 'failed';
+  paymentProvider: 'ccavenue' | 'none';
+  ccavenueStatus: 'SUCCESS' | 'FAILED' | 'INITIATED';
   checkoutConflict: boolean;
   checkoutCalls: Array<Record<string, unknown>>;
-  verifyCalls: Array<Record<string, unknown>>;
+  statusCalls: number;
+  postedForm: { encRequest?: string; access_code?: string } | null;
   bypassCalls: Array<Record<string, unknown>>;
   purchased: {
     active_count: number;
@@ -122,12 +122,12 @@ function defaultState(): DealerMockState {
     boughtGroupIds: [],
     groupsError: false,
     pricingError: false,
-    paymentProvider: 'razorpay',
-    bypassEnabled: false,
-    razorpayOutcome: 'success',
+    paymentProvider: 'ccavenue',
+    ccavenueStatus: 'SUCCESS',
     checkoutConflict: false,
     checkoutCalls: [],
-    verifyCalls: [],
+    statusCalls: 0,
+    postedForm: null,
     bypassCalls: [],
     purchased: {
       active_count: 1,
@@ -199,45 +199,30 @@ function fulfillJson(route: Route, status: number, body: unknown) {
 }
 
 async function installDealerMocks(page: Page, state: DealerMockState) {
-  // Stub Razorpay checkout.js cleanly so no external payment script is needed
-  await page.route('https://checkout.razorpay.com/**', async (route) => {
+  // Intercept CCAvenue gateway form POST cleanly so no external payment network call occurs
+  await page.route('https://test.ccavenue.com/**', async (route) => {
+    const body = route.request().postData() || '';
+    const params = new URLSearchParams(body);
+    state.postedForm = {
+      encRequest: params.get('encRequest') || undefined,
+      access_code: params.get('access_code') || undefined,
+    };
     await route.fulfill({
       status: 200,
-      contentType: 'application/javascript',
-      body: `
-        window.Razorpay = function(opts) {
-          this._opts = opts;
-          this._events = {};
-          this.on = function(ev, cb) { this._events[ev] = cb; };
-          this.open = function() {
-            var outcome = window.__TEST_RAZORPAY_OUTCOME || 'success';
-            setTimeout(function() {
-              if (outcome === 'cancelled') {
-                opts.modal && opts.modal.ondismiss && opts.modal.ondismiss();
-              } else if (outcome === 'failed') {
-                this._events['payment.failed'] && this._events['payment.failed']();
-              } else {
-                opts.handler && opts.handler({
-                  razorpay_order_id: opts.order_id,
-                  razorpay_payment_id: 'pay_test_123',
-                  razorpay_signature: 'sig_test_123'
-                });
-              }
-            }.bind(this), 20);
-          };
-        };
-      `,
+      contentType: 'text/html',
+      body: '<html><body><div data-testid="mock-ccavenue-gateway">CCAvenue Gateway</div></body></html>',
     });
   });
 
   const API_PREFIXES = ['/auth/', '/users/', '/locations/', '/broker/', '/buyer/', '/payments/', '/subscriptions/', '/notifications/'];
   await page.route(
     (url) => {
-      if (url.hostname === 'checkout.razorpay.com') return false;
+      if (url.hostname === 'test.ccavenue.com') return false;
       const p = url.pathname.replace(/^\/backend-api/, '');
       return url.pathname.startsWith('/backend-api/') || API_PREFIXES.some((prefix) => p.startsWith(prefix));
     },
     async (route) => {
+      if (route.request().isNavigationRequest()) return route.continue();
       const reqUrl = new URL(route.request().url());
       const path = reqUrl.pathname.replace(/^\/backend-api/, '');
       const method = route.request().method();
@@ -320,13 +305,13 @@ async function installDealerMocks(page: Page, state: DealerMockState) {
       if (path === '/payments/config' && method === 'GET') {
         return fulfillJson(route, 200, {
           provider: state.paymentProvider,
-          razorpay_key_id: state.paymentProvider === 'razorpay' ? 'rzp_test_123' : null,
-          bypass_enabled: state.bypassEnabled,
+          razorpay_key_id: null,
+          bypass_enabled: false,
           demo_mode: false,
         });
       }
 
-      if (path === '/payments/checkout' && method === 'POST') {
+      if (path === '/payments/cca-avenue/checkout' && method === 'POST') {
         const body = JSON.parse(route.request().postData() || '{}') as Record<string, unknown>;
         state.checkoutCalls.push(body);
         if (state.checkoutConflict) {
@@ -338,9 +323,11 @@ async function installDealerMocks(page: Page, state: DealerMockState) {
         const unit = body.duration_days === 60 ? 30000 : 20000;
         return fulfillJson(route, 200, {
           payment_id: 500,
-          provider: 'razorpay',
-          razorpay_key_id: 'rzp_test_123',
-          razorpay_order_id: 'order_test_500',
+          provider: 'cca_avenue',
+          transaction_url: 'https://test.ccavenue.com/transaction/transaction.do?command=initiateTransaction',
+          access_code: 'AVTEST500',
+          enc_request: 'deadbeef500',
+          order_id: 'RS500_DEALER',
           amount_paise: ids.length * unit,
           currency: 'INR',
           plan: {
@@ -353,13 +340,23 @@ async function installDealerMocks(page: Page, state: DealerMockState) {
         });
       }
 
-      if (path === '/payments/verify' && method === 'POST') {
-        const body = JSON.parse(route.request().postData() || '{}') as Record<string, unknown>;
-        state.verifyCalls.push(body);
+      if (path === '/payments/cca-avenue/status' && method === 'GET') {
+        state.statusCalls += 1;
         const lastCheckout = state.checkoutCalls[state.checkoutCalls.length - 1] || {};
         const groupIds = (lastCheckout.group_ids as number[]) || [];
-        state.boughtGroupIds.push(...groupIds);
         const unit = lastCheckout.duration_days === 60 ? 30000 : 20000;
+        if (state.ccavenueStatus !== 'SUCCESS') {
+          return fulfillJson(route, 200, {
+            payment_id: 500,
+            order_id: 'RS500_DEALER',
+            status: state.ccavenueStatus,
+            activated: false,
+            amount_paise: groupIds.length * unit,
+            currency: 'INR',
+            plan_code: lastCheckout.code || 'RESTAMP_AGENT_PIN_30',
+          });
+        }
+        state.boughtGroupIds.push(...groupIds);
         state.purchased.active_count += groupIds.length;
         for (const gid of groupIds) {
           const g = state.groups.find((item) => item.id === gid);
@@ -392,38 +389,20 @@ async function installDealerMocks(page: Page, state: DealerMockState) {
         }
         return fulfillJson(route, 200, {
           payment_id: 500,
+          order_id: 'RS500_DEALER',
           status: 'SUCCESS',
           activated: true,
-          transaction_id: 'pay_test_123',
+          transaction_id: 'CCAV_DEALER_500',
           amount_paise: groupIds.length * unit,
-          pin_count: groupIds.length,
+          currency: 'INR',
+          plan_code: lastCheckout.code || 'RESTAMP_AGENT_PIN_60',
         });
       }
 
       if (path === '/subscriptions/bypass/dealer-pins' && method === 'POST') {
         const body = JSON.parse(route.request().postData() || '{}') as Record<string, unknown>;
         state.bypassCalls.push(body);
-        const ids = (body.group_ids as number[]) || [];
-        state.boughtGroupIds.push(...ids);
-        const unit = body.duration_days === 60 ? 30000 : 20000;
-        const pincodes = ids
-          .map((gid) => state.groups.find((g) => g.id === gid)?.pincode)
-          .filter((p): p is string => Boolean(p));
-        return fulfillJson(route, 200, {
-          has_plan: true,
-          plan_code: body.duration_days === 60 ? 'RESTAMP_AGENT_PIN_60' : 'RESTAMP_AGENT_PIN_30',
-          plan_name: body.duration_days === 60 ? 'Dealer 60 Days' : 'Dealer 30 Days',
-          transaction_id: 'BYPASS-PIN-999',
-          amount_paise: ids.length * unit,
-          purchase: {
-            subscription_id: 88,
-            duration_days: body.duration_days,
-            pin_count: ids.length,
-            total_price_paise: ids.length * unit,
-            group_ids: ids,
-            pincodes,
-          },
-        });
+        return fulfillJson(route, 410, { detail: 'Payment bypass permanently removed' });
       }
 
       if (path === '/payments/history' && method === 'GET') {
@@ -565,9 +544,8 @@ async function installDealerMocks(page: Page, state: DealerMockState) {
   );
 }
 
-async function seedDealerSession(page: Page, outcome: DealerMockState['razorpayOutcome'] = 'success') {
-  await page.addInitScript((rzpOutcome) => {
-    (window as unknown as { __TEST_RAZORPAY_OUTCOME?: string }).__TEST_RAZORPAY_OUTCOME = rzpOutcome;
+async function seedDealerSession(page: Page) {
+  await page.addInitScript(() => {
     sessionStorage.setItem(
       'restamp_session',
       JSON.stringify({
@@ -593,14 +571,14 @@ async function seedDealerSession(page: Page, outcome: DealerMockState['razorpayO
         role: 'dealer',
       }),
     );
-  }, outcome);
+  });
 }
 
-test('Dealer PIN selection: PIN-primary cards, localities, search, multi-select pricing, Razorpay checkout/verify', async ({ page }) => {
+test('Dealer PIN selection: PIN-primary cards, localities, search, multi-select pricing, CCAvenue checkout/status', async ({ page }) => {
   test.setTimeout(60_000);
   const state = defaultState();
   await installDealerMocks(page, state);
-  await seedDealerSession(page, 'success');
+  await seedDealerSession(page);
 
   await page.goto('/dealer/payment');
   const search = page.getByTestId('dealer-pin-search-input');
@@ -645,9 +623,12 @@ test('Dealer PIN selection: PIN-primary cards, localities, search, multi-select 
   await expect(page.getByTestId('summary-selected-count')).toContainText('Selected PIN Groups (2)');
   await expect(page.getByTestId('summary-total-price')).toHaveText('₹600');
 
-  // 4. Checkout sends group_ids only (no area_ids, no client price); verify; success.
-  await page.getByTestId('dealer-payment-submit-btn').click();
-  await expect(page.getByTestId('dealer-payment-success')).toBeVisible();
+  // 4. Checkout sends group_ids only via CCAvenue-only flow -> encrypted gateway POST -> verified status -> active PINs.
+  await page.getByTestId('dealer-ccavenue-pay-btn').click();
+  await expect.poll(() => state.postedForm).toEqual({
+    encRequest: 'deadbeef500',
+    access_code: 'AVTEST500',
+  });
   expect(state.checkoutCalls).toHaveLength(1);
   expect(state.checkoutCalls[0]).toMatchObject({
     kind: 'agent',
@@ -656,23 +637,25 @@ test('Dealer PIN selection: PIN-primary cards, localities, search, multi-select 
     group_ids: [1, 2],
   });
   expect(state.checkoutCalls[0]).not.toHaveProperty('area_ids');
-  expect(state.verifyCalls).toHaveLength(1);
-  expect(state.brokerPlanRefreshes).toBeGreaterThan(0);
-  expect(state.purchasedRefreshes).toBeGreaterThan(0);
+  expect(state.bypassCalls).toHaveLength(0);
+
+  await page.goto('/payments/cca-avenue/result?ref=opaque_dealer_ok');
+  await expect(page.getByTestId('ccav-result-success')).toBeVisible();
+  expect(state.statusCalls).toBeGreaterThanOrEqual(1);
 
   // 5. Subscription history: bought PINs with expiry.
-  await page.getByTestId('dealer-success-dashboard-btn').click();
+  await page.getByRole('link', { name: /Continue/i }).click();
   await page.waitForURL('**/dealer/dashboard');
   await page.goto('/dealer/dashboard/payments');
   await expect(page.getByTestId('purchased-active-600021')).toBeVisible();
   await expect(page.getByTestId('purchased-active-600040')).toBeVisible();
 });
 
-test('Dealer PIN payment cancellation, failure, duplicate 409, max 50, bypass, empty & error/retry states', async ({ page }) => {
+test('Dealer PIN payment failed status, duplicate 409, max 50, unavailable gateway, empty & error/retry states', async ({ page }) => {
   test.setTimeout(90_000);
   const state = defaultState();
   await installDealerMocks(page, state);
-  await seedDealerSession(page, 'cancelled');
+  await seedDealerSession(page);
 
   await page.goto('/dealer/payment');
 
@@ -690,36 +673,27 @@ test('Dealer PIN payment cancellation, failure, duplicate 409, max 50, bypass, e
   await page.getByTestId('dealer-pin-search-input').fill('Tondiarpet');
   await page.getByTestId('dealer-pin-card-600021').click();
 
-  // Razorpay cancelled -> stays on page with message
-  await page.getByTestId('dealer-payment-submit-btn').click();
-  await expect(page.locator('main [role="alert"]')).toContainText(/cancelled/i);
-  await expect(page).toHaveURL(/\/dealer\/payment/);
-
-  // Razorpay failed -> stays on page with error
-  await page.evaluate(() => {
-    (window as unknown as { __TEST_RAZORPAY_OUTCOME?: string }).__TEST_RAZORPAY_OUTCOME = 'failed';
-  });
-  await page.getByTestId('dealer-payment-submit-btn').click();
-  await expect(page.locator('main [role="alert"]')).toContainText(/could not be completed/i);
-
-  // Duplicate 409 from checkout -> alert shown, stays on page
+  // Duplicate 409 from CCAvenue checkout -> alert shown, stays on page
   state.checkoutConflict = true;
-  await page.getByTestId('dealer-payment-submit-btn').click();
+  await page.getByTestId('dealer-ccavenue-pay-btn').click();
   await expect(page.locator('main [role="alert"]')).toContainText(/already active/i);
+  await expect(page).toHaveURL(/\/dealer\/payment/);
   state.checkoutConflict = false;
 
-  // Bypass flow sends group_ids with an idempotency_key
+  // Failed CCAvenue result does not activate PINs or unlock dashboard access
+  state.ccavenueStatus = 'FAILED';
+  await page.goto('/payments/cca-avenue/result?ref=opaque_dealer_fail');
+  await expect(page.getByTestId('ccav-result-failed')).toBeVisible();
+  expect(state.boughtGroupIds).toEqual([]);
+
+  // Unavailable gateway disables Pay with CCAvenue button and never calls bypass
   state.paymentProvider = 'none';
-  state.bypassEnabled = true;
-  await page.reload();
+  await page.goto('/dealer/payment');
   await page.getByTestId('dealer-pin-search-input').fill('Tondiarpet');
   await page.getByTestId('dealer-pin-card-600021').click();
-  await page.getByTestId('dealer-payment-submit-btn').click();
-  await expect(page.getByTestId('dealer-payment-success')).toBeVisible();
-  expect(state.bypassCalls).toHaveLength(1);
-  expect(state.bypassCalls[0]).toMatchObject({ group_ids: [1], duration_days: 30 });
-  expect(state.bypassCalls[0]).not.toHaveProperty('area_ids');
-  expect(typeof state.bypassCalls[0].idempotency_key).toBe('string');
+  await expect(page.getByTestId('dealer-payment-unavailable')).toBeVisible();
+  await expect(page.getByTestId('dealer-ccavenue-pay-btn')).toBeDisabled();
+  expect(state.bypassCalls).toHaveLength(0);
 
   // Error + Retry states & empty catalogue
   state.groupsError = true;
@@ -750,7 +724,7 @@ test('PIN selection: direct PIN display without state/district filters and map d
     ...({ city: 'Coimbatore', latitude: 11.0089, longitude: 76.9504, coordinate_source: 'VERIFIED_ADMIN' } as Record<string, unknown>),
   } as MockGroup);
   await installDealerMocks(page, state);
-  await seedDealerSession(page, 'success');
+  await seedDealerSession(page);
 
   await page.goto('/dealer/payment');
   // State/district filter chips ("All states", "Tamil Nadu") must not be rendered
@@ -775,7 +749,7 @@ test('Dealer Parity: My Hub, My Ads discovery & pagination, Leads/Activity, and 
   test.setTimeout(60_000);
   const state = defaultState();
   await installDealerMocks(page, state);
-  await seedDealerSession(page, 'success');
+  await seedDealerSession(page);
 
   // 1. My Hub (/dealer/dashboard) uses real /broker/dashboard + /broker/purchased-locations
   await page.goto('/dealer/dashboard');
@@ -809,7 +783,7 @@ test('Dealer Parity: My Hub, My Ads discovery & pagination, Leads/Activity, and 
   await page.goto('/dealer/dashboard/profile');
   await page.waitForURL('**/profile');
   await expect(page.getByTestId('workspace-role')).toHaveText('Dealer');
-  const sidebarLinks = (await page.locator('aside a, aside button').allTextContents()).map((t) => t.trim()).filter(Boolean);
+  const sidebarLinks = (await page.locator('main aside a, main aside button').allTextContents()).map((t) => t.trim()).filter(Boolean);
   expect(sidebarLinks).toEqual(['My Hub', 'My Ads', 'Leads', 'Plan & Payments', 'Logout']);
   expect(sidebarLinks).not.toContain('Add Property');
 });
@@ -988,7 +962,7 @@ test('PIN groups: displayed directly without state filters or Chennai zone UI, m
     },
   );
   await installDealerMocks(page, state);
-  await seedDealerSession(page, 'success');
+  await seedDealerSession(page);
   await page.goto('/dealer/payment');
 
   // No retired zone selection or All states / Tamil Nadu filter chips anywhere on the Dealer page.
@@ -1019,7 +993,7 @@ test('PIN groups: removed district disappears from Dealer list on reload (backen
     localities: ['RS Puram'], locality_count: 1, display_name: 'RS Puram - 641002',
   });
   await installDealerMocks(page, state);
-  await seedDealerSession(page, 'success');
+  await seedDealerSession(page);
   await page.goto('/dealer/payment');
   await page.getByTestId('dealer-pin-search-input').fill('RS Puram');
   await expect(page.getByTestId('dealer-pin-card-641002')).toBeVisible();

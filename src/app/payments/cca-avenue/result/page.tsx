@@ -7,6 +7,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Loader2, RefreshCw, XCi
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { getSession } from '@/lib/api/session';
+import { fetchMe } from '@/lib/api/auth';
 import { errorMessage, isApiError } from '@/lib/api/client';
 import {
   clearCCAvenuePending,
@@ -137,6 +138,7 @@ function CCAvenueResultContent() {
         setResult(data);
         if (data.status === 'SUCCESS') {
           const purchasedRole = inferPurchasedRole(stored, data);
+          await fetchMe().catch(() => null);
           await syncRoleState(purchasedRole);
           clearCCAvenuePending();
         } else if (data.status === 'FAILED') {

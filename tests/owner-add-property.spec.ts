@@ -384,8 +384,14 @@ async function installOwnerApiMock(page: Page, state: OwnerTestApiState) {
       if (path === '/notifications/unread-count') {
         return fulfillJson(route, 200, { count: 0 });
       }
-      if (path === '/owner/enquiries' || path === '/owner/visits' || path === '/locations/public') {
-        return fulfillJson(route, 200, { items: [], page: 1, page_size: 20, total: 0 });
+      if (path === '/payments/history' || path === '/owner/leads' || path === '/owner/enquiries' || path === '/owner/visits' || path === '/locations/public') {
+        return fulfillJson(route, 200, {
+          items: [],
+          counts: { all: 0, new: 0, contacted: 0, closed: 0, visit: 0 },
+          page: 1,
+          page_size: 20,
+          total: 0,
+        });
       }
 
       return fulfillJson(route, 200, {});
@@ -406,9 +412,6 @@ async function loginAsOwner(page: Page) {
     el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   });
   await page.getByRole('button', { name: 'Verify & Continue' }).click();
-  await expect(page.getByTestId('role-option-OWNER')).toBeVisible();
-  await page.getByTestId('role-option-OWNER').click();
-  await page.getByTestId('role-continue-btn').click();
   await page.waitForURL('**/owner/dashboard');
 }
 
@@ -462,7 +465,7 @@ test('Owner Profile, Header dropdown, and Owner Payment match exact Phase 2-5 sp
   await expect(page.locator('header').getByRole('button', { name: 'User Account' })).toBeVisible();
   await expect(page.locator('header').getByRole('button', { name: 'Open navigation' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Owner Plan' })).toHaveCount(0);
-  const ownerSidebar = (await page.locator('aside a, aside button').allTextContents())
+  const ownerSidebar = (await page.locator('main aside a, main aside button').allTextContents())
     .map((t) => t.trim())
     .filter(Boolean);
   expect(ownerSidebar).toEqual(['Dashboard', 'Add Property', 'My Properties', 'Leads', 'Logout']);
@@ -486,7 +489,7 @@ test('Owner Profile, Header dropdown, and Owner Payment match exact Phase 2-5 sp
   await page.waitForURL((u) => u.pathname === '/');
   await page.goto('/profile');
   await expect(page.getByTestId('workspace-role')).toHaveText('Buyer');
-  const sidebarNavLinks = (await page.locator('aside a, aside button').allTextContents())
+  const sidebarNavLinks = (await page.locator('main aside a, main aside button').allTextContents())
     .map((t) => t.trim())
     .filter(Boolean);
   expect(sidebarNavLinks).toEqual(['My Activity', 'Saved Homes', 'New Projects', 'Logout']);

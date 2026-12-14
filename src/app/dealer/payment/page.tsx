@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import DealerPinSelector from '@/components/dealer/DealerPinSelector';
-import { fetchMe } from '@/lib/api/auth';
+import { fetchMe, normalizeRoles } from '@/lib/api/auth';
 import { errorMessage as apiErrorMessage, isApiError } from '@/lib/api/client';
 import {
   completeDealerPinActivation,
@@ -61,6 +61,7 @@ export default function DealerPaymentPage() {
   const router = useRouter();
 
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [isReturningDealer, setIsReturningDealer] = useState(false);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigOut | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
 
@@ -174,7 +175,21 @@ export default function DealerPaymentPage() {
       return;
     }
     setProfile(me);
+    let cancelled = false;
+    fetchMe()
+      .then((backendMe) => {
+        if (cancelled) return;
+        if (!backendMe.profile_completed) {
+          router.replace('/login');
+          return;
+        }
+        setIsReturningDealer(normalizeRoles(backendMe.available_roles).length > 0);
+      })
+      .catch(() => null);
     void Promise.all([loadLocations(), loadPricing(), loadPaymentConfig()]);
+    return () => {
+      cancelled = true;
+    };
   }, [router, loadLocations, loadPricing, loadPaymentConfig]);
 
   const price30 = useMemo(
@@ -233,6 +248,7 @@ export default function DealerPaymentPage() {
   const canPayCCAvenue =
     paymentState === 'idle' &&
     pricingReady &&
+    gatewayReady &&
     selectedIds.length > 0 &&
     !groupsLoading;
 
@@ -308,58 +324,53 @@ export default function DealerPaymentPage() {
       <Header />
       <main className="min-h-screen bg-slate-50/80 py-8 sm:py-12 md:py-14 text-slate-900">
         <div className="container-site max-w-6xl mx-auto space-y-8">
-          {/* Step Progress Bar */}
-          <div className="no-scrollbar -mx-6 flex items-center gap-2 overflow-x-auto whitespace-nowrap px-6 text-xs font-bold text-slate-400 sm:mx-0 sm:flex-wrap sm:justify-center sm:gap-4 sm:overflow-visible sm:px-0 [&>*]:shrink-0">
-            <span className="flex items-center gap-1.5 text-emerald-600">
-              <CheckCircle2 size={16} className="text-emerald-500" />
-              <span>1. Dealer Verification</span>
-            </span>
-            <span className="text-slate-300">&rarr;</span>
-            <span
-              className={`flex items-center gap-1.5 ${
-                paymentState === 'success'
-                  ? 'text-emerald-600'
-                  : 'text-[#087ed9] bg-sky-50 px-3 py-1 rounded-full border border-sky-200'
-              }`}
-            >
-              {paymentState === 'success' ? (
+          {/* Initial Onboarding Step Progress Bar (hidden for existing users) */}
+          {!isReturningDealer && (
+            <div className="no-scrollbar -mx-6 flex items-center gap-2 overflow-x-auto whitespace-nowrap px-6 text-xs font-bold text-slate-400 sm:mx-0 sm:flex-wrap sm:justify-center sm:gap-4 sm:overflow-visible sm:px-0 [&>*]:shrink-0">
+              <span className="flex items-center gap-1.5 text-emerald-600">
                 <CheckCircle2 size={16} className="text-emerald-500" />
-              ) : (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#087ed9] text-white text-[11px]">
-                  2
-                </span>
-              )}
-              <span>2. Select Locations &amp; Pay</span>
-            </span>
-            <span className="text-slate-300">&rarr;</span>
-            <span
-              className={`flex items-center gap-1.5 ${
-                paymentState === 'success'
-                  ? 'text-[#087ed9] bg-sky-50 px-3 py-1 rounded-full border border-sky-200'
-                  : 'text-slate-400'
-              }`}
-            >
+                <span>1. Dealer Verification</span>
+              </span>
+              <span className="text-slate-300">&rarr;</span>
               <span
-                className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${
-                  paymentState === 'success' ? 'bg-[#087ed9] text-white' : 'bg-slate-200 text-slate-600'
+                className={`flex items-center gap-1.5 ${
+                  paymentState === 'success'
+                    ? 'text-emerald-600'
+                    : 'text-[#087ed9] bg-sky-50 px-3 py-1 rounded-full border border-sky-200'
                 }`}
               >
-                3
+                {paymentState === 'success' ? (
+                  <CheckCircle2 size={16} className="text-emerald-500" />
+                ) : (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#087ed9] text-white text-[11px]">
+                    2
+                  </span>
+                )}
+                <span>2. Select Locations &amp; Pay</span>
               </span>
-              <span>3. Dealer Portal</span>
-            </span>
-          </div>
+              <span className="text-slate-300">&rarr;</span>
+              <span
+                className={`flex items-center gap-1.5 ${
+                  paymentState === 'success'
+                    ? 'text-[#087ed9] bg-sky-50 px-3 py-1 rounded-full border border-sky-200'
+                    : 'text-slate-400'
+                }`}
+              >
+                <span
+                  className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${
+                    paymentState === 'success' ? 'bg-[#087ed9] text-white' : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  3
+                </span>
+                <span>3. Dealer Portal</span>
+              </span>
+            </div>
+          )}
 
           {/* Heading */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <Link
-                href="/login?mode=select-role"
-                data-testid="dealer-payment-back-btn"
-                className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-[#087ed9] transition mb-2"
-              >
-                <ArrowLeft size={14} /> Back to Role Selection
-              </Link>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
                 Activate Dealer Area Coverage
               </h1>
@@ -374,14 +385,6 @@ export default function DealerPaymentPage() {
                   <ShieldCheck size={16} className="text-emerald-600" />
                   <span>Backend-Verified Activation</span>
                 </div>
-                <button
-                  type="button"
-                  data-testid="dealer-payment-skip-btn"
-                  onClick={() => router.push('/dealer/dashboard')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 h-9 text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                >
-                  Skip for now <ArrowRight size={14} />
-                </button>
               </div>
             )}
           </div>

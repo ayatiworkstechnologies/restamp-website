@@ -8,6 +8,7 @@ import { Check, Info, Loader2 } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { getProfile, type Profile } from '@/lib/profile';
+import { getSession } from '@/lib/api/session';
 import { getBuyerPlanStatus, type BuyerPlanCard, type BuyerPlanStatus } from '@/lib/api/buyer';
 import {
   getPaymentConfig,
@@ -62,9 +63,10 @@ export default function BuyerPlansPage() {
       )
       .catch((e) => setLoadError(errorMessage(e, 'Could not load buyer plans.')))
       .finally(() => setReady(true));
-    // Current buyer plan only applies when signed in under Buyer role; avoid 403 for Owner/Dealer cross-role entry.
+    // Current buyer plan only applies when account holds BUYER entitlement.
+    const session = getSession();
     if (profile) {
-      if (profile.role === 'buyer') {
+      if (session?.availableRoles.includes('BUYER') && session.role === 'BUYER') {
         getBuyerPlanStatus().then(setCurrent).catch(() => setCurrent(null));
       }
       getPaymentConfig().then(setPaymentConfig).catch(() => setPaymentConfig(null));

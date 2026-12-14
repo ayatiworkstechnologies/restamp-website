@@ -4,7 +4,8 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  * Owner Plan & Payments (mocked backend). Every plan/usage/history value the
  * page shows must come from these mocked endpoints; browser storage is seeded
  * with contradicting data in one test to prove it is never used.
- * Razorpay is replaced by an in-page stub: no network checkout, no charges.
+ * CCAvenue is the only payment gateway: checkout POSTs to /payments/cca-avenue/checkout
+ * and form-submits encrypted parameters (intercepted in test, never hitting live gateway).
  */
 
 const APP_ORIGIN = new URL(process.env.E2E_BASE_URL || 'http://localhost:3001').origin;
@@ -24,11 +25,13 @@ type State = {
   sub: Sub | null;
   usage: Record<string, number | null>;
   history: Record<string, unknown>[];
-  config: { provider: 'razorpay' | 'none'; razorpay_key_id: string | null; bypass_enabled: boolean; demo_mode: boolean };
+  config: { provider: 'ccavenue' | 'none'; razorpay_key_id: null; bypass_enabled: false; demo_mode: false };
   failMe: boolean;
   failHistory: boolean;
   conflict: boolean;
+  checkoutError: boolean;
   verifyActivates: boolean;
+  postedForm: { encRequest?: string; access_code?: string } | null;
   calls: string[];
 };
 
@@ -66,11 +69,13 @@ function state(overrides: Partial<State> = {}): State {
     sub: null,
     usage: { listings_used: 0, listing_limit: null, listings_remaining: null },
     history: [],
-    config: { provider: 'razorpay', razorpay_key_id: 'rzp_test_dummy', bypass_enabled: false, demo_mode: false },
+    config: { provider: 'ccavenue', razorpay_key_id: null, bypass_enabled: false, demo_mode: false },
     failMe: false,
     failHistory: false,
     conflict: false,
+    checkoutError: false,
     verifyActivates: true,
+    postedForm: null,
     calls: [],
     ...overrides,
   };
@@ -79,7 +84,7 @@ function state(overrides: Partial<State> = {}): State {
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-async function setup(page: Page, s: State, opts: { razorpay?: 'success' | 'fail' } = {}) {
+async function setup(page: Page, s: State) {
   await page.addInitScript(() => {
     window.sessionStorage.setItem(
       'restamp_session',
@@ -100,36 +105,29 @@ async function setup(page: Page, s: State, opts: { razorpay?: 'success' | 'fail'
       }),
     );
   });
-  if (opts.razorpay) {
-    // Stub checkout.js: "open" reports a signed success (verified server-side
-    // by the mocked /payments/verify) or a payment failure.
-    await page.addInitScript((mode) => {
-      type Handlers = { handler: (r: unknown) => void; modal?: { ondismiss?: () => void } };
-      class FakeRazorpay {
-        private failed?: () => void;
-        constructor(private opts: Handlers) {}
-        on(event: string, cb: () => void) {
-          if (event === 'payment.failed') this.failed = cb;
-        }
-        open() {
-          setTimeout(() => {
-            if (mode === 'success')
-              this.opts.handler({ razorpay_order_id: 'order_TEST', razorpay_payment_id: 'pay_TEST999', razorpay_signature: 'sig' });
-            else this.failed?.();
-          }, 50);
-        }
-      }
-      (window as unknown as { Razorpay: unknown }).Razorpay = FakeRazorpay;
-    }, opts.razorpay);
-  }
+
+  await page.route('https://test.ccavenue.com/**', async (route) => {
+    const body = route.request().postData() || '';
+    const params = new URLSearchParams(body);
+    s.postedForm = {
+      encRequest: params.get('encRequest') || undefined,
+      access_code: params.get('access_code') || undefined,
+    };
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<html><body><div data-testid="mock-ccavenue-gateway">CCAvenue Gateway</div></body></html>',
+    });
+  });
 
   await page.route(
     (url) => url.pathname.startsWith('/backend-api/') || url.origin !== APP_ORIGIN,
     async (route) => {
       const req = route.request();
+      if (req.url().startsWith('https://test.ccavenue.com/')) return route.fallback();
       if (req.isNavigationRequest() || req.resourceType() === 'script' || req.resourceType() === 'image') return route.continue();
       const url = new URL(req.url());
-      if (url.origin !== APP_ORIGIN && !/127\.0\.0\.1|localhost/.test(url.hostname)) return route.abort();
+      if (url.origin !== APP_ORIGIN && !/127\.0\.0\.1|localhost|api\.restamp\.in/.test(url.hostname)) return route.abort();
       const path = url.pathname.replace(/^\/backend-api/, '');
       const method = req.method();
       s.calls.push(`${method} ${path}`);
@@ -179,7 +177,7 @@ async function setup(page: Page, s: State, opts: { razorpay?: 'success' | 'fail'
         });
       if (path === '/subscriptions/plans') return json(route, 200, { items: [PLAN] });
       if (path === '/payments/config') return json(route, 200, s.config);
-      if (path === '/payments/checkout' && method === 'POST') {
+      if (path === '/payments/cca-avenue/checkout' && method === 'POST') {
         if (s.conflict)
           return json(route, 409, {
             detail: {
@@ -187,24 +185,48 @@ async function setup(page: Page, s: State, opts: { razorpay?: 'success' | 'fail'
               message: 'Your Owner Basic is still active with 2 posting credits remaining. You can purchase another Owner plan after your current posting allowance is exhausted.',
             },
           });
+        if (s.checkoutError) {
+          return json(route, 502, { detail: 'Payment gateway unavailable' });
+        }
         return json(route, 200, {
           payment_id: 900,
-          provider: 'razorpay',
-          razorpay_key_id: 'rzp_test_dummy',
-          razorpay_order_id: 'order_TEST',
+          provider: 'cca_avenue',
+          transaction_url: 'https://test.ccavenue.com/transaction/transaction.do?command=initiateTransaction',
+          access_code: 'AVTEST1234',
+          enc_request: 'deadbeef001122',
+          order_id: 'RS900_TEST',
           amount_paise: 99900,
           currency: 'INR',
           plan: { kind: 'owner', code: 'OWNER_BASIC', name: 'Owner Basic', price_paise: 99900, duration_days: 90 },
         });
       }
-      if (path === '/payments/verify' && method === 'POST') {
-        if (!s.verifyActivates) return json(route, 400, { detail: 'Payment verification failed' });
+      if (path === '/payments/cca-avenue/status' && method === 'GET') {
+        if (!s.verifyActivates) {
+          return json(route, 200, {
+            payment_id: 900,
+            order_id: 'RS900_TEST',
+            status: 'FAILED',
+            activated: false,
+            amount_paise: 99900,
+            currency: 'INR',
+            plan_code: 'OWNER_BASIC',
+          });
+        }
         s.sub = ACTIVE_SUB;
         s.usage = { listings_used: 0, listing_limit: 3, listings_remaining: 3 };
         s.history = [
-          { payment_id: 900, provider: 'RAZORPAY', status: 'SUCCESS', amount_paise: 99900, currency: 'INR', plan_code: 'OWNER_BASIC', plan_name: 'Owner Basic', provider_payment_id: 'pay_TEST999', provider_order_id: 'order_TEST', created_at: '2026-12-08T09:00:00', paid_at: '2026-12-08T09:01:00' },
+          { payment_id: 900, provider: 'CCA_AVENUE', status: 'SUCCESS', amount_paise: 99900, currency: 'INR', plan_code: 'OWNER_BASIC', plan_name: 'Owner Basic', provider_payment_id: 'CCAV_TEST999', provider_order_id: 'RS900_TEST', created_at: '2026-12-08T09:00:00', paid_at: '2026-12-08T09:01:00' },
         ];
-        return json(route, 200, { payment_id: 900, status: 'SUCCESS', activated: true, transaction_id: 'pay_TEST999', amount_paise: 99900 });
+        return json(route, 200, {
+          payment_id: 900,
+          order_id: 'RS900_TEST',
+          status: 'SUCCESS',
+          activated: true,
+          transaction_id: 'CCAV_TEST999',
+          amount_paise: 99900,
+          currency: 'INR',
+          plan_code: 'OWNER_BASIC',
+        });
       }
       if (path === '/users/me/role') return json(route, 500, { detail: 'role switch must not happen here' });
       if (path.startsWith('/notifications')) return json(route, 200, { items: [], page: 1, page_size: 20, total: 0, unread: 0 });
@@ -316,62 +338,69 @@ test('browser-stored plan and payments are never used as entitlement or history'
   await expect(page.getByText('PAY123')).toHaveCount(0);
 });
 
-test('Razorpay: plan selection, checkout, server verification, then the refreshed backend plan is shown', async ({ page }) => {
+test('CCAvenue: plan selection, encrypted checkout POST, server status verification, then refreshed backend plan is shown', async ({ page }) => {
   const s = state();
-  await setup(page, s, { razorpay: 'success' });
+  await setup(page, s);
   await page.goto('/owner/payment');
   await expect(page.getByText('Owner Basic').first()).toBeVisible();
   await page.getByText('Owner Basic').first().click();
-  await page.getByRole('button', { name: 'Proceed to Pay' }).click();
+  await page.getByTestId('owner-ccavenue-pay-btn').click();
+  await expect.poll(() => s.postedForm).toEqual({
+    encRequest: 'deadbeef001122',
+    access_code: 'AVTEST1234',
+  });
+
+  await page.goto('/payments/cca-avenue/result?ref=opaque_owner_ok');
+  await expect(page.getByTestId('ccav-result-success')).toBeVisible();
+  await page.getByRole('link', { name: /Continue/i }).click();
   await page.waitForURL('**/owner/dashboard/payments?activated=1');
   await expect(page.getByTestId('plan-activated-banner')).toContainText('Owner Basic is active');
   await expect(page.getByTestId('owner-plan-remaining')).toHaveText('3 listings remaining');
-  await expect(page.getByTestId('payment-row')).toContainText('pay_TEST999');
+  await expect(page.getByTestId('payment-row')).toContainText('CCAV_TEST999');
 
-  const checkout = s.calls.indexOf('POST /payments/checkout');
-  const verify = s.calls.indexOf('POST /payments/verify');
+  const checkout = s.calls.indexOf('POST /payments/cca-avenue/checkout');
+  const statusCheck = s.calls.indexOf('GET /payments/cca-avenue/status');
   expect(checkout).toBeGreaterThan(-1);
-  expect(verify).toBeGreaterThan(checkout);
-  // Subscription re-read from the backend after verification.
-  expect(s.calls.slice(verify + 1)).toContain('GET /subscriptions/me');
+  expect(statusCheck).toBeGreaterThan(checkout);
+  expect(s.calls.slice(statusCheck + 1)).toContain('GET /subscriptions/me');
+  expect(s.calls).not.toContain('POST /payments/checkout');
+  expect(s.calls).not.toContain('POST /payments/verify');
   expect(s.calls).not.toContain('POST /subscriptions/bypass');
   expect(s.calls).not.toContain('POST /users/me/role');
 });
 
-test('Razorpay failure: plan is not activated and no success is shown', async ({ page }) => {
-  const s = state();
-  await setup(page, s, { razorpay: 'fail' });
+test('CCAvenue checkout initiation failure: plan is not activated and stays on /owner/payment', async ({ page }) => {
+  const s = state({ checkoutError: true });
+  await setup(page, s);
   await page.goto('/owner/payment');
   await page.getByText('Owner Basic').first().click();
-  await page.getByRole('button', { name: 'Proceed to Pay' }).click();
+  await page.getByTestId('owner-ccavenue-pay-btn').click();
   await expect(page.getByTestId('owner-plan-error')).toContainText('Your plan was not activated');
   await expect(page).toHaveURL(/\/owner\/payment$/);
-  expect(s.calls).not.toContain('POST /payments/verify');
+  expect(s.postedForm).toBeNull();
   expect(s.sub).toBeNull();
 });
 
-test('server verification failure: no activation even though checkout reported success', async ({ page }) => {
+test('CCAvenue server verification failure: no activation and failure UI shown', async ({ page }) => {
   const s = state({ verifyActivates: false });
-  await setup(page, s, { razorpay: 'success' });
-  await page.goto('/owner/payment');
-  await page.getByText('Owner Basic').first().click();
-  await page.getByRole('button', { name: 'Proceed to Pay' }).click();
-  await expect(page.getByTestId('owner-plan-error')).toContainText('Your plan was not activated');
-  await expect(page).toHaveURL(/\/owner\/payment$/);
+  await setup(page, s);
+  await page.goto('/payments/cca-avenue/result?ref=opaque_owner_fail');
+  await expect(page.getByTestId('ccav-result-failed')).toBeVisible();
+  await expect(page.getByTestId('ccav-result-success')).toHaveCount(0);
   expect(s.sub).toBeNull();
 });
 
 test('duplicate purchase 409 OWNER_PLAN_ACTIVE_WITH_CREDITS: explained, not a success, plan re-read', async ({ page }) => {
   const s = state({ sub: ACTIVE_SUB, usage: { listings_used: 1, listing_limit: 3, listings_remaining: 2 }, conflict: true });
-  await setup(page, s, { razorpay: 'success' });
+  await setup(page, s);
   await page.goto('/owner/payment');
   await page.getByText('Owner Basic').first().click();
   const before = s.calls.filter((c) => c === 'GET /subscriptions/me').length;
-  await page.getByRole('button', { name: 'Proceed to Pay' }).click();
+  await page.getByTestId('owner-ccavenue-pay-btn').click();
   await expect(page.getByTestId('owner-plan-conflict')).toContainText('2 posting credits remaining');
   await expect(page.getByTestId('owner-plan-error')).toHaveCount(0);
   await expect(page).toHaveURL(/\/owner\/payment$/);
-  expect(s.calls).not.toContain('POST /payments/verify');
+  expect(s.postedForm).toBeNull();
   expect(s.calls.filter((c) => c === 'GET /subscriptions/me').length).toBeGreaterThan(before);
   await page.getByRole('link', { name: 'View my current plan' }).click();
   await page.waitForURL('**/owner/dashboard/payments');

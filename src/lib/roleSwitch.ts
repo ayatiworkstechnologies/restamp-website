@@ -23,7 +23,7 @@
  *   it is still unset. An active-plan switch never writes it.
  */
 import { apiGet } from '@/lib/api/client';
-import { asRole, markFirstLoginComplete, normalizeRoles, selectRoleAndConfirm, type MeOut } from '@/lib/api/auth';
+import { asRole, normalizeRoles, selectRoleAndConfirm, type MeOut } from '@/lib/api/auth';
 import { getMySubscriptions } from '@/lib/api/subscriptions';
 import type { BackendRole } from '@/lib/api/session';
 
@@ -33,12 +33,33 @@ export const ROLE_HOME: Record<BackendRole, string> = {
   BROKER: '/dealer/dashboard',
 };
 
-export const ROLE_PLAN_PAGE: Record<'OWNER' | 'BROKER', string> = {
+export const ROLE_PLAN_PAGE: Record<BackendRole, string> = {
+  BUYER: '/plans',
   OWNER: '/owner/payment',
   BROKER: '/dealer/payment',
 };
 
 export class RoleSwitchError extends Error {}
+
+export function resolvePendingPaymentPage(pendingRole: string | null | undefined): string {
+  const norm = asRole(pendingRole);
+  return norm ? ROLE_PLAN_PAGE[norm] : '/plans';
+}
+
+/**
+ * Returning user login/revisit destination strictly from backend entitlements:
+ * - No purchased role yet -> pending role's plan/payment page.
+ * - One or more entitled roles -> active entitled role's dashboard directly.
+ */
+export function resolveAuthenticatedEntryDestination(me: MeOut): string {
+  const avail = normalizeRoles(me.available_roles);
+  if (avail.length === 0) {
+    return resolvePendingPaymentPage(me.pending_role);
+  }
+  const active = asRole(me.role);
+  const target = active && avail.includes(active) ? active : avail[0];
+  return ROLE_HOME[target];
+}
 
 /** Whether the backend reports an active plan for the Owner/Dealer workspace. */
 export async function hasActiveWorkspacePlan(role: 'OWNER' | 'BROKER'): Promise<boolean> {
@@ -50,42 +71,34 @@ export async function hasActiveWorkspacePlan(role: 'OWNER' | 'BROKER'): Promise<
   return plan?.has_plan === true;
 }
 
-/** Where a confirmed role should land: its dashboard, or its plan purchase page. */
+/** Where an entitled role should land: always its workspace dashboard. */
 export async function resolveWorkspaceDestination(role: BackendRole): Promise<string> {
-  if (role === 'BUYER') return ROLE_HOME.BUYER;
-  return (await hasActiveWorkspacePlan(role)) ? ROLE_HOME[role] : ROLE_PLAN_PAGE[role];
+  return ROLE_HOME[role];
 }
 
 /**
- * Confirm `role` on the backend (`POST /users/me/role` + `GET /auth/me`),
- * resolve the live-plan destination (dashboard if active plan, plan page if
- * unpaid/lapsed, `/` for Buyer), and record first-login payment-prompt
- * tracking only when the plan page is shown for the first time.
+ * Confirm `role` on the backend (`POST /users/me/role` + `GET /auth/me`) ONLY when
+ * entitled, and navigate directly to that role's dashboard.
  */
 export async function activateRoleAndResolveDestination(
   role: BackendRole,
   availableRoles: readonly BackendRole[],
 ): Promise<{ me: MeOut; destination: string }> {
-  if (role !== 'BUYER' && !availableRoles.includes(role)) {
+  if (!availableRoles.includes(role)) {
     throw new RoleSwitchError('This role is not available for your account.');
   }
   const me = await selectRoleAndConfirm(role);
-  const caps = me.capabilities as { owner?: boolean; dealer?: boolean; switchable_roles?: string[] } | null | undefined;
+  const caps = me.capabilities as { owner?: boolean; dealer?: boolean; buyer?: boolean; switchable_roles?: string[] } | null | undefined;
   const confirmedAllowed =
-    role === 'BUYER' ||
     normalizeRoles(me.available_roles).includes(role) ||
     normalizeRoles(caps?.switchable_roles).includes(role) ||
+    (role === 'BUYER' && caps?.buyer === true) ||
     (role === 'OWNER' && caps?.owner === true) ||
     (role === 'BROKER' && caps?.dealer === true);
   if (!confirmedAllowed || asRole(me.role) !== role) {
     throw new RoleSwitchError('This role is not available for your account.');
   }
-  const destination = await resolveWorkspaceDestination(role);
-  if (role !== 'BUYER' && destination === ROLE_PLAN_PAGE[role]) {
-    const seen = role === 'OWNER' ? me.owner_payment_prompt_seen_at : me.dealer_payment_prompt_seen_at;
-    if (!seen) return { me: await markFirstLoginComplete(role), destination };
-  }
-  return { me, destination };
+  return { me, destination: ROLE_HOME[role] };
 }
 
 /**

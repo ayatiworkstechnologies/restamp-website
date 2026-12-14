@@ -33,13 +33,10 @@ function refuseOwnerAsBuyer(): void {
 
 async function withBuyerCapableRole<T>(request: () => Promise<T>): Promise<T> {
   refuseOwnerAsBuyer();
-  const role = getSession()?.role;
-  if (role === 'BUYER' || role === 'BROKER') {
-    try {
-      return await request();
-    } catch (e) {
-      if (!isApiError(e, 'denied')) throw e;
-    }
+  try {
+    return await request();
+  } catch (e) {
+    if (!isApiError(e, 'denied')) throw e;
   }
   return withRole('BUYER', request);
 }

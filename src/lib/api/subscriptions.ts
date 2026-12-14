@@ -407,7 +407,7 @@ export function clearCCAvenuePending(): void {
 }
 
 export const createCCAvenueCheckout = (
-  role: BackendRole,
+  _role: BackendRole,
   body: {
     kind: 'buyer' | 'agent' | 'owner' | 'credits';
     code: string;
@@ -416,7 +416,7 @@ export const createCCAvenueCheckout = (
     duration_days?: 30 | 60;
     return_url?: string;
   },
-) => withRole(role, () => apiPost<CCAvenueCheckoutOut>('/payments/cca-avenue/checkout', body));
+) => apiPost<CCAvenueCheckoutOut>('/payments/cca-avenue/checkout', body);
 
 export const verifyCCAvenueResponse = (encResp: string) =>
   apiPost<PaymentVerifyOut>('/payments/cca-avenue/verify', { enc_resp: encResp });

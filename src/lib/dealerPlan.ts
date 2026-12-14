@@ -675,8 +675,10 @@ const isoZ = (v?: string | null) => (v ? (v.endsWith('Z') || v.includes('+') ? v
 
 export async function syncDealerSubscription(): Promise<DealerSubscription | null> {
   const [st, purchased] = await Promise.all([
-    withRole('BROKER', () => apiGet<BrokerPlanStatus>('/broker/plan')),
-    getBrokerPurchasedLocations().catch((): DealerPurchasedLocationsResponse | null => null),
+    apiGet<BrokerPlanStatus>('/broker/plan'),
+    apiGet<DealerPurchasedLocationsResponse>('/broker/purchased-locations').catch(
+      (): DealerPurchasedLocationsResponse | null => null,
+    ),
   ]);
   try {
     const activePins = purchased?.active || [];
