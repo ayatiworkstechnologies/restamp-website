@@ -16,6 +16,7 @@ const STATIC_PUBLIC_PATHS = [
   '/about-us',
   '/terms',
   '/privacy-policy',
+  '/account-deletion',
 ] as const;
 
 const SITEMAP_PAGE_SIZE = 100; // Backend /buyer/listings max page_size

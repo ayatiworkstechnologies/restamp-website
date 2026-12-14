@@ -205,6 +205,7 @@ export async function refreshAccessToken(): Promise<string | null> {
 const SKIP_REFRESH_PATHS = new Set([
   '/auth/refresh',
   '/auth/logout',
+  '/auth/delete-account/confirm',
   '/auth/email/otp/request',
   '/auth/email/otp/verify',
   '/auth/otp/request',

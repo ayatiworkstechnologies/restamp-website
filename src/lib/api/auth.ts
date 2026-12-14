@@ -12,6 +12,7 @@
 import { apiGet, apiPost, isApiError } from './client';
 import {
   BackendRole,
+  clearSession,
   getSession,
   saveSession,
   Session,
@@ -85,6 +86,7 @@ export function applyMeToSession(me: MeOut): Session {
     userId: me.id,
     displayName: me.display_name,
     email: me.email,
+    emailVerified: !!me.email_verified,
     phone: me.phone,
     role: asRole(me.role),
     isAdmin: !!me.is_admin,
@@ -131,6 +133,7 @@ export async function verifyEmailOtp(email: string, code: string): Promise<MeOut
     role: asRole(tok.role),
     displayName: '',
     email: email.trim(),
+    emailVerified: true,
     phone: null,
     profileCompleted: !!tok.profile_completed,
     availableRoles: normalizeRoles(tok.available_roles),
@@ -174,6 +177,117 @@ export async function logoutSession(): Promise<void> {
   } finally {
     clearProfile();
   }
+}
+
+export function completeDeletedAccountLocalSession(): void {
+  clearSession();
+  clearProfile();
+}
+
+export type EmailChangeRequestOut = {
+  message: string;
+  new_email: string;
+  expires_in_seconds: number;
+  resend_cooldown_seconds: number;
+};
+
+export async function requestEmailVerificationChange(newEmail: string): Promise<EmailChangeRequestOut> {
+  return apiPost<EmailChangeRequestOut>('/users/me/email/change/request', { new_email: newEmail.trim() });
+}
+
+export async function verifyEmailVerificationChange(newEmail: string, code: string): Promise<MeOut> {
+  await apiPost('/users/me/email/change/verify', {
+    new_email: newEmail.trim(),
+    code: code.trim(),
+  });
+  return fetchMe();
+}
+
+export type AuthenticatedDeleteRequestOut = {
+  request_ref: string;
+  status: 'PENDING_VERIFICATION' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  channel: 'EMAIL_OTP' | 'PHONE_OTP';
+  masked_destination: string;
+  expires_in_seconds: number;
+  message: string;
+};
+
+export type ExternalDeleteRequestOut = {
+  request_ref: string;
+  status: 'PENDING_VERIFICATION' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  channel: 'EMAIL_OTP' | 'PHONE_OTP';
+  expires_in_seconds: number;
+  message: string;
+};
+
+export type AccountDeletionCompleteOut = {
+  request_ref: string;
+  status: 'COMPLETED';
+  completed_at: string;
+  message: string;
+};
+
+export type AccountDeletionStatusOut = {
+  request_ref: string;
+  status: 'PENDING_VERIFICATION' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  source: 'IN_APP' | 'WEBSITE';
+  created_at: string;
+  completed_at: string | null;
+};
+
+export async function requestAuthenticatedAccountDeletion(): Promise<AuthenticatedDeleteRequestOut> {
+  return apiPost<AuthenticatedDeleteRequestOut>('/auth/delete-account/request', { channel: 'EMAIL' });
+}
+
+export async function confirmAuthenticatedAccountDeletion(payload: {
+  code: string;
+  confirmationText: string;
+  requestRef?: string | null;
+}): Promise<AccountDeletionCompleteOut> {
+  return apiPost<AccountDeletionCompleteOut>('/auth/delete-account/confirm', {
+    code: payload.code.trim(),
+    confirmation_text: payload.confirmationText.trim(),
+    request_ref: payload.requestRef || undefined,
+  });
+}
+
+export async function requestExternalAccountDeletion(
+  identifier: string,
+  channel: 'EMAIL' | 'PHONE' = 'EMAIL',
+): Promise<ExternalDeleteRequestOut> {
+  return apiPost<ExternalDeleteRequestOut>(
+    '/account-deletion/request',
+    { channel, identifier: identifier.trim() },
+    false,
+  );
+}
+
+export async function confirmExternalAccountDeletion(payload: {
+  identifier: string;
+  code: string;
+  confirmationText: string;
+  requestRef?: string | null;
+  channel?: 'EMAIL' | 'PHONE';
+}): Promise<AccountDeletionCompleteOut> {
+  return apiPost<AccountDeletionCompleteOut>(
+    '/account-deletion/confirm',
+    {
+      channel: payload.channel || 'EMAIL',
+      identifier: payload.identifier.trim(),
+      code: payload.code.trim(),
+      confirmation_text: payload.confirmationText.trim(),
+      request_ref: payload.requestRef || undefined,
+    },
+    false,
+  );
+}
+
+export async function getAccountDeletionStatus(requestRef: string): Promise<AccountDeletionStatusOut> {
+  return apiGet<AccountDeletionStatusOut>(
+    `/account-deletion/status/${encodeURIComponent(requestRef.trim().toUpperCase())}`,
+    undefined,
+    false,
+  );
 }
 
 let switching: { role: BackendRole; promise: Promise<void> } | null = null;

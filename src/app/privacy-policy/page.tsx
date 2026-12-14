@@ -403,6 +403,12 @@ export default function PrivacyPolicyPage() {
                 be protected and deleted in accordance with the applicable retention cycle.
               </p>
               <p>
+                You may permanently delete your account at any time through your in-app Profile settings or via our
+                dedicated{' '}
+                <Link href="/account-deletion">Account Deletion page</Link> (including when you no longer have the
+                mobile app installed).
+              </p>
+              <p>
                 RESTAMP may notify inactive Users before erasing data where such notice is required by law or its
                 applicable retention process. The User may be required to log in or contact RESTAMP to continue using the
                 service, where legally permissible.

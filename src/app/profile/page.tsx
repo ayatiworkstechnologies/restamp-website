@@ -12,15 +12,18 @@ import {
   fetchMe,
   logoutSession,
   normalizeRoles,
+  requestEmailVerificationChange,
   roleLabel,
+  verifyEmailVerificationChange,
   type MeOut,
 } from '@/lib/api/auth';
 import { apiPatch, errorMessage } from '@/lib/api/client';
 import { CREDITS_CHANGE_EVENT, getContactCredits } from '@/lib/api/buyer';
 import { getSession, type BackendRole } from '@/lib/api/session';
 import SwitchRoleDialog from '@/components/profile/SwitchRoleDialog';
+import DeleteAccountDialog from '@/components/profile/DeleteAccountDialog';
 import { resolvePendingPaymentPage, RoleSwitchError, switchWorkspaceRole } from '@/lib/roleSwitch';
-import { Smartphone, Mail, MapPin, User, LogOut, Heart, Building2, Check, Activity, Repeat, LayoutDashboard, PlusCircle, MessageSquareText, CreditCard } from 'lucide-react';
+import { Smartphone, Mail, MapPin, User, LogOut, Heart, Building2, Check, Activity, Repeat, LayoutDashboard, PlusCircle, MessageSquareText, CreditCard, Trash2 } from 'lucide-react';
 
 /** Left sidebar links per active workspace role. Owners never see Buyer links; Dealers see Dealer links. */
 function quickLinksFor(role: BackendRole) {
@@ -73,14 +76,32 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [availableRoles, setAvailableRoles] = useState<BackendRole[]>([]);
   const [currentRole, setCurrentRole] = useState<BackendRole | null>(null);
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [profileCompleted, setProfileCompleted] = useState(true);
+  const [pendingRole, setPendingRole] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [switchOpen, setSwitchOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [switchingTo, setSwitchingTo] = useState<BackendRole | null>(null);
   const [roleError, setRoleError] = useState('');
   const [remainingCredits, setRemainingCredits] = useState<number | null>(null);
   const [creditsState, setCreditsState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [emailVerifyOpen, setEmailVerifyOpen] = useState(false);
+  const [verifyEmailInput, setVerifyEmailInput] = useState('');
+  const [emailOtpInput, setEmailOtpInput] = useState('');
+  const [emailVerifyStage, setEmailVerifyStage] = useState<'input' | 'otp'>('input');
+  const [emailVerifyBusy, setEmailVerifyBusy] = useState<'request' | 'verify' | null>(null);
+  const [emailVerifyError, setEmailVerifyError] = useState('');
+  const [emailVerifyCooldown, setEmailVerifyCooldown] = useState(0);
+  const [emailVerifiedNotice, setEmailVerifiedNotice] = useState('');
+
+  useEffect(() => {
+    if (emailVerifyCooldown <= 0) return;
+    const id = setTimeout(() => setEmailVerifyCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [emailVerifyCooldown]);
 
   useEffect(() => {
     const session = getSession();
@@ -92,24 +113,21 @@ export default function ProfilePage() {
     setProfile(stored);
     setAvailableRoles(resolveProfileSwitchRoles(null, session.availableRoles));
     setCurrentRole(session.role);
+    setEmailVerified(!!session.emailVerified);
+    setProfileCompleted(!!session.profileCompleted);
 
     let cancelled = false;
     fetchMe()
       .then((me) => {
         if (cancelled) return;
-        if (!me.profile_completed) {
-          router.replace('/login');
-          return;
-        }
         const resolved = resolveProfileSwitchRoles(me, session.availableRoles);
-        if (resolved.length === 0) {
-          router.replace(resolvePendingPaymentPage(me.pending_role));
-          return;
-        }
         const fresh = getProfile();
         if (fresh) setProfile(fresh);
         setAvailableRoles(resolved);
         setCurrentRole(asRole(me.role));
+        setEmailVerified(!!me.email_verified);
+        setProfileCompleted(!!me.profile_completed);
+        setPendingRole(me.pending_role ?? null);
       })
       .catch(() => undefined);
     return () => {
@@ -117,9 +135,10 @@ export default function ProfilePage() {
     };
   }, [router]);
 
+  const hasEntitledRoles = availableRoles.length > 0;
   const effectiveRole: BackendRole =
     currentRole || (profile?.role === 'owner' ? 'OWNER' : profile?.role === 'dealer' ? 'BROKER' : 'BUYER');
-  const isBuyerProfile = !!profile && effectiveRole === 'BUYER';
+  const isBuyerProfile = !!profile && hasEntitledRoles && effectiveRole === 'BUYER';
 
   useEffect(() => {
     if (!isBuyerProfile) {
@@ -214,9 +233,78 @@ export default function ProfilePage() {
     router.push('/');
   };
 
+  const openEmailVerification = () => {
+    setEmailVerifyOpen(true);
+    setVerifyEmailInput(emailVerified ? '' : profile.email || '');
+    setEmailOtpInput('');
+    setEmailVerifyStage('input');
+    setEmailVerifyError('');
+    setEmailVerifiedNotice('');
+  };
+
+  const handleRequestEmailCode = async (isResend = false) => {
+    const candidate = verifyEmailInput.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(candidate)) {
+      setEmailVerifyError('Enter a valid email address.');
+      return;
+    }
+    if (emailVerifyBusy) return;
+    setEmailVerifyBusy('request');
+    setEmailVerifyError('');
+    try {
+      const res = await requestEmailVerificationChange(candidate);
+      setVerifyEmailInput(res.new_email || candidate);
+      setEmailVerifyCooldown(res.resend_cooldown_seconds || 60);
+      if (!isResend) {
+        setEmailOtpInput('');
+        setEmailVerifyStage('otp');
+      }
+    } catch (err) {
+      setEmailVerifyError(errorMessage(err, 'Could not send verification code right now.'));
+    } finally {
+      setEmailVerifyBusy(null);
+    }
+  };
+
+  const handleConfirmEmailCode = async () => {
+    const cleaned = emailOtpInput.replace(/\D/g, '');
+    if (cleaned.length !== 6) {
+      setEmailVerifyError('Enter the 6-digit verification code sent to your email.');
+      return;
+    }
+    if (emailVerifyBusy) return;
+    setEmailVerifyBusy('verify');
+    setEmailVerifyError('');
+    try {
+      const updatedMe = await verifyEmailVerificationChange(verifyEmailInput.trim(), cleaned);
+      const fresh = getProfile();
+      if (fresh) setProfile(fresh);
+      setEmailVerified(!!updatedMe.email_verified);
+      setEmailVerifyOpen(false);
+      setEmailVerifiedNotice('Email verified');
+    } catch (err) {
+      setEmailVerifyError(errorMessage(err, 'Invalid or expired verification code.'));
+    } finally {
+      setEmailVerifyBusy(null);
+    }
+  };
+
   const initial = (profile.name || 'U').charAt(0).toUpperCase();
   const joined = new Date(profile.joinedAt).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-  const activeRoleLabel = roleLabel(effectiveRole);
+  const activeRoleLabel = hasEntitledRoles
+    ? roleLabel(effectiveRole)
+    : !profileCompleted
+      ? 'Onboarding Pending'
+      : 'Setup Pending';
+  const sidebarLinks = hasEntitledRoles
+    ? quickLinksFor(effectiveRole)
+    : [
+        {
+          label: !profileCompleted ? 'Complete Registration' : 'Complete Plan Setup',
+          href: !profileCompleted ? '/login' : resolvePendingPaymentPage(pendingRole),
+          icon: LayoutDashboard,
+        },
+      ];
   const formattedPhone = formatPhoneDisplay(profile.mobile);
 
   return (
@@ -258,7 +346,7 @@ export default function ProfilePage() {
               </div>
 
               <div className="rounded-2xl border border-slate-100 bg-white p-2 shadow-[0_12px_45px_-10px_rgba(0,0,0,0.1)]">
-                {quickLinksFor(effectiveRole).map(({ label, href, icon: Icon }) => (
+                {sidebarLinks.map(({ label, href, icon: Icon }) => (
                   <Link
                     key={href}
                     href={href}
@@ -300,15 +388,48 @@ export default function ProfilePage() {
                 <Field label="Mobile number" icon={Smartphone}>
                   <input value={formattedPhone || 'Not added'} disabled className="w-full bg-transparent text-slate-500 outline-none" />
                 </Field>
-                <Field label="Email" icon={Mail}>
-                  <input
-                    type="email"
-                    value={profile.email}
-                    disabled
-                    placeholder="Not added"
-                    className="w-full bg-transparent text-slate-500 outline-none placeholder:text-slate-400"
-                  />
-                </Field>
+                <div>
+                  <Field label="Email" icon={Mail}>
+                    <input
+                      type="email"
+                      value={profile.email}
+                      disabled
+                      placeholder="Not added"
+                      className="w-full bg-transparent text-slate-500 outline-none placeholder:text-slate-400"
+                    />
+                  </Field>
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    {emailVerified && profile.email ? (
+                      <span className="font-semibold text-emerald-600" data-testid="profile-email-verified-badge">
+                        {emailVerifiedNotice || 'Verified'}
+                      </span>
+                    ) : (
+                      <span className="font-medium text-amber-700" data-testid="profile-email-unverified-badge">
+                        {profile.email ? 'Not verified' : 'No verified email linked'}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="profile-email-verify-toggle"
+                      onClick={() => {
+                        if (emailVerifyOpen) {
+                          setEmailVerifyOpen(false);
+                        } else {
+                          openEmailVerification();
+                        }
+                      }}
+                      className="font-semibold text-[#087ed9] hover:underline cursor-pointer"
+                    >
+                      {emailVerifyOpen
+                        ? 'Close'
+                        : emailVerified && profile.email
+                          ? 'Change email'
+                          : profile.email
+                            ? 'Verify email'
+                            : 'Add & verify email'}
+                    </button>
+                  </div>
+                </div>
                 <div>
                   <Field label="City" icon={MapPin}>
                     <input
@@ -323,6 +444,78 @@ export default function ProfilePage() {
                   </p>
                 </div>
               </div>
+
+              {emailVerifyOpen && (
+                <div
+                  data-testid="profile-email-verify-panel"
+                  className="mt-5 rounded-xl border border-sky-100 bg-sky-50/50 p-4 space-y-3"
+                >
+                  <p className="text-xs font-semibold text-slate-800">
+                    {emailVerified ? 'Verify new email address' : 'Verify email address'}
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      id="profile-verify-email"
+                      type="email"
+                      value={verifyEmailInput}
+                      disabled={emailVerifyBusy !== null}
+                      onChange={(e) => {
+                        setVerifyEmailInput(e.target.value);
+                        if (emailVerifyError) setEmailVerifyError('');
+                      }}
+                      placeholder="name@example.com"
+                      className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#087ed9]"
+                    />
+                    <button
+                      type="button"
+                      data-testid="profile-email-send-code-btn"
+                      disabled={emailVerifyBusy !== null || emailVerifyCooldown > 0}
+                      onClick={() => void handleRequestEmailCode(emailVerifyStage === 'otp')}
+                      className="rounded-lg bg-[#087ed9] px-4 h-10 text-xs font-semibold text-white hover:bg-[#0670c2] transition cursor-pointer disabled:opacity-50"
+                    >
+                      {emailVerifyBusy === 'request'
+                        ? 'Sending…'
+                        : emailVerifyCooldown > 0
+                          ? `Resend in ${emailVerifyCooldown}s`
+                          : emailVerifyStage === 'otp'
+                            ? 'Resend Code'
+                            : 'Send Code'}
+                    </button>
+                  </div>
+                  {emailVerifyStage === 'otp' && (
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <input
+                        id="profile-verify-email-code"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={emailOtpInput}
+                        disabled={emailVerifyBusy !== null}
+                        onChange={(e) => {
+                          setEmailOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                          if (emailVerifyError) setEmailVerifyError('');
+                        }}
+                        placeholder="6-digit OTP"
+                        className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold tracking-widest text-slate-900 outline-none focus:border-[#087ed9]"
+                      />
+                      <button
+                        type="button"
+                        data-testid="profile-email-confirm-code-btn"
+                        disabled={emailVerifyBusy !== null || emailOtpInput.replace(/\D/g, '').length !== 6}
+                        onClick={() => void handleConfirmEmailCode()}
+                        className="rounded-lg bg-[#087ed9] px-4 h-10 text-xs font-semibold text-white hover:bg-[#0670c2] transition cursor-pointer disabled:opacity-50"
+                      >
+                        {emailVerifyBusy === 'verify' ? 'Verifying…' : 'Verify Email'}
+                      </button>
+                    </div>
+                  )}
+                  {emailVerifyError && (
+                    <p className="text-xs font-medium text-red-600" data-testid="profile-email-verify-error">
+                      {emailVerifyError}
+                    </p>
+                  )}
+                </div>
+              )}
 
               {saveError && <p className="mt-4 text-xs font-medium text-red-600">{saveError}</p>}
 
@@ -352,21 +545,40 @@ export default function ProfilePage() {
               </span>
             </section>
 
+            {hasEntitledRoles && (
+              <section className="rounded-2xl border border-slate-100 bg-white p-6 md:p-8 shadow-[0_12px_45px_-10px_rgba(0,0,0,0.1)] flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Switch Role</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Move between the roles enabled for your account.</p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="switch-role-btn"
+                  onClick={() => {
+                    setRoleError('');
+                    setSwitchOpen(true);
+                  }}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#087ed9] px-5 h-11 text-sm font-semibold text-white hover:bg-[#0670c2] transition cursor-pointer"
+                >
+                  <Repeat size={16} /> Switch Role
+                </button>
+              </section>
+            )}
+
             <section className="rounded-2xl border border-slate-100 bg-white p-6 md:p-8 shadow-[0_12px_45px_-10px_rgba(0,0,0,0.1)] flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 className="text-base font-bold text-slate-900">Switch Role</h2>
-                <p className="text-xs text-slate-500 mt-0.5">Move between the roles enabled for your account.</p>
+                <h2 className="text-base font-bold text-slate-900">Delete Account</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Permanently delete your account and personal information.
+                </p>
               </div>
               <button
                 type="button"
-                data-testid="switch-role-btn"
-                onClick={() => {
-                  setRoleError('');
-                  setSwitchOpen(true);
-                }}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#087ed9] px-5 h-11 text-sm font-semibold text-white hover:bg-[#0670c2] transition cursor-pointer"
+                data-testid="delete-account-btn"
+                onClick={() => setDeleteOpen(true)}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-5 h-11 text-sm font-semibold text-red-600 hover:bg-red-100 transition cursor-pointer"
               >
-                <Repeat size={16} /> Switch Role
+                <Trash2 size={16} /> Delete Account
               </button>
             </section>
 
@@ -378,6 +590,20 @@ export default function ProfilePage() {
               error={roleError}
               onSelect={(role) => void handleSwitchRole(role)}
               onClose={() => setSwitchOpen(false)}
+            />
+
+            <DeleteAccountDialog
+              open={deleteOpen}
+              hasEmail={Boolean(profile.email && emailVerified)}
+              onClose={() => setDeleteOpen(false)}
+              onVerifyEmail={() => {
+                setDeleteOpen(false);
+                openEmailVerification();
+              }}
+              onCompleted={() => {
+                setDeleteOpen(false);
+                router.push('/login');
+              }}
             />
             </div>
           </div>

@@ -22,6 +22,7 @@ export type Session = {
   role: BackendRole | null;
   displayName: string;
   email?: string | null;
+  emailVerified?: boolean;
   phone?: string | null;
   profileCompleted: boolean;
   availableRoles: BackendRole[];
@@ -76,6 +77,7 @@ export function getSession(): Session | null {
       role: parsed.role === 'BUYER' || parsed.role === 'OWNER' || parsed.role === 'BROKER' ? parsed.role : null,
       displayName: parsed.displayName ?? '',
       email: parsed.email ?? null,
+      emailVerified: !!parsed.emailVerified,
       phone: parsed.phone ?? null,
       profileCompleted: !!parsed.profileCompleted,
       availableRoles: Array.isArray(parsed.availableRoles)
