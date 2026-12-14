@@ -47,6 +47,26 @@ function quickLinksFor(role: BackendRole) {
   ];
 }
 
+function resolveProfileSwitchRoles(
+  me: Pick<MeOut, 'available_roles' | 'capabilities'> | null | undefined,
+  fallbackRoles: readonly BackendRole[],
+): BackendRole[] {
+  const caps = me?.capabilities as
+    | { owner?: boolean; dealer?: boolean; switchable_roles?: string[] }
+    | null
+    | undefined;
+  if (Array.isArray(caps?.switchable_roles) && caps.switchable_roles.length > 0) {
+    const parsed = normalizeRoles(caps.switchable_roles);
+    if (!parsed.includes('BUYER')) parsed.unshift('BUYER');
+    return parsed;
+  }
+  const avail = me ? normalizeRoles(me.available_roles) : [...fallbackRoles];
+  const out: BackendRole[] = ['BUYER'];
+  if (caps?.owner === true || avail.includes('OWNER')) out.push('OWNER');
+  if (caps?.dealer === true || avail.includes('BROKER')) out.push('BROKER');
+  return out;
+}
+
 export default function ProfilePage() {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -69,7 +89,7 @@ export default function ProfilePage() {
       return;
     }
     setProfile(stored);
-    setAvailableRoles(session.availableRoles);
+    setAvailableRoles(resolveProfileSwitchRoles(null, session.availableRoles));
     setCurrentRole(session.role);
 
     let cancelled = false;
@@ -78,7 +98,7 @@ export default function ProfilePage() {
         if (cancelled) return;
         const fresh = getProfile();
         if (fresh) setProfile(fresh);
-        setAvailableRoles(normalizeRoles(me.available_roles));
+        setAvailableRoles(resolveProfileSwitchRoles(me, session.availableRoles));
         setCurrentRole(asRole(me.role));
       })
       .catch(() => undefined);
@@ -159,7 +179,7 @@ export default function ProfilePage() {
     setRoleError('');
     try {
       const { me: confirmedMe, destination } = await switchWorkspaceRole(chosenRole, availableRoles, currentRole);
-      setAvailableRoles(normalizeRoles(confirmedMe.available_roles));
+      setAvailableRoles(resolveProfileSwitchRoles(confirmedMe, availableRoles));
       setCurrentRole(asRole(confirmedMe.role));
       const fresh = getProfile();
       if (fresh) setProfile(fresh);
@@ -170,7 +190,7 @@ export default function ProfilePage() {
       // The role may have changed before a later step failed: re-read it from the backend.
       fetchMe()
         .then((me) => {
-          setAvailableRoles(normalizeRoles(me.available_roles));
+          setAvailableRoles(resolveProfileSwitchRoles(me, availableRoles));
           setCurrentRole(asRole(me.role));
         })
         .catch(() => undefined);

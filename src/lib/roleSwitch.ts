@@ -66,9 +66,18 @@ export async function activateRoleAndResolveDestination(
   role: BackendRole,
   availableRoles: readonly BackendRole[],
 ): Promise<{ me: MeOut; destination: string }> {
-  if (!availableRoles.includes(role)) throw new RoleSwitchError('This role is not available for your account.');
+  if (role !== 'BUYER' && !availableRoles.includes(role)) {
+    throw new RoleSwitchError('This role is not available for your account.');
+  }
   const me = await selectRoleAndConfirm(role);
-  if (!normalizeRoles(me.available_roles).includes(role) || asRole(me.role) !== role) {
+  const caps = me.capabilities as { owner?: boolean; dealer?: boolean; switchable_roles?: string[] } | null | undefined;
+  const confirmedAllowed =
+    role === 'BUYER' ||
+    normalizeRoles(me.available_roles).includes(role) ||
+    normalizeRoles(caps?.switchable_roles).includes(role) ||
+    (role === 'OWNER' && caps?.owner === true) ||
+    (role === 'BROKER' && caps?.dealer === true);
+  if (!confirmedAllowed || asRole(me.role) !== role) {
     throw new RoleSwitchError('This role is not available for your account.');
   }
   const destination = await resolveWorkspaceDestination(role);
