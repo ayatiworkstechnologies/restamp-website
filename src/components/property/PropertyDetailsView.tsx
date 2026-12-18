@@ -397,6 +397,7 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
                     <label className="sr-only" htmlFor="detail-search">Search by city, locality or property name</label>
                   <input
                     id="detail-search"
+                    autoComplete="off"
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}

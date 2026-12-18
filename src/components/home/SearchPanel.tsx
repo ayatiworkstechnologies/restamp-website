@@ -107,6 +107,7 @@ export default function SearchPanel() {
             <label className="sr-only" htmlFor="homepage-search">Search by locality or project</label>
                   <input
                     id="homepage-search"
+                    autoComplete="off"
               type="text"
               value={query}
               onFocus={() => setIsFocused(true)}

@@ -44,3 +44,7 @@ node_modules/
 
 # Local parity audit report (keep on disk, never commit)
 report/OWNER_STUDIO_PARITY_AUDIT.md
+
+# Next.js build files
+.next/
+.next.zip

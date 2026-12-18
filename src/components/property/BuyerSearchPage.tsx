@@ -651,6 +651,7 @@ export default function BuyerSearchPage() {
                   <label className="sr-only" htmlFor="listing-search">Search Chennai properties</label>
                   <input
                     id="listing-search"
+                    autoComplete="off"
                     ref={searchInputRef}
                     type="text"
                     value={searchQuery}
