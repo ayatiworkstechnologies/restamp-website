@@ -261,9 +261,7 @@ textarea:focus {
   box-shadow: none;
 }
 
-#listing-search:focus-visible,
-#detail-search:focus-visible,
-#homepage-search:focus-visible {
+#detail-search:focus-visible {
   outline: 2px solid #076aad;
   outline-offset: -2px;
 }
