@@ -1,3 +1,4 @@
+import { leaseSafePriceDisplay } from '@/lib/leasePricing';
 import type { Metadata } from 'next';
 import type { ListingDetail } from '@/lib/api/buyer';
 
@@ -54,7 +55,7 @@ export function buildPropertyMetadata(
     .filter(Boolean)
     .join(', ');
   const summary = [subject, purpose, place ? `in ${place}` : ''].filter(Boolean).join(' ');
-  const price = cleanPublicText(detail.price_display, 40);
+  const price = cleanPublicText(leaseSafePriceDisplay(detail.price_display, detail.transaction_type), 40);
   const title = price ? `${summary} - ${price} | Restamp` : `${summary} | Restamp`;
 
   const publicDesc = cleanPublicText(detail.description, 155);

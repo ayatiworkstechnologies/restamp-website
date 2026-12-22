@@ -101,7 +101,13 @@ function normalizeFurnishingParam(raw: string | null): string[] {
 
 function matchBudgetPreset(purpose: BuyerListingPurpose, minPrice?: number, maxPrice?: number): string {
   if (minPrice === undefined && maxPrice === undefined) return 'any';
-  if (purpose === 'Rent' || purpose === 'Lease') {
+  if (purpose === 'Lease') {
+    // Lease amounts are one-time totals, not monthly rent.
+    if (minPrice === undefined && maxPrice === 500000) return 'lease-under-5l';
+    if (minPrice === 500000 && maxPrice === 1000000) return 'lease-5l-10l';
+    if (minPrice === 1000000 && maxPrice === 2500000) return 'lease-10l-25l';
+    if (minPrice === 2500000 && maxPrice === undefined) return 'lease-above-25l';
+  } else if (purpose === 'Rent') {
     if (minPrice === undefined && maxPrice === 25000) return 'under-25k';
     if (minPrice === 25000 && maxPrice === 50000) return '25k-50k';
     if (minPrice === 50000 && maxPrice === 100000) return '50k-1l';
@@ -154,6 +160,10 @@ function budgetBoundsRupees(budget: string, customMin?: number, customMax?: numb
     '30k-60k': { min: 30000, max: 60000 },
     '60k-1.5l': { min: 60000, max: 150000 },
     'above-1.5l': { min: 150000 },
+    'lease-under-5l': { max: 500000 },
+    'lease-5l-10l': { min: 500000, max: 1000000 },
+    'lease-10l-25l': { min: 1000000, max: 2500000 },
+    'lease-above-25l': { min: 2500000 },
   };
   return map[budget] || {};
 }
@@ -212,6 +222,15 @@ const rentBudgetOptions = [
   { label: '₹30,000 – ₹60,000 /mo', value: '30k-60k' },
   { label: '₹60,000 – ₹1.5 Lac /mo', value: '60k-1.5l' },
   { label: 'Above ₹1.5 Lac /mo', value: 'above-1.5l' },
+];
+
+// Lease is a one-time (lump-sum) amount, so its budgets are totals with no "/mo".
+const leaseBudgetOptions = [
+  { label: 'Any budget', value: 'any' },
+  { label: 'Under ₹5 Lac', value: 'lease-under-5l' },
+  { label: '₹5 Lac – ₹10 Lac', value: 'lease-5l-10l' },
+  { label: '₹10 Lac – ₹25 Lac', value: 'lease-10l-25l' },
+  { label: 'Above ₹25 Lac', value: 'lease-above-25l' },
 ];
 
 const sortOptions = [
@@ -518,7 +537,9 @@ export default function BuyerSearchPage() {
 
   // Select Budget Options based on Purpose
   const activeBudgetOptions =
-    filterValues.purpose === 'Rent' || filterValues.purpose === 'Lease'
+    filterValues.purpose === 'Lease'
+      ? leaseBudgetOptions
+      : filterValues.purpose === 'Rent'
       ? rentBudgetOptions
       : filterValues.purpose === 'Resale'
       ? resaleBudgetOptions

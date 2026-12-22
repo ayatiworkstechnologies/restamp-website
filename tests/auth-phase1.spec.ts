@@ -737,8 +737,6 @@ async function profileLinks(page: Page) {
 
 async function switchFromProfile(page: Page, role: 'BUYER' | 'OWNER' | 'BROKER', expectedUrl: UrlMatch) {
   await page.goto('/profile');
-  await page.getByTestId('switch-role-btn').click();
-  await expect(page.getByTestId('switch-role-dialog')).toBeVisible();
   await page.getByTestId(`switch-role-option-${role}`).click();
   await page.waitForURL(expectedUrl);
 }
@@ -755,18 +753,13 @@ test('Profile Switch Role: navigates across entitled dashboards cleanly and Post
   await installApiMock(page, state);
   await emailLogin(page, 'switch@example.com', 'BUYER', (u) => u.pathname === '/');
 
-  // Buyer: canonical profile, no Post Property, popup lists backend roles with Buyer as current (not selectable).
+  // Buyer: canonical profile, no Post Property, "Switch to" buttons list the other backend roles (none for Buyer, the current one).
   await page.goto('/profile');
   await expect(page.getByTestId('workspace-role')).toHaveText('Buyer');
   expect(await profileLinks(page)).toEqual(['My Activity', 'Saved Homes', 'New Projects', 'Logout']);
-  await page.getByTestId('switch-role-btn').click();
-  await expect(page.getByTestId('switch-role-dialog')).toBeVisible();
-  await expect(page.getByTestId('switch-role-option-BUYER')).toBeDisabled();
-  await expect(page.getByTestId('switch-role-option-BUYER')).toContainText('Current');
+  await expect(page.getByTestId('switch-role-option-BUYER')).toHaveCount(0);
   await expect(page.getByTestId('switch-role-option-OWNER')).toBeEnabled();
   await expect(page.getByTestId('switch-role-option-BROKER')).toBeEnabled();
-  await page.getByRole('button', { name: 'Close' }).click();
-  await expect(page.getByTestId('switch-role-dialog')).toHaveCount(0);
 
   // Switch to Owner -> Owner Dashboard + sidebar links
   await switchFromProfile(page, 'OWNER', '**/owner/dashboard');
@@ -829,7 +822,7 @@ test('Switch Role: entitled roles remain switchable even when subscription expir
 
 async function switchFromHeader(page: Page, role: 'BUYER' | 'OWNER' | 'BROKER', expectedUrl: UrlMatch) {
   await page.getByRole('button', { name: 'User Account' }).click();
-  await page.getByTestId(`header-switch-role-${role}`).click();
+  await page.getByTestId(`header-change-account-type-${role}`).click();
   await page.waitForURL(expectedUrl);
 }
 

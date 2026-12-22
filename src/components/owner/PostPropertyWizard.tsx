@@ -1,5 +1,6 @@
 'use client';
 
+import { LEASE_AMOUNT_LABEL } from '@/lib/leasePricing';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -79,6 +80,7 @@ import {
   isCompleteLocation,
   isLandType,
   isRentalLookingTo,
+  LEASE_DURATIONS,
   isValidIndianPincode,
   orderPhotosWithCoverFirst,
   selectDistrictCascade,
@@ -959,12 +961,17 @@ export function PostPropertyWizard({
     form.category === 'Commercial' ? (COMMERCIAL_TYPES as readonly string[]) : (RESIDENTIAL_TYPES as readonly string[]);
   const isLand = isLandType(form.propertyType);
   const isRental = isRentalLookingTo(form.lookingTo);
+  // Lease is a one-time amount: it keeps the rental terms (deposit, maintenance, duration) but is never monthly rent.
+  const isLease = form.lookingTo === 'Lease';
+  const isMonthlyRent = isRental && !isLease;
   const priceLabel =
     form.lookingTo === 'Resale'
       ? 'Resale Price'
       : form.lookingTo === 'New'
         ? 'Expected Price'
-        : 'Monthly Rent';
+        : isLease
+          ? LEASE_AMOUNT_LABEL
+          : 'Monthly Rent';
   const priceHint = formatRupeesHint(form.rent);
   const depositHint = formatRupeesHint(form.securityDeposit);
 
@@ -2046,11 +2053,11 @@ export function PostPropertyWizard({
                       patchForm((prev) => ({ ...prev, rent: e.target.value.replace(/\D/g, '') }));
                       clearError('rent');
                     }}
-                    placeholder={isRental ? 'e.g. 25000' : 'e.g. 7500000'}
+                    placeholder={isMonthlyRent ? 'e.g. 25000' : isLease ? 'e.g. 1000000' : 'e.g. 7500000'}
                     data-testid="price-input"
-                    className={`${inputCls(Boolean(errors.rent))} pl-7 ${isRental ? 'pr-16' : ''}`}
+                    className={`${inputCls(Boolean(errors.rent))} pl-7 ${isMonthlyRent ? 'pr-16' : ''}`}
                   />
-                  {isRental && (
+                  {isMonthlyRent && (
                     <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">
                       / month
                     </span>
@@ -2060,7 +2067,11 @@ export function PostPropertyWizard({
                   <p className="mt-1 text-[11px] font-medium text-[#087ed9]">{priceHint}</p>
                 ) : (
                   <p className="mt-1 text-[11px] text-slate-500">
-                    {isRental ? 'Enter expected monthly rent in rupees' : 'e.g. 7500000 for 75 Lakhs'}
+                    {isMonthlyRent
+                      ? 'Enter expected monthly rent in rupees'
+                      : isLease
+                        ? 'One-time lease amount, e.g. 1000000 for 10 Lakhs'
+                        : 'e.g. 7500000 for 75 Lakhs'}
                   </p>
                 )}
                 {errors.rent && <p className="mt-1 text-xs font-medium text-rose-600">{errors.rent}</p>}
@@ -2097,7 +2108,11 @@ export function PostPropertyWizard({
                   <p className="mt-1 text-[11px] font-medium text-[#087ed9]">{depositHint}</p>
                 ) : (
                   <p className="mt-1 text-[11px] text-slate-500">
-                    {isRental ? 'Typically 4 to 10 months of monthly rent' : 'Advance booking deposit'}
+                    {isMonthlyRent
+                      ? 'Typically 4 to 10 months of monthly rent'
+                      : isLease
+                        ? 'Refundable deposit, kept separate from the lease amount'
+                        : 'Advance booking deposit'}
                   </p>
                 )}
                 {errors.securityDeposit && (
@@ -2158,7 +2173,9 @@ export function PostPropertyWizard({
               <label className="block text-xs font-semibold text-slate-700 mb-2">
                 {form.lookingTo === 'Resale' || form.lookingTo === 'New'
                   ? 'Price Negotiable?'
-                  : 'Rent Negotiable?'}
+                  : isLease
+                    ? 'Lease Amount Negotiable?'
+                    : 'Rent Negotiable?'}
               </label>
               <div className="flex gap-2">
                 {(['Yes', 'No'] as const).map((opt) => (
@@ -2243,7 +2260,7 @@ export function PostPropertyWizard({
                 </div>
 
                 <div className="space-y-4">
-                  <h3 className="text-sm font-bold text-slate-900">Agreement Terms (Optional)</h3>
+                  <h3 className="text-sm font-bold text-slate-900">{isLease ? 'Lease Terms (Optional)' : 'Agreement Terms (Optional)'}</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-2">
@@ -2270,10 +2287,10 @@ export function PostPropertyWizard({
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-2">
-                        Preferred Agreement Duration
+                        {isLease ? 'Lease Duration' : 'Preferred Agreement Duration'}
                       </label>
                       <div className="flex flex-wrap gap-2">
-                        {AGREEMENT_DURATIONS.map((opt) => (
+                        {(isLease ? LEASE_DURATIONS : AGREEMENT_DURATIONS).map((opt) => (
                           <button
                             key={opt}
                             type="button"
@@ -2920,7 +2937,7 @@ export function PostPropertyWizard({
 
               <div className="rounded-xl border border-slate-200 p-4 space-y-1.5">
                 <h4 className="text-sm font-bold text-slate-900 mb-2">
-                  {isRental ? 'Rent & Deposit' : 'Price & Terms'}
+                  {isLease ? 'Lease & Deposit' : isRental ? 'Rent & Deposit' : 'Price & Terms'}
                 </h4>
                 <p><span className="text-slate-500">{priceLabel}:</span> <strong>{priceHint || '—'}</strong></p>
                 {form.securityDeposit && (
@@ -2941,7 +2958,7 @@ export function PostPropertyWizard({
                 {form.availableFrom && <p><span className="text-slate-500">Available From:</span> <strong>{form.availableFrom}</strong></p>}
                 {isRental && form.tenantPref && <p><span className="text-slate-500">Tenant Preference:</span> <strong>{form.tenantPref}</strong></p>}
                 {isRental && form.lockInPeriod && <p><span className="text-slate-500">Lock-in Period:</span> <strong>{form.lockInPeriod}</strong></p>}
-                {isRental && form.agreementDuration && <p><span className="text-slate-500">Agreement Duration:</span> <strong>{form.agreementDuration}</strong></p>}
+                {isRental && form.agreementDuration && <p><span className="text-slate-500">{isLease ? 'Lease Duration' : 'Agreement Duration'}:</span> <strong>{form.agreementDuration}</strong></p>}
               </div>
 
               <div className="rounded-xl border border-slate-200 p-4 space-y-1.5">

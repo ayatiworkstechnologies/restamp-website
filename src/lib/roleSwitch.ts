@@ -114,3 +114,28 @@ export async function switchWorkspaceRole(
   if (role === currentRole) throw new RoleSwitchError('You are already in this role.');
   return activateRoleAndResolveDestination(role, availableRoles);
 }
+
+/**
+ * Roles the account can switch between (profile page and header popup).
+ * Prefers the backend capabilities from GET /auth/me; falls back to the session roles.
+ */
+export function resolveProfileSwitchRoles(
+  me: Pick<MeOut, 'available_roles' | 'capabilities'> | null | undefined,
+  fallbackRoles: readonly BackendRole[],
+): BackendRole[] {
+  const caps = me?.capabilities as
+    | { owner?: boolean; dealer?: boolean; buyer?: boolean; switchable_roles?: string[] }
+    | null
+    | undefined;
+  if (Array.isArray(caps?.switchable_roles)) {
+    return normalizeRoles(caps.switchable_roles);
+  }
+  if (me) {
+    const out = normalizeRoles(me.available_roles);
+    if (caps?.buyer === true && !out.includes('BUYER')) out.unshift('BUYER');
+    if (caps?.owner === true && !out.includes('OWNER')) out.push('OWNER');
+    if (caps?.dealer === true && !out.includes('BROKER')) out.push('BROKER');
+    return out;
+  }
+  return [...fallbackRoles];
+}

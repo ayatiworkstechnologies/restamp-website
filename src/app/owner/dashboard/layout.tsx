@@ -8,8 +8,9 @@ import { clearProfile, formatPhoneDisplay, getProfile, type Profile } from '@/li
 import { asRole, fetchMe, logoutSession, normalizeRoles, selectRoleAndConfirm } from '@/lib/api/auth';
 import { getSession } from '@/lib/api/session';
 import { NotificationBell } from '@/components/common/notification-bell';
+import { useAccountTypeSwitch } from '@/components/layout/AccountTypeSwitch';
 import { getSubscription, syncOwnerSubscription, type OwnerSubscription } from '@/lib/ownerPlan';
-import { Building2, CreditCard, MessageSquareText, Crown, Headset, LayoutDashboard, LogOut, Menu, PlusCircle, UserRound, X, type LucideIcon } from 'lucide-react';
+import { Building2, Loader2, Search, CreditCard, MessageSquareText, Crown, Headset, LayoutDashboard, LogOut, Menu, PlusCircle, UserRound, X, type LucideIcon } from 'lucide-react';
 
 const nav: { label: string; href: string; icon: LucideIcon }[] = [
   { label: 'Dashboard', href: '/owner/dashboard', icon: LayoutDashboard },
@@ -76,6 +77,12 @@ export default function OwnerDashboardLayout({ children }: { children: React.Rea
   }, [router]);
 
   useEffect(() => setOpen(false), [pathname]);
+  const accountSwitch = useAccountTypeSwitch();
+  // "Find a Property": switch to Buyer and open the buyer home; if Buyer isn't available, open the property search.
+  const findProperty = () => {
+    if (accountSwitch.others.includes('BUYER')) void accountSwitch.switchTo('BUYER');
+    else router.push('/buy');
+  };
 
   if (!me || !ready) {
     return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-400">Loading your dashboard...</div>;
@@ -152,6 +159,25 @@ export default function OwnerDashboardLayout({ children }: { children: React.Rea
             Welcome back, <span className="font-semibold text-slate-900">{me.name || me.email || formatPhoneDisplay(me.mobile)}</span>
           </p>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="dashboard-find-property-btn"
+              onClick={findProperty}
+              disabled={accountSwitch.busy !== null}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#087ed9] px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0670c2] cursor-pointer disabled:opacity-60 sm:px-4 sm:text-sm"
+            >
+              {accountSwitch.busy === 'BUYER' ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />}
+              Find a Property
+            </button>
+            {/* Current account type indicator (read-only), same as the main header */}
+            <span
+              data-testid="dashboard-account-type-indicator"
+              title="You are using Restamp as Owner"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-[#087ed9]"
+            >
+              <Building2 size={14} aria-hidden="true" />
+              Owner
+            </span>
             <NotificationBell profile={me} />
             <Link href="/profile" className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-sm font-bold text-[#087ed9]">
               {(me.name || 'O').charAt(0).toUpperCase()}

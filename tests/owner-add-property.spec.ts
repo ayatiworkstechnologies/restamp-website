@@ -484,7 +484,6 @@ test('Owner Profile, Header dropdown, and Owner Payment match exact Phase 2-5 sp
   // Close User Account dropdown before clicking Switch Role on /profile
   await page.keyboard.press('Escape');
   // Switch to BUYER via Profile -> Buyer sidebar & dropdown remain unchanged
-  await page.getByTestId('switch-role-btn').click();
   await page.getByTestId('switch-role-option-BUYER').click();
   await page.waitForURL((u) => u.pathname === '/');
   await page.goto('/profile');

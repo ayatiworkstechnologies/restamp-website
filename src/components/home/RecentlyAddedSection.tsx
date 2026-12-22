@@ -169,7 +169,7 @@ export function PropertyCardSection({ eyebrow, title, description, items, href =
   const track = useRef<HTMLDivElement>(null);
   return (
     <section className="container-site pb-16">
-      <div className="mb-7 flex items-end justify-between gap-4">
+      <div className="mb-2 flex items-end justify-between gap-4">
         <div className="max-w-2xl">
           <p className="eyebrow">{eyebrow}</p>
           <h2 className="section-title mt-2">{title}</h2>
@@ -177,8 +177,9 @@ export function PropertyCardSection({ eyebrow, title, description, items, href =
         </div>
         <CarouselArrows trackRef={track} />
       </div>
-      {/* Slider: swipe on mobile, back/next arrows on all sizes. */}
-      <div ref={track} className="no-scrollbar -mx-6 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto scroll-smooth px-6 pb-2 sm:mx-0 sm:gap-6 sm:scroll-px-0 sm:px-0 [&>*]:w-[82%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-[calc((100%-1.5rem)/2)] lg:[&>*]:w-[calc((100%-4.5rem)/4)]">
+      {/* Slider: swipe on mobile, back/next arrows on all sizes. Inner padding (offset by
+          negative margins) gives the card shadows and hover lift room so they are not clipped. */}
+      <div ref={track} className="no-scrollbar -mx-6 -mb-8 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto scroll-smooth px-6 pt-5 pb-10 sm:gap-6 [&>*]:w-[82%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-[calc((100%-1.5rem)/2)] lg:[&>*]:w-[calc((100%-4.5rem)/4)]">
         {items.map((p) => (
           <RecentCard key={p.id} p={p} liked={wish.includes(p.id)} verified={verified} />
         ))}
@@ -203,7 +204,8 @@ export default function RecentlyAddedSection() {
 }
 
 function VerifiedCard({ p, liked }: { p: Property; liked: boolean }) {
-  const isRent = p.purpose === 'Rent' || p.purpose === 'Lease' || /\/\s*mo/i.test(p.price);
+  const isLease = p.purpose === 'Lease';
+  const isRent = isLease || p.purpose === 'Rent' || /\/\s*mo/i.test(p.price);
   const location = p.address || [p.locality || p.area, p.city].filter(Boolean).join(', ');
   const specs = [
     p.beds && { icon: BedDouble, label: p.beds },
@@ -227,7 +229,7 @@ function VerifiedCard({ p, liked }: { p: Property; liked: boolean }) {
             isRent ? 'bg-indigo-500 text-white' : 'bg-emerald-100 text-emerald-800'
           }`}
         >
-          {isRent ? 'For Rent' : 'For Sale'}
+          {isLease ? 'For Lease' : isRent ? 'For Rent' : 'For Sale'}
         </span>
         <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-md bg-white/95 px-2.5 py-1 text-xs font-semibold text-[#087ed9] shadow-sm">
           <BadgeCheck size={14} className="fill-sky-100" /> Verified
@@ -280,7 +282,7 @@ export function VerifiedPropertiesSection() {
   if (items.length === 0) return null;
   return (
     <section className="container-site pb-16">
-      <div className="mb-7 flex items-end justify-between gap-4">
+      <div className="mb-2 flex items-end justify-between gap-4">
         <div className="max-w-2xl">
           <p className="eyebrow">Trusted listings</p>
           <h2 className="section-title mt-2">Verified properties</h2>
@@ -290,8 +292,9 @@ export function VerifiedPropertiesSection() {
         </div>
         <CarouselArrows trackRef={track} />
       </div>
-      {/* Slider: swipe on mobile, back/next arrows on all sizes. */}
-      <div ref={track} className="no-scrollbar -mx-6 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto scroll-smooth px-6 pb-2 sm:mx-0 sm:gap-6 sm:scroll-px-0 sm:px-0 [&>*]:w-[82%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-[calc((100%-1.5rem)/2)] lg:[&>*]:w-[calc((100%-4.5rem)/4)]">
+      {/* Slider: swipe on mobile, back/next arrows on all sizes. Inner padding (offset by
+          negative margins) gives the card shadows and hover lift room so they are not clipped. */}
+      <div ref={track} className="no-scrollbar -mx-6 -mb-8 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto scroll-smooth px-6 pt-5 pb-10 sm:gap-6 [&>*]:w-[82%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-[calc((100%-1.5rem)/2)] lg:[&>*]:w-[calc((100%-4.5rem)/4)]">
         {items.map((p) => (
           <VerifiedCard key={p.id} p={p} liked={wish.includes(p.id)} />
         ))}

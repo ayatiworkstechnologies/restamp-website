@@ -27,10 +27,10 @@ export { BACKEND_URL } from './backendUrl';
 
 /**
  * In development the browser calls the backend through the Next dev server
- * (/backend-api → BACKEND_URL, see next.config.ts). The backend's CORS list only
- * allows http://localhost:3000, so without this, opening the site on the
- * network address (e.g. http://192.168.x.x:3000 on a phone) silently fails
- * every API call. Production builds call the backend directly.
+ * (/backend-api → BACKEND_URL, see next.config.ts). This keeps requests
+ * same-origin on localhost and other development hosts, including LAN IPs,
+ * even when the backend's CORS allow-list excludes those origins.
+ * Production builds call the backend directly.
  */
 export const API_BASE_URL =
   process.env.NODE_ENV === 'development' && typeof window !== 'undefined' ? '/backend-api' : BACKEND_URL;

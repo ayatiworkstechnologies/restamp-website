@@ -14,6 +14,7 @@
  * Owners never see verify/reject (admin-only; the backend always refuses them),
  * and there is no Pause/Activate (the backend has no paused state).
  */
+import { leaseSafePriceDisplay } from '@/lib/leasePricing';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
@@ -368,7 +369,7 @@ export default function OwnerPropertiesPage() {
                 <div className="p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-lg font-bold text-slate-900">{l.price_display || '—'}</p>
+                      <p className="text-lg font-bold text-slate-900">{leaseSafePriceDisplay(l.price_display, l.transaction_type) || '—'}</p>
                       <h3 className="mt-0.5 truncate text-sm font-semibold text-slate-800">{l.title}</h3>
                     </div>
                     <div className="relative">
@@ -726,7 +727,7 @@ function PropertyPreview({ listingId, onClose }: { listingId: number; onClose: (
                       <span className="rounded-full bg-[#087ed9] px-2.5 py-1 text-[11px] font-semibold text-white">For {purposeOf(l.transaction_type)}</span>
                     </div>
                     <h2 className="mt-2 text-xl font-bold text-slate-900">{l.title}</h2>
-                    <p className="text-lg font-bold text-slate-900">{l.price_display}</p>
+                    <p className="text-lg font-bold text-slate-900">{leaseSafePriceDisplay(l.price_display, l.transaction_type)}</p>
                     <p className="mt-1 flex items-center gap-1 text-sm text-slate-500">
                       <MapPin size={14} />
                       {l.formatted_address || [l.house_no, l.society_name, l.address_line, l.sub_locality, l.locality, l.city, l.pincode].filter(Boolean).join(', ')}

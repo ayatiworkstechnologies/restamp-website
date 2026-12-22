@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { getSession } from '@/lib/api/session';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Location01Icon, SearchIcon } from '@hugeicons/core-free-icons';
 import { ChevronDown, X, MapPin, Building2, Briefcase, Home } from 'lucide-react';
@@ -24,6 +25,11 @@ export default function SearchPanel() {
   const [propertyType, setPropertyType] = useState('Home');
   const [isFocused, setIsFocused] = useState(false);
   const router = useRouter();
+  // Owners go straight to the Add Property form; everyone else goes through /sell (login + plan).
+  const [listPropertyHref, setListPropertyHref] = useState('/sell');
+  useEffect(() => {
+    if (getSession()?.role === 'OWNER') setListPropertyHref('/owner/dashboard/add-property');
+  }, []);
   const containerRef = useRef<HTMLFormElement>(null);
 
   const [recentSearches, setRecentSearches] = useState([
@@ -89,10 +95,11 @@ export default function SearchPanel() {
           })}
         </div>
         <Link
-          href="/sell"
-          className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-800 hover:border-slate-300 hover:shadow-sm transition shrink-0 whitespace-nowrap ml-auto mb-1.5"
+          href={listPropertyHref}
+          className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-900 shadow-sm hover:border-[#087ed9] hover:text-[#087ed9] hover:shadow-md transition shrink-0 whitespace-nowrap ml-auto mb-1.5"
         >
           <span>List Your Property</span>
+          <span className="rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">Free</span>
         </Link>
       </div>
 

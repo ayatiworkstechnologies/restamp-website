@@ -11,7 +11,6 @@ import {
   asRole,
   fetchMe,
   logoutSession,
-  normalizeRoles,
   requestEmailVerificationChange,
   roleLabel,
   verifyEmailVerificationChange,
@@ -20,10 +19,9 @@ import {
 import { apiPatch, errorMessage } from '@/lib/api/client';
 import { CREDITS_CHANGE_EVENT, getContactCredits } from '@/lib/api/buyer';
 import { getSession, type BackendRole } from '@/lib/api/session';
-import SwitchRoleDialog from '@/components/profile/SwitchRoleDialog';
 import DeleteAccountDialog from '@/components/profile/DeleteAccountDialog';
-import { resolvePendingPaymentPage, RoleSwitchError, switchWorkspaceRole } from '@/lib/roleSwitch';
-import { Smartphone, Mail, MapPin, User, LogOut, Heart, Building2, Check, Activity, Repeat, LayoutDashboard, PlusCircle, MessageSquareText, CreditCard, Trash2 } from 'lucide-react';
+import { resolvePendingPaymentPage, resolveProfileSwitchRoles, RoleSwitchError, switchWorkspaceRole } from '@/lib/roleSwitch';
+import { Smartphone, Mail, MapPin, User, LogOut, Heart, Building2, Check, Activity, Repeat, Loader2, LayoutDashboard, PlusCircle, MessageSquareText, CreditCard, Trash2 } from 'lucide-react';
 
 /** Left sidebar links per active workspace role. Owners never see Buyer links; Dealers see Dealer links. */
 function quickLinksFor(role: BackendRole) {
@@ -50,27 +48,6 @@ function quickLinksFor(role: BackendRole) {
   ];
 }
 
-function resolveProfileSwitchRoles(
-  me: Pick<MeOut, 'available_roles' | 'capabilities'> | null | undefined,
-  fallbackRoles: readonly BackendRole[],
-): BackendRole[] {
-  const caps = me?.capabilities as
-    | { owner?: boolean; dealer?: boolean; buyer?: boolean; switchable_roles?: string[] }
-    | null
-    | undefined;
-  if (Array.isArray(caps?.switchable_roles)) {
-    return normalizeRoles(caps.switchable_roles);
-  }
-  if (me) {
-    const out = normalizeRoles(me.available_roles);
-    if (caps?.buyer === true && !out.includes('BUYER')) out.unshift('BUYER');
-    if (caps?.owner === true && !out.includes('OWNER')) out.push('OWNER');
-    if (caps?.dealer === true && !out.includes('BROKER')) out.push('BROKER');
-    return out;
-  }
-  return [...fallbackRoles];
-}
-
 export default function ProfilePage() {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -82,7 +59,6 @@ export default function ProfilePage() {
   const [saved, setSaved] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [switchOpen, setSwitchOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [switchingTo, setSwitchingTo] = useState<BackendRole | null>(null);
   const [roleError, setRoleError] = useState('');
@@ -212,7 +188,6 @@ export default function ProfilePage() {
       setCurrentRole(asRole(confirmedMe.role));
       const fresh = getProfile();
       if (fresh) setProfile(fresh);
-      setSwitchOpen(false);
       router.push(destination);
     } catch (err) {
       setRoleError(err instanceof RoleSwitchError ? err.message : errorMessage(err, 'Could not switch role.'));
@@ -537,8 +512,8 @@ export default function ProfilePage() {
 
             <section className="rounded-2xl border border-slate-100 bg-white p-6 md:p-8 shadow-[0_12px_45px_-10px_rgba(0,0,0,0.1)] flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-base font-bold text-slate-900">Workspace Role</h2>
-                <p className="text-xs text-slate-500 mt-0.5">Active account role assigned on Restamp.</p>
+                <h2 className="text-base font-bold text-slate-900">Account type</h2>
+                <p className="text-xs text-slate-500 mt-0.5">You are currently using Restamp as this.</p>
               </div>
               <span data-testid="workspace-role" className="rounded-full bg-sky-50 px-3.5 py-1.5 text-xs font-bold text-[#087ed9]">
                 {activeRoleLabel}
@@ -548,20 +523,31 @@ export default function ProfilePage() {
             {hasEntitledRoles && (
               <section className="rounded-2xl border border-slate-100 bg-white p-6 md:p-8 shadow-[0_12px_45px_-10px_rgba(0,0,0,0.1)] flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Switch Role</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">Move between the roles enabled for your account.</p>
+                  <h2 className="text-base font-bold text-slate-900">Change account type</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">You are using Restamp as <span className="font-semibold text-slate-700">{roleLabel(currentRole ?? effectiveRole)}</span>.</p>
                 </div>
-                <button
-                  type="button"
-                  data-testid="switch-role-btn"
-                  onClick={() => {
-                    setRoleError('');
-                    setSwitchOpen(true);
-                  }}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#087ed9] px-5 h-11 text-sm font-semibold text-white hover:bg-[#0670c2] transition cursor-pointer"
-                >
-                  <Repeat size={16} /> Switch Role
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  {availableRoles
+                    .filter((r) => r !== (currentRole ?? effectiveRole))
+                    .map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        data-testid={`switch-role-option-${r}`}
+                        disabled={switchingTo !== null}
+                        onClick={() => void handleSwitchRole(r)}
+                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#087ed9] px-5 h-11 text-sm font-semibold text-white hover:bg-[#0670c2] transition cursor-pointer disabled:opacity-60"
+                      >
+                        {switchingTo === r ? <Loader2 size={16} className="animate-spin" /> : <Repeat size={16} />}
+                        Switch to {roleLabel(r)}
+                      </button>
+                    ))}
+                </div>
+                {roleError && (
+                  <p role="alert" className="w-full text-xs font-medium text-rose-600">
+                    {roleError}
+                  </p>
+                )}
               </section>
             )}
 
@@ -581,16 +567,6 @@ export default function ProfilePage() {
                 <Trash2 size={16} /> Delete Account
               </button>
             </section>
-
-            <SwitchRoleDialog
-              open={switchOpen}
-              roles={availableRoles}
-              currentRole={currentRole}
-              busyRole={switchingTo}
-              error={roleError}
-              onSelect={(role) => void handleSwitchRole(role)}
-              onClose={() => setSwitchOpen(false)}
-            />
 
             <DeleteAccountDialog
               open={deleteOpen}

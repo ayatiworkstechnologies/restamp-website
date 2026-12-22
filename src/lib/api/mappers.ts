@@ -8,6 +8,7 @@
  * listing_id: this is the only kind of property whose id may be sent to a
  * backend endpoint (wishlist, enquiry, contact reveal).
  */
+import { leaseSafePriceDisplay } from '@/lib/leasePricing';
 import type { Property } from '@/data/properties';
 import type { ListingCard, ListingDetail } from './buyer';
 
@@ -93,7 +94,7 @@ export function cardToProperty(c: ListingCard): Property {
     baths: c.bathrooms != null ? `${c.bathrooms} ${c.bathrooms === 1 ? 'Bath' : 'Baths'}` : undefined,
     address: c.address_line || c.location_label,
     sqft: areaLabel(c.area_value, c.area_unit),
-    price: c.price_display,
+    price: leaseSafePriceDisplay(c.price_display, c.transaction_type),
     priceMin: rupees(c.price_paise),
     priceMax: rupees(c.price_paise),
     image: cleanImageUrl(c.cover_image_url),

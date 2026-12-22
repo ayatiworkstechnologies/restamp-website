@@ -98,7 +98,7 @@ export default function PostPropertyScreen() {
                 href="/profile"
                 className="inline-flex items-center justify-center rounded-xl bg-[#087ed9] px-5 h-11 text-xs font-bold text-white hover:bg-[#0070c9] transition"
               >
-                Switch Role in Profile
+                Change account type in Profile
               </Link>
             )}
             <Link

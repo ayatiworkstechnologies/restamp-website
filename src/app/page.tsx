@@ -17,6 +17,8 @@ import FeaturedHomesSection from '@/components/home/FeaturedHomesSection';
 import ExploreLinksSection from '@/components/home/ExploreLinksSection';
 import HomeAnimations from '@/components/home/HomeAnimations';
 import RecentlyAddedSection, { VerifiedPropertiesSection } from '@/components/home/RecentlyAddedSection';
+import HomeFaqSection from '@/components/home/HomeFaqSection';
+import ListPropertyLink from '@/components/home/ListPropertyLink';
 
 const HERO_ALT =
   'Your property journey starts here. Easy-ah vithudunga. Buy and resale, rent and lease, explore new projects, list your property, search by location, owner and dealer portal.';
@@ -71,7 +73,7 @@ export default function HomePage() {
   return (
     <>
       <Header />
-      <main className="bg-[#E6F1FA]">
+      <main className="bg-white">
         {/* Hero Section: art-directed banner.
             Below 768px: mob-banner (420x600), scales with the screen width.
             768px and up: web-banner-2. Up to 1440px the hero keeps a 1440:600
@@ -138,13 +140,12 @@ export default function HomePage() {
             />
 
             {/* Top Right Floating Pill: List Your Property */}
-            <Link
-              href="/sell"
+            <ListPropertyLink
               aria-label="List Your Property"
               className="absolute top-4 sm:top-6 lg:top-7 left-6 sm:left-auto sm:right-7 lg:right-9 z-20 inline-flex items-center gap-1.5 sm:gap-2 bg-white hover:bg-slate-50 text-slate-900 text-xs sm:text-sm font-semibold px-3 sm:px-4 py-1.5 sm:py-2.5 rounded-[100px] shadow-md hover:shadow-xl hover:scale-105 active:scale-[0.97] transition duration-200"
             >
               <span>List Your Property</span>
-            </Link>
+            </ListPropertyLink>
 
             {/* Left Content Area */}
             <div className="relative z-10 flex flex-col justify-center h-full pt-16 pb-8 sm:py-8 md:py-10 lg:py-12 px-6 sm:px-8 md:px-10 lg:px-12 w-full max-w-full md:max-w-[55%] lg:max-w-[550px]">
@@ -453,6 +454,9 @@ export default function HomePage() {
             </p>
           </div>
         </section>
+
+        {/* FAQ */}
+        <HomeFaqSection />
 
         {/* Bottom Banner */}
         <section className="container-site pb-20">

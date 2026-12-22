@@ -7,9 +7,9 @@ import { getProfile } from '@/lib/profile';
 
 // Support contact details for Restamp platform
 const SUPPORT = {
-  phone: '+91 99400 44234',
+  phone: '+91 90930 50050',
   email: 'support@restamp.in',
-  whatsapp: 'https://wa.me/919940044234',
+  whatsapp: 'https://wa.me/919093050050',
   hours: 'Mon – Sat, 9:30 AM – 6:30 PM',
 };
 

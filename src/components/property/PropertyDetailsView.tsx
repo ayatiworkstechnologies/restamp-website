@@ -145,6 +145,8 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
   const galleryImages = property.gallery && property.gallery.length > 0
     ? property.gallery
     : property.image ? [property.image] : [];
+  // Side tiles (photos 2–4) that actually have a photo; empty slots are not shown.
+  const sidePhotoSlots = [1, 2, 3].filter((slot) => Boolean(galleryImages[slot]));
 
   // Sections without backend data are hidden rather than filled with samples.
   const amenities = property.amenities || [];
@@ -444,9 +446,11 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
 
         <div className="container-site pt-6" id="overview">
           {/* Photo Gallery Grid / Flex */}
+          {/* Collage adapts to the photo count: 1 photo fills the row, 2–4 photos
+              show the hero plus only the side tiles that have a photo. */}
           <div className="flex flex-col md:flex-row gap-3 sm:gap-3.5 w-full h-auto md:h-[430px] lg:h-[460px]">
             {/* Left Big Hero Image */}
-            <div className="w-full md:w-[67%] lg:w-[68%] h-[260px] sm:h-[340px] md:h-full rounded-2xl overflow-hidden relative shadow-xs bg-slate-100 min-h-0 shrink-0">
+            <div className={`w-full ${sidePhotoSlots.length > 0 ? 'md:w-[67%] lg:w-[68%]' : ''} h-[260px] sm:h-[340px] md:h-full rounded-2xl overflow-hidden relative shadow-xs bg-slate-100 min-h-0 shrink-0`}>
               {galleryImages[0] ? (
                 <button
                   type="button"
@@ -475,10 +479,10 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
               </button>
             </div>
 
-            {/* Right Stack of 3 Smaller Images */}
+            {/* Right Stack of up to 3 Smaller Images (only slots that have a photo) */}
+            {sidePhotoSlots.length > 0 && (
             <div className="w-full md:w-[33%] lg:w-[32%] flex flex-row md:flex-col gap-3 sm:gap-3.5 h-24 sm:h-28 md:h-full min-h-0 shrink-0 md:shrink md:flex-1">
-              {/* Three side tiles always keep the layout; a slot with no photo shows the neutral placeholder. */}
-              {[1, 2, 3].map((slot) => {
+              {sidePhotoSlots.map((slot) => {
                 const img = galleryImages[slot];
                 const more = slot === 3 ? galleryImages.length - 4 : 0;
                 const tile = 'flex-1 min-w-0 min-h-0 w-full h-full rounded-xl sm:rounded-2xl overflow-hidden relative shadow-xs';
@@ -497,11 +501,10 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
                       </span>
                     )}
                   </button>
-                ) : (
-                  <div key={slot} className={`${tile} flex items-center justify-center bg-slate-100 text-xs text-slate-400`}>No photo</div>
-                );
+                ) : null;
               })}
             </div>
+            )}
           </div>
 
           {/* Price, Title & Quick Actions Row */}

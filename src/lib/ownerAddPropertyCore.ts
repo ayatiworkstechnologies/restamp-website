@@ -8,6 +8,7 @@
  * - src/shared/utils/reraCore.js
  */
 import type { OwnerListingOut } from '@/lib/api/owner';
+import { pricePeriodFor } from '@/lib/leasePricing';
 import type { IndianStateOption, PlaceLocationResult } from '@/lib/api/places';
 
 export type OwnerListingWritePayload = Record<string, unknown>;
@@ -45,6 +46,7 @@ export const ADD_PROPERTY_STEPS: readonly AddPropertyStepMeta[] = [
 
 export function getStepFullLabel(step: number, lookingTo: LookingToOption | string): string {
   if (step === 4) {
+    if (lookingTo === 'Lease') return 'Lease & Deposit';
     return lookingTo === 'Resale' || lookingTo === 'New' ? 'Price & Terms' : 'Rent & Deposit';
   }
   return ADD_PROPERTY_STEPS.find((s) => s.step === step)?.fullLabel || 'Add Property';
@@ -104,6 +106,8 @@ export const AVAILABLE_FROM_MODAL_OPTIONS = [
 export const TENANT_PREFERENCES = ['Family', 'Bachelor', 'Company', 'Any'] as const;
 export const LOCK_IN_OPTIONS = ['None', '6 Months', '1 Year', '2 Years'] as const;
 export const AGREEMENT_DURATIONS = ['11 Months', '1 Year', '2 Years', '3 Years', '5 Years'] as const;
+/** Lease duration chips; saved in rent_terms.agreement_months (years are stored as months). */
+export const LEASE_DURATIONS = ['11 Months', '1 Year', '2 Years', '3 Years', '5 Years', '10 Years'] as const;
 
 export const PHOTO_CATEGORIES: readonly PhotoCategoryOption[] = [
   'Living Room',
@@ -768,6 +772,8 @@ export function validateAddPropertyStep(
         errors.rent = 'Enter a valid resale price (₹1 or more)';
       } else if (form.lookingTo === 'New') {
         errors.rent = 'Enter a valid expected price (₹1 or more)';
+      } else if (form.lookingTo === 'Lease') {
+        errors.rent = 'Enter a valid lease amount (₹1 or more)';
       } else {
         errors.rent = 'Enter a valid monthly rent amount (₹1 or more)';
       }
@@ -1074,7 +1080,8 @@ export function buildAddPropertyPayload(
     property_type: propertyType,
     property_subtype: toPropertySubtype(form.category, form.propertyType),
     price_rupees: Math.round(Number(form.rent || 0)),
-    price_period: rental ? 'MONTHLY' : 'TOTAL',
+    // Rent is monthly; Sale, Resale and Lease are one-time totals (a lease is never monthly rent).
+    price_period: pricePeriodFor(transactionType),
     description: form.description.trim() || null,
     construction_status: CONSTRUCTION_STATUS_MAP[form.availabilityStatus] || null,
     locality: form.location.locality.trim(),

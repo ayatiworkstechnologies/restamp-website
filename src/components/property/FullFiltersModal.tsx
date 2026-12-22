@@ -131,6 +131,15 @@ const rentBudgets = [
   { label: 'Above ₹1.5 Lac /mo', value: 'above-1.5l' },
 ];
 
+// Lease is a one-time (lump-sum) amount, so its budgets are totals with no "/mo".
+const leaseBudgets = [
+  { label: 'Any budget', value: 'any' },
+  { label: 'Under ₹5 Lac', value: 'lease-under-5l' },
+  { label: '₹5 Lac – ₹10 Lac', value: 'lease-5l-10l' },
+  { label: '₹10 Lac – ₹25 Lac', value: 'lease-10l-25l' },
+  { label: 'Above ₹25 Lac', value: 'lease-above-25l' },
+];
+
 const furnishingOptions = ['Fully Furnished', 'Semi-Furnished', 'Unfurnished'];
 const facingOptions = ['East', 'North', 'North-East', 'West', 'South'];
 const statusBadges = ['New Launch', 'Under Construction', 'Ready to Move'];
@@ -253,6 +262,12 @@ export function filterPropertiesWithValues(list: Property[], f: FilterValues): P
       if (f.budget === '30k-60k' && (max < 30000 || min > 60000)) return false;
       if (f.budget === '60k-1.5l' && (max < 60000 || min > 150000)) return false;
       if (f.budget === 'above-1.5l' && max < 150000) return false;
+
+      // Lease (one-time amount)
+      if (f.budget === 'lease-under-5l' && min > 500000) return false;
+      if (f.budget === 'lease-5l-10l' && (max < 500000 || min > 1000000)) return false;
+      if (f.budget === 'lease-10l-25l' && (max < 1000000 || min > 2500000)) return false;
+      if (f.budget === 'lease-above-25l' && max < 2500000) return false;
     }
 
     // Custom Min / Max
@@ -412,7 +427,7 @@ export default function FullFiltersModal({
     onClose();
   };
 
-  const currentBudgets = draft.purpose === 'Rent' || draft.purpose === 'Lease' ? rentBudgets : buyBudgets;
+  const currentBudgets = draft.purpose === 'Lease' ? leaseBudgets : draft.purpose === 'Rent' ? rentBudgets : buyBudgets;
 
   return (
     <div

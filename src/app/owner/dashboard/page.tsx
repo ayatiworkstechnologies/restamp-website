@@ -113,7 +113,7 @@ export default function OwnerDashboardPage() {
                 </p>
                 <p className="mt-4 text-2xl font-extrabold text-slate-900">
                   {primary.price ? rupees(Number(primary.price)) : 'Price on request'}
-                  {(primary.purpose === 'Rent' || primary.purpose === 'Lease') && <span className="text-sm font-medium text-slate-500"> /month</span>}
+                  {primary.purpose === 'Rent' && <span className="text-sm font-medium text-slate-500"> /month</span>}
                 </p>
                 <div className="mt-auto flex gap-6 border-t border-slate-100 pt-4 text-sm text-slate-600">
                   <span className="flex items-center gap-1.5"><MessageSquareText size={15} /> {leads.filter((l) => String(l.listingId) === primary.id).length} Enquiries</span>

@@ -8,7 +8,7 @@ import { formatPhoneDisplay, getProfile, type Profile } from '@/lib/profile';
 import { logoutSession, roleLabel } from '@/lib/api/auth';
 import { errorMessage } from '@/lib/api/client';
 import { type BackendRole, useSession } from '@/lib/api/session';
-import { switchWorkspaceRole } from '@/lib/roleSwitch';
+import { useAccountTypeSwitch } from '@/components/layout/AccountTypeSwitch';
 import { NotificationBell } from '@/components/common/notification-bell';
 import { useWishlist } from '@/lib/wishlist';
 import {
@@ -35,6 +35,8 @@ import {
   LayoutDashboard,
   MessageSquare,
   PlusCircle,
+  Repeat,
+  Loader2,
 } from 'lucide-react';
 
 /* 1. Large Buy Mega Menu Data */
@@ -178,6 +180,14 @@ export default function Header() {
   const [dropdown, setDropdown] = useState<{ name: MegaMenuName; pinned: boolean } | null>(null);
   const activeDropdown = dropdown?.name;
   const [userDropdown, setUserDropdown] = useState(false);
+  // Header switches to the brand colour once the page is scrolled.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const pathname = usePathname();
   const wishlistCount = useWishlist().length;
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -215,8 +225,7 @@ export default function Header() {
   useEffect(() => cancelHoverClose, []);
 
   const { session } = useSession();
-  const [roleSwitchBusy, setRoleSwitchBusy] = useState(false);
-  const [roleSwitchError, setRoleSwitchError] = useState('');
+  const accountSwitch = useAccountTypeSwitch();
 
   // Sync profile from storage & listen to updates
   useEffect(() => {
@@ -304,26 +313,12 @@ export default function Header() {
     router.push('/');
   };
 
-  const handleHeaderRoleSwitch = async (targetRole: BackendRole) => {
-    if (roleSwitchBusy) return;
-    setRoleSwitchBusy(true);
-    setRoleSwitchError('');
-    try {
-      const { destination } = await switchWorkspaceRole(targetRole, availableRoles, activeBackendRole);
-      setUserDropdown(false);
-      setOpen(false);
-      router.push(destination);
-    } catch (e) {
-      setRoleSwitchError(errorMessage(e, e instanceof Error ? e.message : 'Could not switch workspace right now.'));
-    } finally {
-      setRoleSwitchBusy(false);
-    }
-  };
 
   const availableRoles = session?.availableRoles || [];
   const activeBackendRole: BackendRole =
     session?.role || (profile?.role === 'owner' ? 'OWNER' : profile?.role === 'dealer' ? 'BROKER' : 'BUYER');
   const isOwnerSession = !!profile && activeBackendRole === 'OWNER';
+
   const hideOwnerTopNav = isOwnerSession && (pathname === '/profile' || pathname.startsWith('/profile/'));
   const displayContact = profile?.email || formatPhoneDisplay(profile?.mobile) || 'Signed in';
 
@@ -843,13 +838,13 @@ export default function Header() {
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-50 bg-white border-b border-slate-100 shadow-2xs"
+      className={`site-header sticky top-0 z-50 bg-white border-b border-slate-100 shadow-2xs transition-colors duration-200 ${scrolled ? 'header-scrolled' : ''}`}
     >
-      <div className="relative flex h-18 w-full items-center justify-between gap-3 px-4 sm:px-6 lg:gap-5 lg:px-10 2xl:px-14">
+      <div className="header-bar relative flex h-18 w-full items-center justify-between gap-3 px-4 sm:px-6 lg:gap-5 lg:px-10 2xl:px-14">
         {/* Brand Logo */}
         <Link
           href={isOwnerSession ? '/owner/dashboard' : '/'}
-          className="flex items-center gap-2 text-[#087ed9] font-extrabold text-xl tracking-tight shrink-0"
+          className="header-logo flex items-center gap-2 text-[#087ed9] font-extrabold text-xl tracking-tight shrink-0"
         >
           <Image src="/restamp-logo-1.svg" alt="Restamp" width={182} height={52} className="h-[52px] w-auto" priority />
         </Link>
@@ -933,7 +928,7 @@ export default function Header() {
                   <div
                     id={panelId}
                     hidden={!expanded}
-                    className="pointer-events-none absolute top-full left-0 right-0 mx-auto max-w-[1180px] px-6 pt-2 z-50 animate-fadeIn"
+                    className="header-popover pointer-events-none absolute top-full left-0 right-0 mx-auto max-w-[1180px] px-6 pt-2 z-50 animate-fadeIn"
                   >
                     {expanded && renderMegaMenu(name)}
                   </div>
@@ -945,13 +940,31 @@ export default function Header() {
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 sm:gap-3 text-slate-700">
+          {/* Current account type indicator (read-only): Buyer / Owner / Dealer */}
+          {profile && (
+            <span
+              data-testid="header-account-type-indicator"
+              title={`You are using Restamp as ${roleLabel(activeBackendRole)}`}
+              className="header-keep hidden sm:inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-[#087ed9]"
+            >
+              {activeBackendRole === 'OWNER' ? (
+                <Building2 size={14} aria-hidden="true" />
+              ) : activeBackendRole === 'BROKER' ? (
+                <ShieldCheck size={14} aria-hidden="true" />
+              ) : (
+                <User size={14} aria-hidden="true" />
+              )}
+              {roleLabel(activeBackendRole)}
+            </span>
+          )}
           {isOwnerSession && (
             <Link
-              href="/sell"
+              href="/owner/dashboard/add-property"
               data-testid="header-list-property-btn"
-              className="hidden sm:flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:border-slate-300 hover:shadow-xs transition"
+              className="header-keep hidden sm:flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-900 shadow-sm hover:border-[#087ed9] hover:text-[#087ed9] hover:shadow-md transition whitespace-nowrap"
             >
               List Your Property
+              <span className="rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">Free</span>
             </Link>
           )}
 
@@ -998,7 +1011,7 @@ export default function Header() {
 
             {/* User Dropdown */}
             {userDropdown && profile && (
-              <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-slate-100 bg-white p-2 shadow-xl z-50 animate-fadeIn">
+              <div className="header-popover absolute right-0 top-full mt-2 w-64 rounded-2xl border border-slate-100 bg-white p-2 shadow-xl z-50 animate-fadeIn">
                 <div className="p-3 border-b border-slate-100">
                   <p className="text-xs font-bold text-slate-900 truncate">{profile.name || 'User Profile'}</p>
                   <p className="text-[11px] text-slate-500 mt-0.5 truncate">{displayContact}</p>
@@ -1006,38 +1019,6 @@ export default function Header() {
                     {roleLabel(activeBackendRole)}
                   </span>
                 </div>
-
-                {availableRoles.length > 1 && (
-                  <div className="px-2 py-2 border-b border-slate-100">
-                    <p className="px-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Switch Workspace
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {availableRoles.map((r) => {
-                        const active = r === activeBackendRole;
-                        return (
-                          <button
-                            key={r}
-                            type="button"
-                            data-testid={`header-switch-role-${r}`}
-                            disabled={roleSwitchBusy || active}
-                            onClick={() => handleHeaderRoleSwitch(r)}
-                            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer disabled:cursor-default ${
-                              active
-                                ? 'bg-[#087ed9] text-white'
-                                : 'bg-slate-100 text-slate-700 hover:bg-sky-50 hover:text-[#087ed9]'
-                            }`}
-                          >
-                            {roleLabel(r)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {roleSwitchError && (
-                      <p className="px-1 pt-1.5 text-[11px] font-medium text-rose-600">{roleSwitchError}</p>
-                    )}
-                  </div>
-                )}
 
                 <div className="py-1" data-testid="user-dropdown-links">
                   <Link
@@ -1048,6 +1029,25 @@ export default function Header() {
                     <User size={15} className="text-slate-400" />
                     My Profile
                   </Link>
+                  {/* Change account type: switches straight away (no popup) and opens that account type's page */}
+                  {accountSwitch.others.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      data-testid={`header-change-account-type-${r}`}
+                      disabled={accountSwitch.busy !== null}
+                      onClick={() => void accountSwitch.switchTo(r, () => setUserDropdown(false))}
+                      title={`Switch to ${roleLabel(r)}`}
+                      className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition cursor-pointer disabled:opacity-60"
+                    >
+                      {accountSwitch.busy === r ? (
+                        <Loader2 size={15} className="animate-spin text-[#087ed9]" />
+                      ) : (
+                        <Repeat size={15} className="text-slate-400" />
+                      )}
+                      <span className="flex-1 whitespace-nowrap">Change account type</span>
+                    </button>
+                  ))}
                   {activeBackendRole === 'OWNER' ? (
                     <>
                       <Link
@@ -1187,7 +1187,7 @@ export default function Header() {
           onClick={closeMenu}
         />
 
-        <aside className="navigation-drawer-panel absolute right-0 top-0 flex h-full w-[88%] max-w-sm flex-col overflow-y-auto overscroll-contain bg-white shadow-2xl">
+        <aside className="header-popover navigation-drawer-panel absolute right-0 top-0 flex h-full w-[88%] max-w-sm flex-col overflow-y-auto overscroll-contain bg-white shadow-2xl">
           {/* Drawer Header: highlighted Login when signed out, profile when signed in */}
           <div className="sticky top-0 z-10 flex shrink-0 items-start gap-2 border-b border-slate-100 bg-slate-50 pb-4 pl-4 pr-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))]">
             <button
@@ -1211,7 +1211,6 @@ export default function Header() {
                   <p className="text-xs font-bold text-slate-900 truncate">{profile.name || displayContact}</p>
                   <p className="text-[10px] text-slate-400 truncate">
                     {roleLabel(activeBackendRole)}
-                    {availableRoles.length > 1 ? ' · Tap Profile to switch' : ''}
                   </p>
                 </div>
               </Link>
@@ -1232,6 +1231,33 @@ export default function Header() {
               </Link>
             )}
           </div>
+
+          {/* Change account type (mobile): switches straight away, no popup */}
+          {profile && accountSwitch.others.length > 0 && (
+            <div className="border-b border-slate-100 px-4 py-3 space-y-2">
+              {accountSwitch.others.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  data-testid={`drawer-change-account-type-${r}`}
+                  disabled={accountSwitch.busy !== null}
+                  onClick={() => void accountSwitch.switchTo(r, () => setOpen(false))}
+                  className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left transition hover:border-[#087ed9] cursor-pointer disabled:opacity-60"
+                >
+                  {accountSwitch.busy === r ? (
+                    <Loader2 size={16} className="animate-spin text-[#087ed9]" />
+                  ) : (
+                    <Repeat size={16} className="text-slate-400" />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold text-slate-800">Change account type</span>
+                    <span className="block text-[11px] text-slate-500">Switch to {roleLabel(r)}</span>
+                  </span>
+                  <ChevronRight size={16} className="text-slate-400" />
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Quick Action: Post Property (Owner-only) */}
           {isOwnerSession && (
