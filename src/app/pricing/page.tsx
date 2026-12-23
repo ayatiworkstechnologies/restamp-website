@@ -20,8 +20,10 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { useSession } from '@/lib/api/session';
 import { errorMessage } from '@/lib/api/client';
+import { DEALER_ENABLED } from '@/lib/features';
 import {
   getBrokerPricing,
+  getMySubscriptions,
   listPublicPlans,
   type BrokerPinPricingItem,
   type PublicPlan,
@@ -36,11 +38,12 @@ import {
 
 type Tab = 'buyer' | 'owner' | 'dealer';
 
-const TABS: { id: Tab; label: string; cta: string; icon: LucideIcon; blurb: string }[] = [
+const ALL_TABS: { id: Tab; label: string; cta: string; icon: LucideIcon; blurb: string }[] = [
   { id: 'buyer', label: 'Buyer', cta: '/plans', icon: Search, blurb: 'Contact property owners directly' },
   { id: 'owner', label: 'Owner', cta: '/login', icon: Home, blurb: 'List your property and get buyer leads' },
   { id: 'dealer', label: 'Dealer', cta: '/login', icon: Briefcase, blurb: 'Work owner listings in your pincodes' },
 ];
+const TABS = DEALER_ENABLED ? ALL_TABS : ALL_TABS.filter((t) => t.id !== 'dealer');
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
@@ -100,7 +103,7 @@ function mapOwnerPlan(p: PublicPlan): OwnerPricingCard {
     name: p.name,
     price,
     offer,
-    validity: p.duration_days ? `${p.duration_days} days` : 'Until deal closed',
+    validity: p.duration_days ? `${p.duration_days} days` : offer === 0 ? 'No expiry' : 'Until deal closed',
     posts,
     rm: features.some((f) => /relationship manager/i.test(f)),
     social: features.some((f) => /social media/i.test(f)),
@@ -170,16 +173,24 @@ const Feature = ({ on, rec, children }: { on: boolean; rec?: boolean; children: 
   </li>
 );
 
-const Cta = ({ href, rec }: { href: string; rec?: boolean }) => (
-  <Link
-    href={href}
-    className={`mt-6 inline-flex items-center justify-center gap-2 rounded-[100px] py-3.5 text-sm font-bold transition ${
-      rec ? 'bg-[#087ed9] text-white shadow-lg shadow-sky-600/25 hover:bg-[#0070c9]' : 'border border-sky-200 bg-sky-50 text-[#087ed9] hover:border-[#087ed9] hover:bg-[#087ed9] hover:text-white'
-    }`}
-  >
-    Get started <ArrowRight size={16} />
-  </Link>
-);
+const Cta = ({ href, rec, active }: { href: string; rec?: boolean; active?: boolean }) =>
+  active ? (
+    <span
+      aria-disabled="true"
+      className="mt-6 inline-flex items-center justify-center gap-2 rounded-[100px] bg-slate-200 py-3.5 text-sm font-bold text-slate-500 cursor-default"
+    >
+      <Check size={16} /> Active
+    </span>
+  ) : (
+    <Link
+      href={href}
+      className={`mt-6 inline-flex items-center justify-center gap-2 rounded-[100px] py-3.5 text-sm font-bold transition ${
+        rec ? 'bg-[#087ed9] text-white shadow-lg shadow-sky-600/25 hover:bg-[#0070c9]' : 'border border-sky-200 bg-sky-50 text-[#087ed9] hover:border-[#087ed9] hover:bg-[#087ed9] hover:text-white'
+      }`}
+    >
+      Get started <ArrowRight size={16} />
+    </Link>
+  );
 
 const featureList = () => 'mt-8 flex-1 space-y-4 border-t border-slate-100 pt-6 text-sm';
 
@@ -229,7 +240,9 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
   { q: 'When does my plan start?', a: 'Your plan starts as soon as it is activated and runs for the validity shown on the plan.' },
   {
     q: 'Can I upgrade my plan?',
-    a: 'Yes. Owners can pick a higher plan from Plan & Payments in the Owner Dashboard; dealers can add pincodes with Upgrade Locations in the Dealer Console.',
+    a: DEALER_ENABLED
+      ? 'Yes. Owners can pick a higher plan from Plan & Payments in the Owner Dashboard; dealers can add pincodes with Upgrade Locations in the Dealer Console.'
+      : 'Yes. Owners can pick a higher plan from Plan & Payments in the Owner Dashboard.',
   },
   { q: 'What happens when my plan expires?', a: 'Paid features stop at the end of the validity. Choose a new plan to continue.' },
   {
@@ -302,7 +315,7 @@ function ComparePlans({
     head = ['Plan', 'Price', 'Validity', 'Property posts', 'Relationship manager', 'Social media promotion'];
     rows = ownerPlans.map((p) => ({
       rec: p.recommended,
-      cells: [p.name, inr(p.offer), p.validity, p.posts, p.rm ? <Yes /> : <No />, p.social ? <Yes /> : <No />],
+      cells: [p.name, p.offer === 0 ? 'Free' : inr(p.offer), p.validity, p.posts, p.rm ? <Yes /> : <No />, p.social ? <Yes /> : <No />],
     }));
   } else {
     head = ['Plan', 'Price per pincode', 'Validity', 'Sales Hub access', 'Buyer leads'];
@@ -399,7 +412,9 @@ function FinalCta({ signedIn }: { signedIn: boolean }) {
         <div className="relative">
           <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Ready to get started?</h2>
           <p className="mx-auto mt-2 max-w-xl text-sm text-sky-100 sm:text-base">
-            Log in with your email address, choose Buyer, Owner or Dealer, and pick the plan that fits you.
+            {DEALER_ENABLED
+              ? 'Log in with your email address, choose Buyer, Owner or Dealer, and pick the plan that fits you.'
+              : 'Log in with your email address, choose Buyer or Owner, and pick the plan that fits you.'}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
@@ -429,6 +444,24 @@ export default function PricingPage() {
   const [dealerPlans, setDealerPlans] = useState<DealerPricingCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [activeBuyerCode, setActiveBuyerCode] = useState<string | null>(null);
+  const [activeOwnerCode, setActiveOwnerCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session) {
+      setActiveBuyerCode(null);
+      setActiveOwnerCode(null);
+      return;
+    }
+    getMySubscriptions()
+      .then((res) => {
+        const bSub = res.subscriptions?.BUYER?.subscription;
+        const bUsage = res.subscriptions?.BUYER?.usage as Record<string, unknown> | undefined;
+        setActiveBuyerCode(bSub?.plan?.code || (typeof bUsage?.plan_code === 'string' ? bUsage.plan_code : null));
+        setActiveOwnerCode(res.subscriptions?.OWNER?.subscription?.plan?.code ?? null);
+      })
+      .catch(() => undefined);
+  }, [session]);
 
   const loadPricing = useCallback(async () => {
     setLoading(true);
@@ -437,7 +470,7 @@ export default function PricingPage() {
       const [buyerItems, ownerItems, brokerPricing] = await Promise.all([
         listPublicPlans('BUYER'),
         listPublicPlans('OWNER'),
-        getBrokerPricing(),
+        DEALER_ENABLED ? getBrokerPricing() : Promise.resolve({ items: [] as BrokerPinPricingItem[] }),
       ]);
       setBuyerPlans(buyerItems.map(mapBuyerPlan));
       setOwnerPlans(ownerItems.map(mapOwnerPlan));
@@ -481,7 +514,7 @@ export default function PricingPage() {
             <p className="mt-4 max-w-2xl text-sky-50 sm:text-lg">
               Restamp is a real estate platform for property listings and lead generation. Payments on Restamp cover platform services such as listing, visibility, and lead access.
             </p>
-            <div className="mt-8 grid gap-3 sm:grid-cols-3">
+            <div className={`mt-8 grid gap-3 ${TABS.length === 2 ? 'sm:grid-cols-2 max-w-2xl' : 'sm:grid-cols-3'}`}>
               {TABS.map(({ id, label, icon: Icon, blurb }) => (
                 <button
                   key={id}
@@ -580,7 +613,7 @@ export default function PricingPage() {
                 <div key={p.code} className={card(p.recommended)}>
                   <PlanName rec={p.recommended}>{p.name}</PlanName>
                   <Price rec={p.recommended} validity={p.validity}>{p.price === 0 ? 'Free' : inr(p.price)}</Price>
-                  <Cta href={cta} rec={p.recommended} />
+                  <Cta href={cta} rec={p.recommended} active={Boolean(activeBuyerCode && p.code === activeBuyerCode)} />
                   <ul className={featureList()}>
                     <Feature on rec={p.recommended}>{p.leads}</Feature>
                     <Feature on rec={p.recommended}>Contact property owners directly</Feature>
@@ -602,8 +635,8 @@ export default function PricingPage() {
               {ownerPlans.map((p) => (
                 <div key={p.code} className={card(p.recommended)}>
                   <PlanName rec={p.recommended}>{p.name}</PlanName>
-                  <Price rec={p.recommended} validity={p.validity}>{inr(p.offer)}</Price>
-                  <Cta href={cta} rec={p.recommended} />
+                  <Price rec={p.recommended} validity={p.validity}>{p.offer === 0 ? 'Free' : inr(p.offer)}</Price>
+                  <Cta href={cta} rec={p.recommended} active={Boolean(activeOwnerCode && p.code === activeOwnerCode)} />
                   <ul className={featureList()}>
                     <Feature on rec={p.recommended}>
                       {p.posts === 'Unlimited' ? 'Unlimited property posts' : `${p.posts} property posts`}
@@ -618,7 +651,7 @@ export default function PricingPage() {
             )
           )}
 
-          {!loading && !loadError && tab === 'dealer' && (
+          {DEALER_ENABLED && !loading && !loadError && tab === 'dealer' && (
             dealerPlans.length === 0 ? (
               <div className="mt-10 rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600 shadow-sm">
                 No published dealer pricing is available right now.

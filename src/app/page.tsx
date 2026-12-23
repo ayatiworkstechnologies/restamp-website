@@ -12,20 +12,22 @@ import {
 } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
+import ListPropertyLink from '@/components/common/ListPropertyLink';
+import { OWNER_ADD_PROPERTY_HREF } from '@/lib/listPropertyNav';
 import SearchPanel from '@/components/home/SearchPanel';
 import FeaturedHomesSection from '@/components/home/FeaturedHomesSection';
 import ExploreLinksSection from '@/components/home/ExploreLinksSection';
 import HomeAnimations from '@/components/home/HomeAnimations';
 import RecentlyAddedSection, { VerifiedPropertiesSection } from '@/components/home/RecentlyAddedSection';
 import HomeFaqSection from '@/components/home/HomeFaqSection';
-import ListPropertyLink from '@/components/home/ListPropertyLink';
+import NativeLocationPrompt from '@/components/location/NativeLocationPrompt';
 
 const HERO_ALT =
-  'Your property journey starts here. Easy-ah vithudunga. Buy and resale, rent and lease, explore new projects, list your property, search by location, owner and dealer portal.';
+  'Your property journey starts here. Easy-ah vithudunga. Buy and resale, rent and lease, explore new projects, list your property, search by location, owner and buyer portal.';
 /** Mobile (below 768px): mob-banner artwork. */
 const { props: { srcSet: heroMobileSrcSet } } = getImageProps({ src: '/images/banner/mob-banner.png', alt: '', width: 420, height: 600, sizes: '100vw', quality: 85 });
-/** Website (768px and up): web-banner-2 artwork. */
-const { props: heroStd } = getImageProps({ src: '/images/banner/web-banner-2.png', alt: HERO_ALT, width: 2550, height: 600, sizes: '100vw', quality: 85, priority: true });
+/** Website (768px and up): web-banner artwork. */
+const { props: heroStd } = getImageProps({ src: '/images/banner/web-banner.png', alt: HERO_ALT, width: 2550, height: 600, sizes: '100vw', quality: 85, priority: true });
 
 const categories = [
   { name: 'Buy a home', url: '/buy', img: '/images/cat-buy.jpg' },
@@ -33,39 +35,45 @@ const categories = [
   { name: 'New projects', url: '/projects', img: '/images/cat-projects.jpg' },
   { name: 'Plots & land', url: '/buy', img: '/images/cat-plots.jpg' },
   { name: 'Commercial', url: '/buy', img: '/images/cat-commercial.jpg' },
-  { name: 'Sell your property', url: '/sell', img: '/images/cat-sell.jpg' },
+  { name: 'Sell your property', url: OWNER_ADD_PROPERTY_HREF, img: '/images/cat-sell.jpg' },
 ];
 
-const chennaiLocalities = [
+const featuredCitiesAndLocalities = [
   {
-    name: 'Anna Nagar',
-    tag: 'Upscale & tree-lined avenues',
+    name: 'Chennai, Tamil Nadu',
+    tag: 'Coastal metro & IT corridors',
     img: '/images/locality-annanagar.jpg',
+    href: '/buy?state=Tamil%20Nadu&district=Chennai',
   },
   {
-    name: 'Adyar',
-    tag: 'Lush green South Chennai',
-    img: '/images/locality-adyar.jpg',
-  },
-  {
-    name: 'OMR (IT Corridor)',
-    tag: 'Gated communities & tech parks',
+    name: 'Bengaluru, Karnataka',
+    tag: 'Tech hubs & gated communities',
     img: '/images/locality-omr.jpg',
+    href: '/buy?state=Karnataka&district=Bengaluru%20Urban',
   },
   {
-    name: 'Besant Nagar',
-    tag: 'Beachside & coastal living',
+    name: 'Mumbai, Maharashtra',
+    tag: 'Prime residences & commercial',
+    img: '/images/locality-adyar.jpg',
+    href: '/buy?state=Maharashtra&q=Mumbai',
+  },
+  {
+    name: 'Coimbatore, Tamil Nadu',
+    tag: 'Growing residential & industrial hub',
     img: '/images/locality-besantnagar.jpg',
+    href: '/buy?state=Tamil%20Nadu&district=Coimbatore',
   },
   {
-    name: 'ECR (East Coast Road)',
-    tag: 'Luxury villas & sea breeze',
+    name: 'Hyderabad, Telangana',
+    tag: 'Modern villas & high-rise towers',
     img: '/images/locality-ecr.jpg',
+    href: '/buy?state=Telangana&district=Hyderabad',
   },
   {
-    name: 'Velachery',
-    tag: 'Prime hub & metro connectivity',
+    name: 'Pune, Maharashtra',
+    tag: 'Balanced lifestyle & IT belts',
     img: '/images/locality-velachery.jpg',
+    href: '/buy?state=Maharashtra&district=Pune',
   },
 ];
 
@@ -73,10 +81,11 @@ export default function HomePage() {
   return (
     <>
       <Header />
+      <NativeLocationPrompt />
       <main className="bg-white">
         {/* Hero Section: art-directed banner.
             Below 768px: mob-banner (420x600), scales with the screen width.
-            768px and up: web-banner-2. Up to 1440px the hero keeps a 1440:600
+            768px and up: web-banner. Up to 1440px the hero keeps a 1440:600
             shape (scales with width); above 1440px it is a fixed 600px tall.
             The crop is anchored at 57% so the text and buttons stay in view. */}
         <section className="relative w-full overflow-hidden bg-[#bcd9f2] aspect-[420/600] md:aspect-[1440/600] min-[1441px]:aspect-auto min-[1441px]:h-[600px]">
@@ -99,25 +108,39 @@ export default function HomePage() {
         <section className="container-site py-16">
           <p className="eyebrow text-center">Whatever your next move, start here</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4 sm:gap-5 mt-7">
-            {categories.map((cat) => (
-              <Link
-                href={cat.url}
-                key={cat.name}
-                className="text-center group block hover-lift transition duration-300"
-              >
-                <div className="overflow-hidden rounded-2xl bg-slate-100 aspect-[4/3] shadow-sm group-hover:shadow-xl group-hover:shadow-sky-500/15 transition duration-300 relative border border-slate-100">
-                  <img
-                    src={cat.img}
-                    alt={cat.name}
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-out"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/35 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                </div>
-                <span className="text-xs font-semibold block mt-3 text-slate-700 group-hover:text-[#087ed9] transition-colors duration-200">
-                  {cat.name}
-                </span>
-              </Link>
-            ))}
+            {categories.map((cat) => {
+              const cardContent = (
+                <>
+                  <div className="overflow-hidden rounded-2xl bg-slate-100 aspect-[4/3] shadow-sm group-hover:shadow-xl group-hover:shadow-sky-500/15 transition duration-300 relative border border-slate-100">
+                    <img
+                      src={cat.img}
+                      alt={cat.name}
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-out"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900/35 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  </div>
+                  <span className="text-xs font-semibold block mt-3 text-slate-700 group-hover:text-[#087ed9] transition-colors duration-200">
+                    {cat.name}
+                  </span>
+                </>
+              );
+              return cat.url === OWNER_ADD_PROPERTY_HREF ? (
+                <ListPropertyLink
+                  key={cat.name}
+                  className="text-center group block hover-lift transition duration-300"
+                >
+                  {cardContent}
+                </ListPropertyLink>
+              ) : (
+                <Link
+                  href={cat.url}
+                  key={cat.name}
+                  className="text-center group block hover-lift transition duration-300"
+                >
+                  {cardContent}
+                </Link>
+              );
+            })}
           </div>
         </section>
 
@@ -141,10 +164,12 @@ export default function HomePage() {
 
             {/* Top Right Floating Pill: List Your Property */}
             <ListPropertyLink
+              data-testid="home-hero-list-property-btn"
               aria-label="List Your Property"
               className="absolute top-4 sm:top-6 lg:top-7 left-6 sm:left-auto sm:right-7 lg:right-9 z-20 inline-flex items-center gap-1.5 sm:gap-2 bg-white hover:bg-slate-50 text-slate-900 text-xs sm:text-sm font-semibold px-3 sm:px-4 py-1.5 sm:py-2.5 rounded-[100px] shadow-md hover:shadow-xl hover:scale-105 active:scale-[0.97] transition duration-200"
             >
               <span>List Your Property</span>
+              <span className="rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">Free</span>
             </ListPropertyLink>
 
             {/* Left Content Area */}
@@ -255,14 +280,14 @@ export default function HomePage() {
 
         </section>
 
-        {/* Explore Chennai Localities */}
+        {/* Explore Cities & Localities Across India */}
         <section className="container-site pb-20">
-          <p className="eyebrow">Find your corner of Chennai</p>
-          <h2 className="section-title mt-2 mb-6">Explore popular localities</h2>
+          <p className="eyebrow">Explore across India</p>
+          <h2 className="section-title mt-2 mb-6">Explore popular cities &amp; markets</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5">
-            {chennaiLocalities.map((loc) => (
+            {featuredCitiesAndLocalities.map((loc) => (
               <Link
-                href={'/buy?city=Chennai&locality=' + encodeURIComponent(loc.name)}
+                href={loc.href}
                 key={loc.name}
                 className="flex min-w-0 items-center gap-4 border border-[#f0f0f0] rounded-2xl p-4 sm:p-5 hover:border-sky-300 hover:shadow-xl hover:shadow-sky-500/10 hover:-translate-y-1.5 transition duration-300 bg-white group min-h-[86px]"
               >
@@ -469,7 +494,7 @@ export default function HomePage() {
                 The right address <span className="text-[#087ed9]">changes everything.</span>
               </h2>
               <p className="mt-3 text-sm text-slate-500 sm:text-base">
-                Your next chapter starts with Restamp — verified owner homes, zero brokerage hassle.
+                Your next chapter starts with Restamp — verified property listings across India with 0% Restamp platform commission.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link

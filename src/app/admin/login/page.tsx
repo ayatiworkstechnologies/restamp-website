@@ -6,11 +6,12 @@ import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { useAdminAuth } from '@/context/admin-auth-context';
+import { sanitizeAdminRedirect } from '@/lib/adminRedirect';
 
 function AdminLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get('redirect') || '/admin';
+  const redirectUrl = sanitizeAdminRedirect(searchParams.get('redirect'));
   const { loginWithEmail, isAuthenticated, isLoading } = useAdminAuth();
 
   const [email, setEmail] = useState('');

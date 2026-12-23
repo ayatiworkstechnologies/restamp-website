@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import ListPropertyLink from '@/components/common/ListPropertyLink';
 import Image from 'next/image';
 import { Clock, Mail, Phone } from 'lucide-react';
 
@@ -15,7 +16,7 @@ const socials = [
   { name: 'YouTube', href: 'https://youtube.com/@restamp', path: 'M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81M9.55 15.57V8.43L15.82 12l-6.27 3.57' },
 ];
 
-/** `hideProjects` hides the New residential projects link (owner / dealer portal and plan pages). */
+/** `hideProjects` hides the New residential projects link (owner portal and plan pages). */
 export default function Footer({ hideProjects = false }: { hideProjects?: boolean } = {}) {
   return (
     <footer className="bg-[#0b1622] text-slate-400 pt-12 sm:pt-16 md:pt-20 pb-8 sm:pb-10 md:pb-12 border-t border-slate-800">
@@ -94,20 +95,17 @@ export default function Footer({ hideProjects = false }: { hideProjects?: boolea
           </div>
         </div>
 
-        {/* For owners & dealers */}
+        {/* For owners */}
         <div>
           <strong className="text-white text-sm font-semibold block mb-4">
-            Owners &amp; Dealers
+            For Owners
           </strong>
           <div className="flex flex-col gap-2.5 text-xs">
-            <Link href="/sell" className="hover:text-white transition">
+            <ListPropertyLink className="hover:text-white transition">
               List Your Property (Property Studio)
-            </Link>
+            </ListPropertyLink>
             <Link href="/owner/dashboard" className="hover:text-white transition">
               Owner dashboard
-            </Link>
-            <Link href="/dealer/dashboard" className="hover:text-white transition">
-              Dealer deal console
             </Link>
             <Link href="/login" className="hover:text-white transition">
               Login / Register

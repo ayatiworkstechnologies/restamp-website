@@ -30,6 +30,7 @@ export type AdminDashboard = {
 
 export type AdminListingRow = {
   listing_id: number;
+  posted_as?: 'OWNER' | 'MEDIATOR' | string | null;
   title: string;
   property_type: string;
   transaction_type: string;

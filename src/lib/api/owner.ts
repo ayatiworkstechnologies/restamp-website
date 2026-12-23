@@ -38,6 +38,7 @@ export type OwnerRentTermsOut = {
 
 export type OwnerListingOut = {
   listing_id: number;
+  posted_as?: 'OWNER' | 'MEDIATOR' | string | null;
   title: string;
   transaction_type: string;
   property_type: string;
@@ -226,12 +227,16 @@ export const uploadOwnerListingPhoto = (
   filename: string,
   category?: string | null,
   clientUploadId?: string | null,
+  replaceMediaId?: number | null,
 ) =>
   withRole('OWNER', () => {
     const fd = new FormData();
     fd.append('file', file, filename);
     if (category) fd.append('category', category);
     if (clientUploadId) fd.append('client_upload_id', clientUploadId);
+    if (replaceMediaId && Number.isInteger(replaceMediaId) && replaceMediaId > 0) {
+      fd.append('replace_media_id', String(replaceMediaId));
+    }
     return apiPost<PhotoUploadOut>(`/owner/listings/${listingId}/photos`, fd);
   });
 

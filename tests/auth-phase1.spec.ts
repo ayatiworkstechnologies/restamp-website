@@ -156,19 +156,20 @@ async function installApiMock(
         display_name: string;
         email?: string | null;
         phone: string;
-        role: 'BUYER' | 'OWNER' | 'BROKER' | 'DEALER';
+        role?: 'BUYER' | 'OWNER' | 'BROKER' | 'DEALER';
       };
       if (hooks?.onCompleteRegistration) {
         const handled = await hooks.onCompleteRegistration(route, body);
         if (handled) return;
       }
-      const mappedRole = body.role === 'DEALER' ? 'BROKER' : body.role;
       state.display_name = body.display_name;
       state.phone = body.phone;
       state.email = body.email ?? state.email;
       state.profile_completed = true;
-      // Selecting a role during registration sets pending_role only; payment must succeed first.
-      state.pending_role = mappedRole;
+      // Every new registration automatically receives BUYER + OWNER with BUYER active and both Free Plans active.
+      state.available_roles = ['BUYER', 'OWNER'];
+      state.role = 'BUYER';
+      state.pending_role = null;
       return fulfillJson(route, 200, {
         id: 101,
         display_name: state.display_name,
@@ -181,7 +182,17 @@ async function installApiMock(
         is_admin: false,
         profile_completed: true,
         available_roles: state.available_roles,
-        capabilities: null,
+        capabilities: {
+          buyer: true,
+          owner: true,
+          dealer: false,
+          switchable_roles: ['BUYER', 'OWNER'],
+          available_roles: ['BUYER', 'OWNER'],
+          pending_role: null,
+          active_mode: 'BUYER',
+          poster_plan_status: 'ACTIVE',
+          can_post: false,
+        },
         owner_payment_prompt_seen_at: state.owner_payment_prompt_seen_at,
         dealer_payment_prompt_seen_at: state.dealer_payment_prompt_seen_at,
       });
@@ -580,11 +591,11 @@ test('email-only login renders email input (no phone OTP/demo), handles 503 and 
   expect(state.first_login_calls).toEqual([]);
 });
 
-test('new user registration enforces +91 Indian mobile, handles 409 conflict, then routes directly to Dealer payment (pending_role=BROKER)', async ({ page }) => {
+test('new user registration enforces +91 Indian mobile, handles 409 conflict, hides Dealer, and routes Owner to payment', async ({ page }) => {
   const state = defaultState({
-    email: 'newdealer@example.com',
+    email: 'newowner@example.com',
     phone: null,
-    display_name: 'newdealer@example.com',
+    display_name: 'newowner@example.com',
     role: null,
     pending_role: null,
     profile_completed: false,
@@ -605,7 +616,7 @@ test('new user registration enforces +91 Indian mobile, handles 409 conflict, th
   });
 
   await page.goto('/login');
-  await page.getByLabel('Email address').fill('newdealer@example.com');
+  await page.getByLabel('Email address').fill('newowner@example.com');
   await page.getByRole('button', { name: 'Get OTP' }).click();
   await expect(page.getByRole('heading', { name: 'Verify OTP' })).toBeVisible();
   const regOtp1 = page.getByLabel('OTP digit 1');
@@ -618,9 +629,13 @@ test('new user registration enforces +91 Indian mobile, handles 409 conflict, th
   await page.getByRole('button', { name: 'Verify & Continue' }).click();
 
   await expect(page.getByRole('heading', { name: 'Complete registration' })).toBeVisible();
+  // Role selection is removed from registration; every new user gets BUYER + OWNER automatically.
+  await expect(page.getByRole('radio', { name: 'Buyer' })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Owner' })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Dealer' })).toHaveCount(0);
+
   await page.getByLabel('Full name').fill('Karthik Subramanian');
   await page.getByLabel(/Mobile number/).fill('1234567890');
-  await page.getByRole('radio', { name: 'Dealer' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByTestId('login-error')).toContainText('10-digit Indian mobile');
 
@@ -629,14 +644,13 @@ test('new user registration enforces +91 Indian mobile, handles 409 conflict, th
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByTestId('login-error')).toContainText('already registered');
 
-  // Retry succeeds -> redirected directly to /dealer/payment without bypass or Back/Skip
+  // Retry succeeds -> receives BUYER + OWNER with BUYER active and redirects straight to Buyer Homepage (/)
   await page.getByLabel(/Mobile number/).fill('9876543212');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.waitForURL('**/dealer/payment');
-  expect(state.pending_role).toBe('BROKER');
-  expect(state.available_roles).toEqual([]);
-  await expect(page.getByTestId('dealer-payment-skip-btn')).toHaveCount(0);
-  await expect(page.getByText('Skip for now')).toHaveCount(0);
+  await page.waitForURL((u) => u.pathname === '/');
+  expect(state.pending_role).toBeNull();
+  expect(state.role).toBe('BUYER');
+  expect(state.available_roles).toEqual(['BUYER', 'OWNER']);
   await expect(page.getByText('Back to Role Selection')).toHaveCount(0);
 });
 
@@ -660,27 +674,31 @@ test('new Owner onboarding stays payment-gated across reload until CCAvenue paym
   await page.getByRole('button', { name: 'Verify & Continue' }).click();
 
   await expect(page.getByRole('heading', { name: 'Complete registration' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Owner' })).toHaveCount(0);
   await page.getByLabel('Full name').fill('Owner Onboarding');
   await page.getByLabel(/Mobile number/).fill('9876543215');
-  await page.getByRole('radio', { name: 'Owner' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.waitForURL('**/owner/payment');
+  await page.waitForURL((u) => u.pathname === '/');
 
-  // /owner/payment must NOT have Back to Role Selection or Skip for now
+  // Opening /owner/payment allows choosing a paid Owner plan through the confirmation modal (no inline pay button)
+  await page.goto('/owner/payment');
   await expect(page.getByTestId('owner-payment-back-btn')).toHaveCount(0);
-  await expect(page.getByTestId('owner-payment-skip-btn')).toHaveCount(0);
   await expect(page.getByText('Back to Role Selection')).toHaveCount(0);
-  await expect(page.getByText('Skip for now')).toHaveCount(0);
-  await expect(page.getByTestId('owner-ccavenue-pay-btn')).toBeVisible();
+  await expect(page.getByTestId('plan-confirmation-modal')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Choose Plan' }).first().click();
+  await expect(page.getByTestId('plan-confirmation-modal')).toBeVisible();
+  await expect(page.getByTestId('plan-modal-confirm-pay-btn')).toBeVisible();
+  await expect(page.getByTestId('plan-modal-confirm-pay-btn')).toContainText('Proceed to Payment');
 
-  // Reloading keeps pending_role='OWNER' and keeps unentitled user on /owner/payment (no Owner dashboard access)
-  await page.reload();
-  await expect(page).toHaveURL(/\/owner\/payment/);
-  expect(state.pending_role).toBe('OWNER');
-  expect(state.available_roles).toEqual([]);
+  // Prevent real external navigation to CCAvenue gateway while verifying checkout initiation
+  await page.route('https://test.ccavenue.com/**', (route) => route.fulfill({ status: 200, body: 'mock gateway' }));
+  await page.getByTestId('plan-modal-confirm-pay-btn').click();
+  await expect.poll(() => state.checkout_calls.length).toBe(1);
+  expect(state.checkout_calls[0].code).toBe('GOLD_ASSIST');
+  expect(state.checkout_calls[0].kind).toBe('owner');
 
-  // After verified payment succeeds on backend, returning login goes directly to /owner/dashboard
-  state.available_roles = ['OWNER'];
+  // After switching to OWNER with verified paid subscription, returning login goes directly to /owner/dashboard
+  state.available_roles = ['BUYER', 'OWNER'];
   state.role = 'OWNER';
   state.pending_role = null;
   state.has_owner_sub = true;
@@ -753,13 +771,13 @@ test('Profile Switch Role: navigates across entitled dashboards cleanly and Post
   await installApiMock(page, state);
   await emailLogin(page, 'switch@example.com', 'BUYER', (u) => u.pathname === '/');
 
-  // Buyer: canonical profile, no Post Property, "Switch to" buttons list the other backend roles (none for Buyer, the current one).
+  // Buyer: canonical profile, no Post Property, "Switch to" buttons list the other valid roles (none for Buyer, the current one).
   await page.goto('/profile');
   await expect(page.getByTestId('workspace-role')).toHaveText('Buyer');
   expect(await profileLinks(page)).toEqual(['My Activity', 'Saved Homes', 'New Projects', 'Logout']);
   await expect(page.getByTestId('switch-role-option-BUYER')).toHaveCount(0);
   await expect(page.getByTestId('switch-role-option-OWNER')).toBeEnabled();
-  await expect(page.getByTestId('switch-role-option-BROKER')).toBeEnabled();
+  await expect(page.getByTestId('switch-role-option-BROKER')).toHaveCount(0);
 
   // Switch to Owner -> Owner Dashboard + sidebar links
   await switchFromProfile(page, 'OWNER', '**/owner/dashboard');
@@ -768,18 +786,15 @@ test('Profile Switch Role: navigates across entitled dashboards cleanly and Post
   expect(await profileLinks(page)).toEqual(['Dashboard', 'Add Property', 'My Properties', 'Leads', 'Logout']);
   await expect(page.locator('aside').getByRole('link', { name: 'Dashboard', exact: true })).toHaveAttribute('href', '/owner/dashboard');
   await expect(page.locator('aside').getByRole('link', { name: 'Add Property' })).toHaveAttribute('href', '/owner/dashboard/add-property');
+  // Dealer remains hidden while in Owner mode too.
+  await expect(page.getByTestId('switch-role-option-BROKER')).toHaveCount(0);
+  await expect(page.getByTestId('switch-role-option-OWNER')).toHaveCount(0);
+  await expect(page.getByTestId('switch-role-option-BUYER')).toBeEnabled();
 
-  // Switch to Dealer -> Dealer Dashboard + sidebar links
-  await switchFromProfile(page, 'BROKER', '**/dealer/dashboard');
-  await page.goto('/profile');
-  await expect(page.getByTestId('workspace-role')).toHaveText('Dealer');
-  expect(await profileLinks(page)).toEqual(['My Hub', 'My Ads', 'Leads', 'Plan & Payments', 'Logout']);
-
-  // Switch back to Owner -> Buyer
-  await switchFromProfile(page, 'OWNER', '**/owner/dashboard');
+  // Switch back to Buyer
   await switchFromProfile(page, 'BUYER', (u) => u.pathname === '/');
 
-  expect(state.role_calls).toEqual(['OWNER', 'BROKER', 'OWNER', 'BUYER']);
+  expect(state.role_calls).toEqual(['OWNER', 'BUYER']);
   expect(state.first_login_calls).toEqual([]);
 });
 
@@ -813,11 +828,11 @@ test('Switch Role: entitled roles remain switchable even when subscription expir
   await installApiMock(page, state);
   await emailLogin(page, 'plancheck@example.com', 'BUYER', (u) => u.pathname === '/');
 
+  await page.goto('/profile');
+  await expect(page.getByTestId('switch-role-option-BROKER')).toHaveCount(0);
   await switchFromProfile(page, 'OWNER', '**/owner/dashboard');
   await expect(page).toHaveURL(/\/owner\/dashboard$/);
-  await switchFromProfile(page, 'BROKER', '**/dealer/dashboard');
-  await expect(page).toHaveURL(/\/dealer\/dashboard$/);
-  expect(state.role_calls).toEqual(['OWNER', 'BROKER']);
+  expect(state.role_calls).toEqual(['OWNER']);
 });
 
 async function switchFromHeader(page: Page, role: 'BUYER' | 'OWNER' | 'BROKER', expectedUrl: UrlMatch) {
@@ -841,12 +856,15 @@ test('Unified role navigation via login and Header follows backend entitlements'
   await expect(page.locator('button[aria-label="Open menu"]')).toBeAttached();
 
   await page.goto('/');
-  await switchFromHeader(page, 'BUYER', (u) => u.pathname === '/');
-  await switchFromHeader(page, 'BROKER', '**/dealer/dashboard');
-  await expect(page.locator('button[aria-label="Open navigation menu"]')).toBeAttached();
+  await page.getByRole('button', { name: 'User Account' }).click();
+  await expect(page.getByTestId('header-change-account-type-BROKER')).toHaveCount(0);
+  await page.getByTestId('header-change-account-type-BUYER').click();
+  await page.waitForURL((u) => u.pathname === '/');
 
-  await page.goto('/');
-  await switchFromHeader(page, 'BUYER', (u) => u.pathname === '/');
+  await page.getByRole('button', { name: 'User Account' }).click();
+  await expect(page.getByTestId('header-change-account-type-BROKER')).toHaveCount(0);
+  await page.getByTestId('header-change-account-type-OWNER').click();
+  await page.waitForURL('**/owner/dashboard');
 });
 
 test('Post Property visibility in desktop/mobile Header and /sell protection is Owner-only', async ({ page }) => {
@@ -860,52 +878,52 @@ test('Post Property visibility in desktop/mobile Header and /sell protection is 
   });
   await installApiMock(page, state);
 
-  // 1. Guest: no List Your Property in Header or mobile drawer; direct /sell redirects to login
+  // 1. Guest: top-right shows List Your Property (Set Location removed); direct /sell redirects to login
   await page.goto('/');
-  await expect(page.getByTestId('header-list-property-btn')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Open navigation' }).click();
-  await expect(page.getByTestId('drawer-list-property-btn')).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('header-list-property-btn')).toBeVisible();
+  await expect(page.getByTestId('header-location-btn')).toHaveCount(0);
+  await expect(page.getByTestId('header-find-property-btn')).toHaveCount(0);
   await page.goto('/sell');
   await expect(page).toHaveURL(/\/login\?role=owner/);
 
-  // 2. Buyer: no List Your Property in header, Buy mega-menu, or mobile drawer; direct /sell blocked
+  // 2. Buyer: top-right shows List Your Property (replacing Set Location); legacy /sell redirects dual-role Buyer straight to /owner/dashboard/add-property
   await emailLogin(page, 'sellgate@example.com', 'BUYER', (u) => u.pathname === '/');
-  await expect(page.getByTestId('header-list-property-btn')).toHaveCount(0);
-  await page.locator('header nav a', { hasText: 'Buy' }).hover();
-  await expect(page.locator('header a[href^="/sell"]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Open navigation' }).click();
-  await expect(page.getByTestId('drawer-list-property-btn')).toHaveCount(0);
-  await page.goto('/sell');
-  await expect(page.getByTestId('sell-owner-only-guard')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Complete your property listing' })).toHaveCount(0);
-
-  // 3. Dealer (BROKER): no List Your Property anywhere in Header; direct /sell blocked
-  await page.goto('/');
-  await switchFromHeader(page, 'BROKER', '**/dealer/dashboard');
-  await page.goto('/');
-  await expect(page.getByTestId('header-list-property-btn')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Open navigation' }).click();
-  await expect(page.getByTestId('drawer-list-property-btn')).toHaveCount(0);
-  await page.goto('/sell');
-  await expect(page.getByTestId('sell-owner-only-guard')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Complete your property listing' })).toHaveCount(0);
-
-  // 4. Owner: List Your Property visible in desktop header & mobile drawer; /sell loads Property Studio.
-  // The Owner header shows Owner workspace links instead of the Buy/Rent/Resale mega-menus.
-  await page.goto('/');
-  await switchFromHeader(page, 'OWNER', '**/owner/dashboard');
-  await page.goto('/');
   await expect(page.getByTestId('header-list-property-btn')).toBeVisible();
+  await expect(page.getByTestId('header-location-btn')).toHaveCount(0);
+  await expect(page.getByTestId('header-find-property-btn')).toHaveCount(0);
+  await page.locator('header nav a', { hasText: 'Buy' }).hover();
+  await expect(page.locator('#desktop-panel-Buy a[href^="/sell"]')).toHaveCount(0);
+  await page.goto('/sell');
+  await page.waitForURL('**/owner/dashboard/add-property');
+  await expect(page.getByText('Owner Account Required')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Add a property' })).toBeVisible();
+
+  // 3. Dealer (BROKER) switching option must remain completely hidden in desktop & mobile Header
+  await page.goto('/');
+  await page.getByRole('button', { name: 'User Account' }).click();
+  await expect(page.getByTestId('header-change-account-type-BROKER')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(page.getByTestId('drawer-change-account-type-BROKER')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // 4. Owner (already switched from /sell -> /owner/dashboard/add-property above): top-right & drawer show Find a Property -> /
+  await page.goto('/');
+  await expect(page.getByTestId('header-find-property-btn')).toBeVisible();
+  await expect(page.getByTestId('header-list-property-btn')).toHaveCount(0);
   await expect(page.locator('header nav a', { hasText: 'Buy' })).toHaveCount(0);
   await expect(page.locator('header nav a[href="/owner/dashboard/add-property"]')).toBeVisible();
   await page.getByRole('button', { name: 'Open navigation' }).click();
-  await expect(page.getByTestId('drawer-list-property-btn')).toBeVisible();
+  await expect(page.getByTestId('drawer-find-property-btn')).toBeVisible();
   await page.goto('/sell');
-  await expect(page.getByRole('heading', { name: 'Complete your property listing' })).toBeVisible();
+  await page.waitForURL('**/owner/dashboard/add-property');
+  await expect(page.getByRole('heading', { name: 'Add a property' })).toBeVisible();
+  await page.goto('/post-property');
+  await page.waitForURL('**/owner/dashboard/add-property');
+  await expect(page.getByRole('heading', { name: 'Add a property' })).toBeVisible();
 });
 
-test('Owner profile hides Owner Plan card and Dealer payment uses CCAvenue only', async ({ page }) => {
+test('Owner profile hides Owner Plan card and Dealer payment route shows unavailable notice', async ({ page }) => {
   test.setTimeout(60_000);
   const state = defaultState({
     email: 'payments@example.com',
@@ -926,24 +944,12 @@ test('Owner profile hides Owner Plan card and Dealer payment uses CCAvenue only'
   await expect(page.getByTestId('owner-payment-back-btn')).toHaveCount(0);
   await expect(page.getByText('Back to Role Selection')).toHaveCount(0);
 
-  // Open Dealer payment directly (e.g., to add/renew PINs)
+  // Direct access to /dealer/payment shows DealerUnavailableNotice and never exposes PIN purchase or bypass
   await page.goto('/dealer/payment');
-  await expect(page.getByRole('button', { name: 'UPI / QR' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Card' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Net Banking' })).toHaveCount(0);
-  await expect(page.getByTestId('dealer-payment-unavailable')).toBeVisible();
-
-  // Unavailable gateway disables payment submission and never hits bypass
-  await expect(page.getByTestId('dealer-pin-card-600021')).toBeVisible();
-  await page.getByTestId('dealer-pin-card-600021').click();
-  await expect(page.getByTestId('dealer-ccavenue-pay-btn')).toBeDisabled();
-  await expect(page).toHaveURL(/\/dealer\/payment/);
+  await expect(page.getByTestId('dealer-unavailable-notice')).toBeVisible();
+  await expect(page.getByText('Dealer Services Unavailable')).toBeVisible();
+  await expect(page.getByTestId('dealer-pin-card-600021')).toHaveCount(0);
+  await expect(page.getByTestId('dealer-ccavenue-pay-btn')).toHaveCount(0);
   expect(state.bypass_calls).toHaveLength(0);
-
-  // CCAvenue configured UI copy renders Pay with CCAvenue button cleanly
-  state.payment_provider = 'ccavenue';
-  await page.reload();
-  await page.getByTestId('dealer-pin-card-600021').click();
-  await expect(page.getByTestId('dealer-ccavenue-pay-btn')).toBeVisible();
-  await expect(page.getByTestId('dealer-ccavenue-pay-btn')).toContainText('Pay with CCAvenue');
+  expect(state.checkout_calls).toHaveLength(0);
 });

@@ -6,10 +6,13 @@ import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { formatPhoneDisplay, getProfile, type Profile } from '@/lib/profile';
 import { logoutSession, roleLabel } from '@/lib/api/auth';
-import { errorMessage } from '@/lib/api/client';
 import { type BackendRole, useSession } from '@/lib/api/session';
+import { DEALER_ENABLED } from '@/lib/features';
+import { OWNER_ADD_PROPERTY_HREF } from '@/lib/listPropertyNav';
 import { useAccountTypeSwitch } from '@/components/layout/AccountTypeSwitch';
 import { NotificationBell } from '@/components/common/notification-bell';
+import ListPropertyLink from '@/components/common/ListPropertyLink';
+import FindPropertyLink from '@/components/common/FindPropertyLink';
 import { useWishlist } from '@/lib/wishlist';
 import {
   Menu,
@@ -37,6 +40,7 @@ import {
   PlusCircle,
   Repeat,
   Loader2,
+  Search,
 } from 'lucide-react';
 
 /* 1. Large Buy Mega Menu Data */
@@ -60,12 +64,12 @@ const buyMegaData = {
     { label: 'New Launch', href: '/buy?status=New' },
   ],
   localities: [
-    { name: 'Anna Nagar', tag: 'Upscale avenues & metro', href: '/buy?locality=Anna Nagar' },
-    { name: 'Adyar & Besant Nagar', tag: 'South Chennai coastal elegance', href: '/buy?locality=Adyar' },
-    { name: 'OMR (IT Corridor)', tag: 'Tech parks & integrated townships', href: '/buy?locality=OMR' },
-    { name: 'Velachery', tag: 'Prime hub & shopping malls', href: '/buy?locality=Velachery' },
-    { name: 'ECR Beach Road', tag: 'Luxury villas & sea breeze', href: '/buy?locality=ECR' },
-    { name: 'Porur & T. Nagar', tag: 'Central trade & family hubs', href: '/buy?locality=Porur' },
+    { name: 'Anna Nagar', tag: 'Upscale avenues & metro', href: '/buy?q=Anna Nagar' },
+    { name: 'Adyar & Besant Nagar', tag: 'Coastal residential hub', href: '/buy?q=Adyar' },
+    { name: 'Indiranagar, Bengaluru', tag: 'Prime metro & lifestyle hub', href: '/buy?state=Karnataka&q=Indiranagar' },
+    { name: 'Bandra West, Mumbai', tag: 'Sea-facing residences', href: '/buy?state=Maharashtra&q=Bandra' },
+    { name: 'OMR, Chennai', tag: 'IT corridor & townships', href: '/buy?state=Tamil Nadu&q=OMR' },
+    { name: 'RS Puram, Coimbatore', tag: 'Established residential belt', href: '/buy?state=Tamil Nadu&district=Coimbatore' },
   ],
 };
 
@@ -168,7 +172,7 @@ const MEGA_MENU_FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 
 const OWNER_HEADER_LINKS = [
   { label: 'Dashboard', href: '/owner/dashboard' },
   { label: 'My Properties', href: '/owner/dashboard/properties' },
-  { label: 'Add Property', href: '/owner/dashboard/add-property' },
+  { label: 'Add Property', href: OWNER_ADD_PROPERTY_HREF },
   { label: 'Leads', href: '/owner/dashboard/leads' },
   { label: 'Plan & Payments', href: '/owner/dashboard/payments' },
   { label: 'Profile', href: '/profile' },
@@ -313,12 +317,12 @@ export default function Header() {
     router.push('/');
   };
 
-
-  const availableRoles = session?.availableRoles || [];
+  const availableRoles = DEALER_ENABLED
+    ? session?.availableRoles || []
+    : (session?.availableRoles || []).filter((r) => r !== 'BROKER');
   const activeBackendRole: BackendRole =
     session?.role || (profile?.role === 'owner' ? 'OWNER' : profile?.role === 'dealer' ? 'BROKER' : 'BUYER');
   const isOwnerSession = !!profile && activeBackendRole === 'OWNER';
-
   const hideOwnerTopNav = isOwnerSession && (pathname === '/profile' || pathname.startsWith('/profile/'));
   const displayContact = profile?.email || formatPhoneDisplay(profile?.mobile) || 'Signed in';
 
@@ -440,13 +444,13 @@ export default function Header() {
           <div className="bg-gradient-to-br from-sky-50 to-white border border-sky-100 text-slate-900 md:col-span-3 rounded-2xl p-6 flex flex-col justify-between shadow-md relative overflow-hidden">
             <div className="relative z-10">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087ed9]/30 border border-[#38bdf8]/40 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#38bdf8] uppercase">
-                Zero Brokerage Assurance
+                Zero Platform Fee
               </span>
               <h4 className="text-base font-extrabold text-slate-900 mt-3 leading-tight">
-                Direct From Verified Owners
+                Transparent Property Listings
               </h4>
               <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                Skip middleman commissions completely. Connect with genuine home sellers in Chennai directly.
+                Restamp charges 0% platform commission. Every listing clearly shows whether it is Posted by Owner or Posted by Mediator.
               </p>
             </div>
 
@@ -460,7 +464,7 @@ export default function Header() {
               </Link>
               {isOwnerSession && (
                 <Link
-                  href="/sell"
+                  href={OWNER_ADD_PROPERTY_HREF}
                   onClick={() => setDropdown(null)}
                   className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
                 >
@@ -569,13 +573,13 @@ export default function Header() {
           <div className="md:col-span-3 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-blue-50/70 border border-sky-100 p-6 flex flex-col justify-between shadow-xs">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087ed9] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">
-                Direct Landlords
+                Verified Listings
               </span>
               <h4 className="text-base font-extrabold text-slate-900 mt-3 leading-tight">
-                Zero Commission Rentals
+                0% Restamp Commission
               </h4>
               <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                Rent genuine homes directly from landlords. Encrypted phone number privacy protection included.
+                Browse rental homes posted by Owners or Mediators with clear classification and encrypted phone privacy protection.
               </p>
             </div>
 
@@ -589,7 +593,7 @@ export default function Header() {
               </Link>
               {isOwnerSession && (
                 <Link
-                  href="/sell?purpose=Rent"
+                  href={OWNER_ADD_PROPERTY_HREF}
                   onClick={() => setDropdown(null)}
                   className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
                 >
@@ -704,7 +708,7 @@ export default function Header() {
                 Ready-to-Move Resale Homes
               </h4>
               <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                Buy pre-owned homes directly from verified owners, with clear prices and no hidden brokerage.
+                Explore pre-owned homes with clear pricing, 0% Restamp commission, and transparent Owner or Mediator classification.
               </p>
             </div>
 
@@ -718,7 +722,7 @@ export default function Header() {
               </Link>
               {isOwnerSession && (
                 <Link
-                  href="/sell?purpose=Sell"
+                  href={OWNER_ADD_PROPERTY_HREF}
                   onClick={() => setDropdown(null)}
                   className="block text-center text-[11px] font-medium text-slate-500 hover:text-[#087ed9] transition"
                 >
@@ -840,17 +844,17 @@ export default function Header() {
       ref={headerRef}
       className={`site-header sticky top-0 z-50 bg-white border-b border-slate-100 shadow-2xs transition-colors duration-200 ${scrolled ? 'header-scrolled' : ''}`}
     >
-      <div className="header-bar relative flex h-18 w-full items-center justify-between gap-3 px-4 sm:px-6 lg:gap-5 lg:px-10 2xl:px-14">
+      <div className="header-bar relative flex h-16 sm:h-18 w-full items-center justify-between gap-1.5 px-2.5 sm:gap-3 sm:px-6 lg:gap-5 lg:px-10 2xl:px-14">
         {/* Brand Logo */}
         <Link
-          href={isOwnerSession ? '/owner/dashboard' : '/'}
+          href="/"
           className="header-logo flex items-center gap-2 text-[#087ed9] font-extrabold text-xl tracking-tight shrink-0"
         >
-          <Image src="/restamp-logo-1.svg" alt="Restamp" width={182} height={52} className="h-[52px] w-auto" priority />
+          <Image src="/restamp-logo-1.svg" alt="Restamp" width={182} height={52} className="h-8 min-[380px]:h-9 sm:h-11 md:h-[52px] w-auto" priority />
         </Link>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden md:flex items-center gap-1 lg:gap-2.5">
+        <nav className="hidden lg:flex items-center gap-1 xl:gap-2.5">
           {/* Owner: Owner workspace links only (hidden on /profile where the left sidebar already lists them). */}
           {isOwnerSession ? (
             !hideOwnerTopNav &&
@@ -861,7 +865,7 @@ export default function Header() {
                   key={l.href}
                   href={l.href}
                   data-testid="owner-header-link"
-                  className={`flex items-center py-2 px-3 rounded-xl text-sm transition ${
+                  className={`flex items-center py-2 px-2 xl:px-3 rounded-xl text-[13px] xl:text-sm whitespace-nowrap transition ${
                     active ? 'text-[#087ed9] font-bold bg-sky-50' : 'font-medium text-slate-700 hover:text-[#087ed9] hover:bg-slate-50'
                   }`}
                 >
@@ -939,9 +943,9 @@ export default function Header() {
         </nav>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2 sm:gap-3 text-slate-700">
-          {/* Current account type indicator (read-only): Buyer / Owner / Dealer */}
-          {profile && (
+        <div className="flex items-center gap-0.5 min-[380px]:gap-1.5 sm:gap-2.5 lg:gap-3 text-slate-700 shrink-0">
+          {/* Current account type indicator (read-only): Buyer / Owner only while Dealer is disabled */}
+          {profile && (DEALER_ENABLED || activeBackendRole !== 'BROKER') && (
             <span
               data-testid="header-account-type-indicator"
               title={`You are using Restamp as ${roleLabel(activeBackendRole)}`}
@@ -957,15 +961,21 @@ export default function Header() {
               {roleLabel(activeBackendRole)}
             </span>
           )}
-          {isOwnerSession && (
-            <Link
-              href="/owner/dashboard/add-property"
+          {!isOwnerSession && (
+            <ListPropertyLink
               data-testid="header-list-property-btn"
-              className="header-keep hidden sm:flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-900 shadow-sm hover:border-[#087ed9] hover:text-[#087ed9] hover:shadow-md transition whitespace-nowrap"
+              className="header-keep inline-flex items-center gap-1 sm:gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 min-[380px]:px-2.5 sm:px-4 sm:py-2 text-[11px] min-[380px]:text-xs sm:text-sm font-bold text-slate-900 shadow-sm hover:border-[#087ed9] hover:text-[#087ed9] hover:shadow-md transition whitespace-nowrap"
             >
-              List Your Property
-              <span className="rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">Free</span>
-            </Link>
+              <span className="hidden min-[410px]:inline">List Your Property</span>
+              <span className="min-[410px]:hidden">List</span>
+              <span className="hidden sm:inline rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">Free</span>
+            </ListPropertyLink>
+          )}
+          {isOwnerSession && (
+            <FindPropertyLink
+              data-testid="header-find-property-btn"
+              className="header-keep hidden sm:inline-flex"
+            />
           )}
 
           {/* Wishlist (Buyer navigation: hidden for Owners) */}
@@ -973,7 +983,7 @@ export default function Header() {
           <Link
             aria-label="Saved homes"
             href="/saved"
-            className="relative p-2.5 hover:bg-slate-100 rounded-xl transition text-slate-600 hover:text-rose-600 flex items-center justify-center"
+            className="relative p-1.5 min-[380px]:p-2 sm:p-2.5 hover:bg-slate-100 rounded-xl transition text-slate-600 hover:text-rose-600 flex items-center justify-center"
           >
             <Heart size={20} />
             {wishlistCount > 0 && (
@@ -1003,7 +1013,7 @@ export default function Header() {
               <Link
                 href="/login"
                 aria-label="Login"
-                className="p-2.5 hover:bg-slate-100 rounded-xl transition text-slate-600 hover:text-slate-900 flex items-center justify-center"
+                className="p-1.5 min-[380px]:p-2 sm:p-2.5 hover:bg-slate-100 rounded-xl transition text-slate-600 hover:text-slate-900 flex items-center justify-center"
               >
                 <User size={20} />
               </Link>
@@ -1059,7 +1069,7 @@ export default function Header() {
                         Owner Dashboard
                       </Link>
                       <Link
-                        href="/owner/dashboard/add-property"
+                        href={OWNER_ADD_PROPERTY_HREF}
                         onClick={() => setUserDropdown(false)}
                         className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] rounded-xl transition"
                       >
@@ -1085,7 +1095,7 @@ export default function Header() {
                     </>
                   ) : (
                     <>
-                      {activeBackendRole === 'BROKER' && (
+                      {DEALER_ENABLED && activeBackendRole === 'BROKER' && (
                         <Link
                           href="/dealer/dashboard"
                           onClick={() => setUserDropdown(false)}
@@ -1136,7 +1146,7 @@ export default function Header() {
           {/* Hamburger Menu Toggle Button */}
           <button
             type="button"
-            className="p-2 hover:bg-slate-100 rounded-xl transition text-slate-700 cursor-pointer flex items-center justify-center"
+            className="p-1.5 min-[380px]:p-2 hover:bg-slate-100 rounded-xl transition text-slate-700 cursor-pointer flex items-center justify-center"
             ref={drawerTriggerRef}
             aria-label="Open navigation"
             aria-haspopup="dialog"
@@ -1225,7 +1235,9 @@ export default function Header() {
                 </span>
                 <span className="flex-1">
                   <span className="block text-sm font-bold">Login / Register</span>
-                  <span className="block text-[11px] text-white/80">Buyer · Owner · Dealer</span>
+                  <span className="block text-[11px] text-white/80">
+                    {DEALER_ENABLED ? 'Buyer · Owner · Dealer' : 'Buyer · Owner'}
+                  </span>
                 </span>
                 <ChevronRight size={18} />
               </Link>
@@ -1259,20 +1271,14 @@ export default function Header() {
             </div>
           )}
 
-          {/* Quick Action: Post Property (Owner-only) */}
+          {/* Quick Action: Find a Property (switches active role from OWNER to BUYER before navigating to /) */}
           {isOwnerSession && (
             <div className="p-4 border-b border-slate-100">
-              <Link
-                href="/sell"
-                data-testid="drawer-list-property-btn"
-                onClick={closeMenu}
-                className="flex items-center justify-between rounded-xl bg-[#087ed9] px-4 h-11 text-xs font-bold text-white shadow-sm hover:bg-[#0070c9] transition"
-              >
-                <span className="flex items-center gap-2">
-                  <Home size={16} />
-                  List Your Property
-                </span>
-              </Link>
+              <FindPropertyLink
+                data-testid="drawer-find-property-btn"
+                onSwitched={closeMenu}
+                className="w-full h-11"
+              />
             </div>
           )}
 

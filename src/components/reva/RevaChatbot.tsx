@@ -11,6 +11,7 @@ import { getSession, loginHref } from "@/lib/api/session";
 import { errorMessage } from "@/lib/api/client";
 import { formatIndianPhone } from "@/lib/useOwnerContact";
 import { toast } from "@/lib/notify";
+import { DEALER_ENABLED } from "@/lib/features";
 import { getProfile } from "@/lib/profile";
 import { RevaLogo, RevaOrb } from "./RevaOrb";
 import {
@@ -49,7 +50,7 @@ interface Msg {
   contact?: { property: Property; name: string; role: string; phone: string };
 }
 
-const ROLES: RevaRole[] = ["Buyer", "Owner", "Dealer"];
+const ROLES: RevaRole[] = DEALER_ENABLED ? ["Buyer", "Owner", "Dealer"] : ["Buyer", "Owner"];
 
 const welcome = (lang: RevaLang, role: RevaRole): Msg => ({
   id: `welcome-${lang}-${role}-${Date.now()}`,
@@ -60,7 +61,7 @@ const welcome = (lang: RevaLang, role: RevaRole): Msg => ({
 
 function roleFromProfile(): RevaRole {
   const r = getProfile()?.role;
-  return r === "owner" ? "Owner" : r === "dealer" ? "Dealer" : "Buyer";
+  return r === "owner" ? "Owner" : DEALER_ENABLED && r === "dealer" ? "Dealer" : "Buyer";
 }
 
 // Real listings matching the visitor's words (backend text search; empty on failure).

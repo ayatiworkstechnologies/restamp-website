@@ -55,8 +55,11 @@ export interface AuditLogEntry {
   notes?: string;
 }
 
+export type PostedAsClassification = "OWNER" | "MEDIATOR";
+
 export interface Property {
   id: string;
+  postedAs?: PostedAsClassification;
   title: string;
   description: string;
   type: PropertyType;
@@ -107,6 +110,7 @@ export interface Property {
 export interface PropertyFilters {
   search: string;
   status: "All" | PropertyStatus;
+  postedAs: "All" | PostedAsClassification;
   type: "All" | PropertyType;
   bhk: "All" | "1" | "2" | "3" | "4+";
   minPrice?: number;

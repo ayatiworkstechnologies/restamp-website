@@ -3,6 +3,8 @@
  * Ported from the mobile app module (src/reva) for the Next.js website.
  */
 
+import { OWNER_ADD_PROPERTY_HREF } from "@/lib/listPropertyNav";
+
 export type RevaRole = "Buyer" | "Owner" | "Dealer";
 export type RevaLang = "en" | "ta";
 export type DataKind = "listings" | "saved" | "visits" | "contactPrompt";
@@ -15,7 +17,7 @@ export interface RevaAction {
 /** Website paths for the app's route names. */
 export const ROUTE_PATHS: Record<RevaRoute, string> = {
   Search: "/buy",
-  OwnerAdd: "/post-property",
+  OwnerAdd: OWNER_ADD_PROPERTY_HREF,
   OwnerDashboard: "/owner/dashboard",
   OwnerPlans: "/pricing",
   Activity: "/activity",
@@ -96,7 +98,7 @@ export const QUICK_ACTIONS: Record<RevaLang, Record<RevaRole, QuickAction[]>> = 
   en: {
     Buyer: [
       { label: "🏠 Find a property", question: "How do I find and filter properties in Chennai?", dataKind: "listings" },
-      { label: "💰 0% Brokerage", question: "How does 0% brokerage work on Restamp?" },
+      { label: "💰 0% Brokerage?", question: "How does 0% brokerage work on Restamp for Owner and Mediator listings?" },
       { label: "📅 Schedule visit", question: "How can I book a site visit with an owner?", dataKind: "visits" },
       { label: "📞 Contact owner", question: "I want to contact a property owner", dataKind: "contactPrompt" },
       { label: "⭐ Saved properties", question: "Where do I find my shortlisted properties?", dataKind: "saved" },
@@ -146,8 +148,13 @@ interface KbItem {
 const KB_EN: KbItem[] = [
   {
     keywords: ["brokerage", "commission", "zero brokerage", "0%"],
-    reply: "Restamp is a direct 100% zero-brokerage platform. Buyers and tenants connect directly with authentic property owners without middlemen or brokerage fees.",
-    action: { label: "Browse Direct Listings", route: "Search" },
+    reply: "Restamp charges 0% platform commission on deals. Listings marked POSTED BY OWNER are direct owner listings with no brokerage, while listings marked POSTED BY MEDIATOR are posted on behalf of the owner—always confirm any independent mediator brokerage terms directly.",
+    action: { label: "Explore Properties", route: "Search" },
+  },
+  {
+    keywords: ["mediator", "posted by owner", "posted by mediator", "posted_as", "on behalf"],
+    reply: "Every property on Restamp displays whether it is POSTED BY OWNER (listed by the actual property owner) or POSTED BY MEDIATOR (listed by someone on behalf of the owner). For Mediator listings, check any applicable brokerage terms directly.",
+    action: { label: "Explore Properties", route: "Search" },
   },
   {
     keywords: ["list", "post", "sell", "publish", "add property", "new listing", "owner listing"],
@@ -186,16 +193,16 @@ const KB_EN: KbItem[] = [
   },
   {
     keywords: ["find", "search", "explore", "filter", "apartment", "villa", "plot", "house", "rent", "buy", "locality", "omr", "anna nagar", "velachery", "chennai"],
-    reply: "Restamp lets you browse verified residential and commercial properties across Chennai with 0% brokerage. Filter by deal type (Buy, Resale, Rent, Lease), property type (Apartment, House, Villa, Plot, Commercial) and localities like Anna Nagar, OMR, Velachery and Adyar.",
+    reply: "Restamp lets you browse verified residential and commercial properties across India with 0% Restamp platform commission. Filter by deal type (Buy, Resale, Rent, Lease), property type, and state/district, and check whether each listing is Posted by Owner or Posted by Mediator.",
     action: { label: "Explore Properties", route: "Search" },
   },
 ];
 
 const KB_TA: KbItem[] = [
   {
-    keywords: ["தரகு", "கமிஷன்", "0%", "இடைத்தரகர்"],
-    reply: "Restamp 100% நேரடி தரகு இல்லாத தளம். வாங்குபவர்களும் வாடகைதாரர்களும் இடைத்தரகர்கள் இல்லாமல் நேரடியாக உரிமையாளர்களுடன் தொடர்பு கொள்ளலாம்.",
-    action: { label: "நேரடி சொத்துகள்", route: "Search" },
+    keywords: ["தரகு", "கமிஷன்", "0%", "இடைத்தரகர்", "மத்தியஸ்தர்", "mediator", "owner"],
+    reply: "Restamp தளக் கட்டணம் 0% ஆகும். 'POSTED BY OWNER' சொத்துகள் நேரடி உரிமையாளர்களால் இடப்படுபவை; 'POSTED BY MEDIATOR' சொத்துகள் உரிமையாளர் சார்பாக மத்தியஸ்தரால் இடப்படுபவை—மத்தியஸ்தர் தரகு விவரங்களை நேரடியாக உறுதிப்படுத்தவும்.",
+    action: { label: "சொத்துகளைக் காண்க", route: "Search" },
   },
   {
     keywords: ["பதிவு செய்வது", "விற்ப", "சேர்க்க", "சொத்து பதிவு"],
@@ -234,7 +241,7 @@ const KB_TA: KbItem[] = [
   },
   {
     keywords: ["தேட", "சொத்து", "வடிகட்டி", "வீடு", "வாடகை", "வாங்க", "சென்னை", "அண்ணா நகர்", "வேளச்சேரி", "omr"],
-    reply: "Restamp மூலம் சென்னையில் உள்ள சரிபார்க்கப்பட்ட வீடுகள், அடுக்குமாடி குடியிருப்புகள் மற்றும் வீட்டுமனைகளை 0% தரகில் தேடலாம். வாங்க, வாடகைக்கு எடுக்க அல்லது குத்தகைக்கு பெற வடிகட்டிகளைப் பயன்படுத்தலாம்.",
+    reply: "Restamp மூலம் இந்தியா முழுவதும் உள்ள சரிபார்க்கப்பட்ட வீடுகள், அடுக்குமாடி குடியிருப்புகள் மற்றும் வீட்டுமனைகளை 0% தளக் கமிஷனில் தேடலாம். ஒவ்வொரு சொத்திலும் Owner அல்லது Mediator அடையாளம் தெளிவாகக் காட்டப்படும்.",
     action: { label: "சொத்துகளைக் காண்க", route: "Search" },
   },
 ];
@@ -265,7 +272,7 @@ export function getLocalReply(question: string, role: RevaRole, lang: RevaLang):
     return { text: "I can help you list properties, choose an owner plan, review buyer leads, or track scheduled site visits. What would you like to do?", action: { label: "Owner Dashboard", route: "OwnerDashboard" }, demo: true };
   if (role === "Dealer")
     return { text: "I can assist you with dealer locality packages, buyer leads and the dealer dashboard. How can I help your real estate business today?", action: { label: "Dealer Plans", route: "DealerPlans" }, demo: true };
-  return { text: "I'm Reva AI, your Restamp property assistant. I can help you search properties in Chennai, understand 0% brokerage, schedule site visits, or post a property. Ask me anything!", action: { label: "Explore Chennai Homes", route: "Search" }, demo: true };
+  return { text: "I'm Reva AI, your Restamp property assistant. I can help you search properties across India, understand Owner vs Mediator listings and 0% platform commission, schedule site visits, or post a property. Ask me anything!", action: { label: "Explore Homes", route: "Search" }, demo: true };
 }
 
 /**

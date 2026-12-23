@@ -437,9 +437,9 @@ test('Owner Profile, Header dropdown, and Owner Payment match exact Phase 2-5 sp
   const favRes = await page.request.get('/favicon.ico');
   expect(favRes.status()).toBe(200);
 
-  // Owner top nav links are visible on other <Header /> routes (e.g. /owner/payment, /sell, /contact),
+  // Owner top nav links are visible on other <Header /> routes (e.g. /owner/payment, /contact),
   // and Owner Studio routes (/owner/dashboard/*) keep their own layout unchanged.
-  for (const headerRoute of ['/owner/payment', '/sell', '/contact']) {
+  for (const headerRoute of ['/owner/payment', '/contact']) {
     await page.goto(headerRoute);
     await expect(page.locator('header').getByTestId('owner-header-link')).toHaveCount(6);
   }
@@ -459,10 +459,15 @@ test('Owner Profile, Header dropdown, and Owner Payment match exact Phase 2-5 sp
   await page.goto('/profile');
   await expect(page.getByTestId('workspace-role')).toHaveText('Owner');
   await expect(page.locator('header').getByTestId('owner-header-link')).toHaveCount(0);
-  await expect(page.locator('header a[href="/owner/dashboard"]').first()).toBeVisible();
-  await expect(page.getByTestId('header-list-property-btn')).toBeVisible();
+  // Logo always links to public homepage (/); Owner top-right shows Find a Property; Owner Dashboard link is inside the account menu.
+  await expect(page.locator('header a.header-logo')).toHaveAttribute('href', '/');
+  await expect(page.getByTestId('header-find-property-btn')).toBeVisible();
+  await expect(page.getByTestId('header-list-property-btn')).toHaveCount(0);
   await expect(page.locator('header').getByRole('button', { name: /^Notifications/ })).toBeVisible();
   await expect(page.locator('header').getByRole('button', { name: 'User Account' })).toBeVisible();
+  await page.locator('header').getByRole('button', { name: 'User Account' }).click();
+  await expect(page.locator('[data-testid="user-dropdown-links"] a[href="/owner/dashboard"]')).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.locator('header').getByRole('button', { name: 'Open navigation' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Owner Plan' })).toHaveCount(0);
   const ownerSidebar = (await page.locator('main aside a, main aside button').allTextContents())
@@ -528,6 +533,7 @@ test('Add Property replicates exact 7 mobile steps, validations, RERA, location 
   await page.getByTestId('property-type-Apartment').click();
   await expect(page.getByTestId('bhk-2 BHK')).toBeVisible();
 
+  await page.getByTestId('posted-as-owner').click();
   await page.getByTestId('bhk-2 BHK').click();
   await page.getByTestId('contact-phone-input').fill('9840123456');
   await page.getByTestId('contact-email-input').fill('owner@example.com');
@@ -621,6 +627,7 @@ test('Add Property replicates exact 7 mobile steps, validations, RERA, location 
   // Verify exact backend payloads & sequence
   expect(state.createdPayloads).toHaveLength(1);
   const created = state.createdPayloads[0];
+  expect(created.posted_as).toBe('OWNER');
   expect(created.state).toBe('Maharashtra');
   expect(created.district).toBe('Mumbai Suburban');
   expect(created.latitude).toBe(19.1364);
@@ -725,6 +732,7 @@ test('Add Property Save Draft saves to backend and Resume Draft restores progres
   await loginAsOwner(page);
 
   await page.goto('/owner/dashboard/add-property');
+  await page.getByTestId('posted-as-mediator').click();
   await page.getByTestId('looking-to-Resale').click();
   await page.getByTestId('property-type-Apartment').click();
   await page.getByTestId('bhk-3 BHK').click();
@@ -736,6 +744,7 @@ test('Add Property Save Draft saves to backend and Resume Draft restores progres
   await page.getByTestId('save-draft-btn').click();
   await expect(page.getByTestId('save-draft-btn')).toContainText('Saved');
   expect(state.savedDrafts).toHaveLength(1);
+  expect((state.savedDrafts[0] as { form_data?: { postedAs?: string } }).form_data?.postedAs).toBe('MEDIATOR');
 
   await page.reload();
   await expect(page.getByTestId('resume-draft-banner')).toBeVisible();
@@ -753,6 +762,7 @@ test('District autocomplete renders backend district names, filters by state, se
   await expect(page.getByTestId('post-property-wizard')).toBeVisible();
 
   // Step 1 minimum to reach Location
+  await page.getByTestId('posted-as-owner').click();
   await page.getByTestId('property-type-Apartment').click();
   await page.getByTestId('bhk-2 BHK').click();
   await page.getByTestId('contact-phone-input').fill('9840123456');

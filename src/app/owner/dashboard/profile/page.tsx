@@ -7,6 +7,7 @@ import { apiPatch, errorMessage } from '@/lib/api/client';
 import { getSession, isPlaceholderName, updateSession } from '@/lib/api/session';
 import { toast } from '@/lib/notify';
 import { useBackendOwnerSubscription } from '@/lib/ownerPlan';
+import { OWNER_ADD_PROPERTY_HREF } from '@/lib/listPropertyNav';
 import { card, shortDate } from '../ui';
 import {
   User,
@@ -25,7 +26,6 @@ import {
 const roleOptions: { value: Profile['role']; label: string }[] = [
   { value: 'owner', label: 'Owner' },
   { value: 'buyer', label: 'Buyer' },
-  { value: 'dealer', label: 'Dealer' },
 ];
 
 export default function OwnerProfilePage() {
@@ -124,7 +124,7 @@ export default function OwnerProfilePage() {
             </Link>
 
             <Link
-              href="/owner/dashboard/add-property"
+              href={OWNER_ADD_PROPERTY_HREF}
               className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#087ed9] transition"
             >
               <span className="flex items-center gap-2.5">
@@ -275,8 +275,8 @@ export default function OwnerProfilePage() {
                   <p className="text-sm font-bold text-slate-900 mt-0.5">{sub.listingLimit} Properties</p>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[10px] text-slate-400 font-semibold uppercase">Brokerage</p>
-                  <p className="text-sm font-bold text-emerald-600 mt-0.5">0% Zero Commission</p>
+                  <p className="text-[10px] text-slate-400 font-semibold uppercase">Platform Fee</p>
+                  <p className="text-sm font-bold text-emerald-600 mt-0.5">0% Restamp Commission</p>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-3 col-span-2 sm:col-span-1">
                   <p className="text-[10px] text-slate-400 font-semibold uppercase">Verified Badge</p>

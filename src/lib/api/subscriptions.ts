@@ -62,6 +62,13 @@ export const listPublicPlans = async (role: BackendRole) =>
 
 export const getMySubscriptions = () => apiGet<MySubscriptions>('/subscriptions/me');
 
+/** Server-authoritative free-plan activation (BUYER or OWNER). Never starts a payment gateway. */
+export const activateFreePlan = (role: 'BUYER' | 'OWNER', planCode?: string) =>
+  apiPost<MySubscription & { already_active?: boolean }>('/subscriptions/free/activate', {
+    role,
+    ...(planCode ? { plan_code: planCode } : {}),
+  });
+
 export const bypassActivate = async (_role: BackendRole, _planCode: string): Promise<MySubscription & { already_active: boolean }> => {
   throw new Error('Payment bypass has been permanently removed. Pay via CCAvenue checkout.');
 };
@@ -102,7 +109,7 @@ export type PaymentVerifyOut = {
   review_reason?: string | null;
 };
 
-/** GET /payments/history: the caller's own payment records, newest first (every role). */
+/** GET /payments/history: the caller's own payment records, newest first. */
 export type PaymentHistoryItem = {
   payment_id: number;
   provider: string;
@@ -111,29 +118,72 @@ export type PaymentHistoryItem = {
   currency: string;
   plan_code: string | null;
   plan_name: string | null;
+  plan_role?: BackendRole | null;
+  paid?: boolean;
+  invoice_id?: number | null;
+  invoice_number?: string | null;
   provider_payment_id: string | null;
   provider_order_id: string | null;
   created_at: string | null;
   paid_at: string | null;
 };
 
-export const getPaymentHistory = async () =>
-  (await apiGet<{ items: PaymentHistoryItem[] }>('/payments/history')).items;
+export const getPaymentHistory = async (role?: BackendRole) =>
+  (
+    await apiGet<{ items: PaymentHistoryItem[] }>(
+      '/payments/history',
+      role ? { role } : undefined,
+    )
+  ).items;
 
-/** GET /payments/{id}/invoice: SUCCESS payments only (409 otherwise, 404 for others' payments). */
+/** GET /payments/{id}/invoice: SUCCESS payments only (409 otherwise, 404 for others' or cross-role payments). */
 export type PaymentInvoice = {
+  id?: number | null;
   invoice_number: string;
   issued_at: string;
-  seller: { name: string; support?: string | null };
+  plan_role?: BackendRole | string | null;
+  seller: {
+    name: string;
+    legal_name?: string | null;
+    address?: string | null;
+    phone?: string | null;
+    gstin?: string | null;
+    support?: string | null;
+  };
   buyer: { user_id: number; name?: string | null; email?: string | null };
   plan: { code?: string | null; name?: string | null; description?: string | null };
   payment: { provider: string; provider_payment_id?: string | null; provider_order_id?: string | null; paid_at?: string | null };
   amount_paise: number;
+  taxable_paise?: number | null;
+  cgst_rate?: number | null;
+  sgst_rate?: number | null;
+  cgst_paise?: number | null;
+  sgst_paise?: number | null;
+  is_gst_invoice?: boolean | null;
+  document_title?: string | null;
+  template_version?: number | null;
+  template_snapshot?: Record<string, unknown> | null;
+  subscription_period_start?: string | null;
+  subscription_period_end?: string | null;
   currency: string;
   note: string;
 };
 
-export const getPaymentInvoice = (paymentId: number) => apiGet<PaymentInvoice>(`/payments/${paymentId}/invoice`);
+export const getPaymentInvoice = (paymentId: number, role?: BackendRole) =>
+  apiGet<PaymentInvoice>(`/payments/${paymentId}/invoice`, role ? { role } : undefined);
+
+export const downloadPaymentInvoicePdf = async (
+  paymentId: number,
+  role?: BackendRole,
+  fallbackFilename?: string,
+) => {
+  const qs = role ? `?role=${encodeURIComponent(role)}` : '';
+  const { apiDownloadBlob } = await import('./client');
+  return apiDownloadBlob(
+    `/payments/${paymentId}/invoice/download${qs}`,
+    fallbackFilename || `invoice-${paymentId}.pdf`,
+  );
+};
 
 /** 409 from POST /subscriptions/bypass or /payments/checkout: an active Owner plan still has posting credits. */
 export const OWNER_PLAN_ACTIVE_WITH_CREDITS = 'OWNER_PLAN_ACTIVE_WITH_CREDITS';

@@ -8,189 +8,54 @@ import {
   RotateCcw,
   SlidersHorizontal,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   X,
   CheckCircle2,
   Home,
   Building2,
   MapPin,
   Briefcase,
+  Loader2,
+  Sparkles,
 } from 'lucide-react';
-import { searchListings, type ListingSearch } from '@/lib/api/buyer';
+import { getSearchSuggestions, searchListings, type SearchSuggestionItem } from '@/lib/api/buyer';
+import { leaseSafePriceDisplay } from '@/lib/leasePricing';
 import { errorMessage } from '@/lib/api/client';
 import { cardToProperty } from '@/lib/api/mappers';
 import { getBuyerBhkRequest, parseBuyerBhkQuery, setBuyerBhkQuery } from '@/lib/buyerListingBhk';
-import { BUYER_LISTING_PURPOSES, parseBuyerListingPurpose, type BuyerListingPurpose } from '@/lib/buyerListingPurpose';
+import { BUYER_LISTING_PURPOSES, type BuyerListingPurpose } from '@/lib/buyerListingPurpose';
+import {
+  budgetBoundsRupees,
+  buildListingSearchFromUi,
+  parseUrlSearchState,
+  SEARCH_PAGE_SIZE,
+  type SearchSortValue,
+} from '@/lib/buyerSearchUrl';
+import {
+  normalizePropertyTypeUi,
+  SEARCH_PROPERTY_TYPE_OPTIONS,
+  STANDARD_PROPERTY_TYPES,
+} from '@/lib/propertyTypes';
 import { submitEnquiry } from '@/lib/buyerEnquiry';
 import { toast } from '@/lib/notify';
 import { ScrollReveal } from '@/components/common/ScrollReveal';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import PropertyCard from '@/components/property/PropertyCard';
+import StateDistrictFilter from '@/components/property/StateDistrictFilter';
 import FullFiltersModal, {
   initialFilterValues,
   countActiveFilters,
   filterPropertiesWithValues,
-  useChennaiLocalityOptions,
+  type FilterValues,
 } from '@/components/property/FullFiltersModal';
 import type { Property } from '@/data/properties';
 
-const DEAL_BY_PURPOSE: Record<string, ListingSearch['deal']> = { Buy: 'BUY', Resale: 'RESALE', Rent: 'RENT', Lease: 'LEASE' };
 const { bhk: _initialBhk, ...initialListingFilters } = initialFilterValues;
 type LocalListingFilters = typeof initialListingFilters;
 
-const propertyTypes = [
-  'All property types',
-  'Home',
-  'Apartments',
-  'Villas',
-  'Plots',
-  'Land',
-  'Commercial',
-];
-
-const BACKEND_TYPE_BY_UI: Record<string, ListingSearch['property_type']> = {
-  Home: 'HOME_VILLA',
-  Apartments: 'APARTMENT',
-  Villas: 'VILLA',
-  Plots: 'PLOT',
-  Land: 'AGRICULTURAL_LAND',
-  Commercial: 'COMMERCIAL',
-};
-
-const BACKEND_STATUS_BY_BADGE: Record<string, ListingSearch['construction_status']> = {
-  'Ready to Move': 'READY_TO_MOVE',
-  'Under Construction': 'UNDER_CONSTRUCTION',
-  'New Launch': 'NEW_LAUNCH',
-};
-
-const BACKEND_FURNISHING_BY_UI: Record<string, ListingSearch['furnishing']> = {
-  'Fully Furnished': 'FURNISHED',
-  'Semi-Furnished': 'SEMI_FURNISHED',
-  Unfurnished: 'UNFURNISHED',
-};
-
-function normalizeTypeParam(raw: string | null): string {
-  const v = (raw || '').trim().toLowerCase();
-  if (!v || v === 'all property types') return 'All property types';
-  if (v === 'apartment' || v === 'apartments') return 'Apartments';
-  if (v === 'villa' || v === 'villas') return 'Villas';
-  if (v === 'house' || v === 'home' || v === 'home_villa' || v === 'all residential') return 'Home';
-  if (v === 'plot' || v === 'plots') return 'Plots';
-  if (v === 'land' || v === 'agricultural_land') return 'Land';
-  if (v === 'commercial') return 'Commercial';
-  return 'All property types';
-}
-
-function normalizeStatusParam(raw: string | null): string[] {
-  const v = (raw || '').trim().toLowerCase();
-  if (!v) return [];
-  if (v === 'ready' || v === 'ready_to_move' || v === 'ready to move') return ['Ready to Move'];
-  if (v === 'ongoing' || v === 'under_construction' || v === 'under construction') return ['Under Construction'];
-  if (v === 'new' || v === 'new_launch' || v === 'new launch') return ['New Launch'];
-  return [];
-}
-
-function normalizeFurnishingParam(raw: string | null): string[] {
-  const v = (raw || '').trim().toLowerCase();
-  if (!v) return [];
-  if (v === 'furnished' || v === 'full' || v === 'fully furnished') return ['Fully Furnished'];
-  if (v === 'semi_furnished' || v === 'semi-furnished' || v === 'semi') return ['Semi-Furnished'];
-  if (v === 'unfurnished') return ['Unfurnished'];
-  return [];
-}
-
-function matchBudgetPreset(purpose: BuyerListingPurpose, minPrice?: number, maxPrice?: number): string {
-  if (minPrice === undefined && maxPrice === undefined) return 'any';
-  if (purpose === 'Lease') {
-    // Lease amounts are one-time totals, not monthly rent.
-    if (minPrice === undefined && maxPrice === 500000) return 'lease-under-5l';
-    if (minPrice === 500000 && maxPrice === 1000000) return 'lease-5l-10l';
-    if (minPrice === 1000000 && maxPrice === 2500000) return 'lease-10l-25l';
-    if (minPrice === 2500000 && maxPrice === undefined) return 'lease-above-25l';
-  } else if (purpose === 'Rent') {
-    if (minPrice === undefined && maxPrice === 25000) return 'under-25k';
-    if (minPrice === 25000 && maxPrice === 50000) return '25k-50k';
-    if (minPrice === 50000 && maxPrice === 100000) return '50k-1l';
-    if (minPrice === 100000 && maxPrice === undefined) return 'above-1l';
-    if (minPrice === undefined && maxPrice === 30000) return 'under-30k';
-    if (minPrice === 30000 && maxPrice === 60000) return '30k-60k';
-    if (minPrice === 60000 && maxPrice === 150000) return '60k-1.5l';
-    if (minPrice === 150000 && maxPrice === undefined) return 'above-1.5l';
-  } else {
-    if (minPrice === undefined && maxPrice === 3000000) return 'under-30l';
-    if (minPrice === 3000000 && maxPrice === 5000000) return '30l-50l';
-    if (minPrice === 5000000 && maxPrice === 15000000) return '50l-1.5cr';
-    if (minPrice === 15000000 && maxPrice === undefined) return 'above-1.5cr';
-    if (minPrice === undefined && maxPrice === 5000000) return 'under-50l';
-    if (minPrice === 5000000 && maxPrice === 10000000) return '50l-1cr';
-    if (minPrice === 10000000 && maxPrice === 20000000) return '1cr-2cr';
-    if (minPrice === 20000000 && maxPrice === undefined) return 'above-2cr';
-    if (minPrice === undefined && maxPrice === 7500000) return 'under-75l';
-    if (minPrice === 7500000 && maxPrice === 12500000) return '75l-1.25cr';
-    if (minPrice === 12500000 && maxPrice === 20000000) return '1.25cr-2cr';
-    if (minPrice === 20000000 && maxPrice === 50000000) return '2cr-5cr';
-    if (minPrice === 50000000 && maxPrice === undefined) return 'above-5cr';
-  }
-  return 'any';
-}
-
-function budgetBoundsRupees(budget: string, customMin?: number, customMax?: number): { min?: number; max?: number } {
-  if (customMin !== undefined || customMax !== undefined) {
-    return { min: customMin, max: customMax };
-  }
-  const map: Record<string, { min?: number; max?: number }> = {
-    'under-30l': { max: 3000000 },
-    '30l-50l': { min: 3000000, max: 5000000 },
-    '50l-1.5cr': { min: 5000000, max: 15000000 },
-    'above-1.5cr': { min: 15000000 },
-    'under-50l': { max: 5000000 },
-    '50l-1cr': { min: 5000000, max: 10000000 },
-    '1cr-2cr': { min: 10000000, max: 20000000 },
-    'above-2cr': { min: 20000000 },
-    'under-75l': { max: 7500000 },
-    '75l-1.25cr': { min: 7500000, max: 12500000 },
-    '1.25cr-2cr': { min: 12500000, max: 20000000 },
-    '2cr-5cr': { min: 20000000, max: 50000000 },
-    'above-5cr': { min: 50000000 },
-    'under-25k': { max: 25000 },
-    '25k-50k': { min: 25000, max: 50000 },
-    '50k-1l': { min: 50000, max: 100000 },
-    'above-1l': { min: 100000 },
-    'under-30k': { max: 30000 },
-    '30k-60k': { min: 30000, max: 60000 },
-    '60k-1.5l': { min: 60000, max: 150000 },
-    'above-1.5l': { min: 150000 },
-    'lease-under-5l': { max: 500000 },
-    'lease-5l-10l': { min: 500000, max: 1000000 },
-    'lease-10l-25l': { min: 1000000, max: 2500000 },
-    'lease-above-25l': { min: 2500000 },
-  };
-  return map[budget] || {};
-}
-
-function parseUrlFilters(sp: { get: (key: string) => string | null }): LocalListingFilters {
-  const purpose = parseBuyerListingPurpose(sp.get('purpose'));
-  const rawLoc = sp.get('locality') || sp.get('city') || 'All Chennai';
-  const locality = rawLoc && rawLoc !== 'All cities' && rawLoc !== 'Chennai' ? rawLoc : 'All Chennai';
-  const rawMin = sp.get('minPrice');
-  const rawMax = sp.get('maxPrice');
-  const minPrice = rawMin && Number.isFinite(Number(rawMin)) ? Number(rawMin) : undefined;
-  const maxPrice = rawMax && Number.isFinite(Number(rawMax)) ? Number(rawMax) : undefined;
-  const preset = matchBudgetPreset(purpose, minPrice, maxPrice);
-
-  return {
-    ...initialListingFilters,
-    purpose,
-    city: 'Chennai',
-    locality,
-    propertyType: normalizeTypeParam(sp.get('type')),
-    budget: preset,
-    customMinPrice: preset === 'any' ? minPrice : undefined,
-    customMaxPrice: preset === 'any' ? maxPrice : undefined,
-    furnishing: normalizeFurnishingParam(sp.get('furnished')),
-    badges: normalizeStatusParam(sp.get('status')),
-  };
-}
+const RECENT_KEY = 'restamp_recent_searches';
 
 const buyBudgetOptions = [
   { label: 'Any budget', value: 'any' },
@@ -233,12 +98,37 @@ const leaseBudgetOptions = [
   { label: 'Above ₹25 Lac', value: 'lease-above-25l' },
 ];
 
-const sortOptions = [
+const sortOptions: { label: string; value: SearchSortValue }[] = [
   { label: 'Recommended', value: 'recommended' },
   { label: 'Price: Low to High', value: 'price-asc' },
   { label: 'Price: High to Low', value: 'price-desc' },
   { label: 'Newest First', value: 'newest' },
 ];
+
+const DEAL_BY_PURPOSE: Record<BuyerListingPurpose, 'BUY' | 'RESALE' | 'RENT' | 'LEASE'> = {
+  Buy: 'BUY',
+  Resale: 'RESALE',
+  Rent: 'RENT',
+  Lease: 'LEASE',
+};
+
+function parseUrlFilters(sp: { get: (key: string) => string | null }): LocalListingFilters {
+  const parsed = parseUrlSearchState(sp);
+  return {
+    ...initialListingFilters,
+    purpose: parsed.purpose,
+    state: parsed.state,
+    district: parsed.district,
+    city: parsed.city,
+    locality: parsed.locality,
+    propertyType: parsed.propertyType,
+    budget: parsed.budget,
+    customMinPrice: parsed.customMinPrice,
+    customMaxPrice: parsed.customMaxPrice,
+    furnishing: parsed.furnishing,
+    badges: parsed.badges,
+  };
+}
 
 export default function BuyerSearchPage() {
   const mainRef = useRef<HTMLElement>(null);
@@ -251,33 +141,41 @@ export default function BuyerSearchPage() {
   const filtersQueryKey = filtersQuery.toString();
   const bhk = useMemo(() => parseBuyerBhkQuery(rawBhk), [rawBhk]);
 
+  const initialParsed = useMemo(() => parseUrlSearchState(searchParams), [searchParams]);
   const initialQuery = searchParams.get('q') || '';
-  const [localFilters, setFilterValues] = useState(() => parseUrlFilters(searchParams));
-  const filterValues = useMemo(() => ({ ...localFilters, bhk }), [localFilters, bhk]);
+  const [localFilters, setFilterValues] = useState<LocalListingFilters>(() =>
+    parseUrlFilters(searchParams),
+  );
+  const filterValues = useMemo<FilterValues>(() => ({ ...localFilters, bhk }), [localFilters, bhk]);
 
-  // Backend properties state
   const [backendProperties, setBackendProperties] = useState<Property[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [currentPage, setCurrentPage] = useState<number>(initialParsed.page);
   const [isLoadingProperties, setIsLoadingProperties] = useState(true);
   const [isSendingEnquiry, setIsSendingEnquiry] = useState(false);
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [selectedSort, setSelectedSort] = useState('recommended');
+  const [selectedSort, setSelectedSort] = useState<SearchSortValue>(initialParsed.sort);
 
   const selectedPurpose = filterValues.purpose;
-  const selectedLocality = filterValues.locality || 'All Chennai';
-  const localityOptions = useChennaiLocalityOptions(filterValues.locality);
-  const selectedType = filterValues.propertyType;
-  const selectedBhk = filterValues.bhk.length === 1 ? filterValues.bhk[0] : (filterValues.bhk.length > 1 ? 'multi' : 'any');
-  const selectedBudget = filterValues.budget;
+  const selectedBhk =
+    filterValues.bhk.length === 1
+      ? filterValues.bhk[0]
+      : filterValues.bhk.length > 1
+        ? 'multi'
+        : 'any';
 
   // Contact Modal State
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [contactSubmitted, setContactSubmitted] = useState(false);
   const [formData, setFormData] = useState({ name: '', phone: '', email: '', message: '' });
 
-  // Search Experience Suggestion Dropdown State
+  // Autocomplete State
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [suggestions, setSuggestions] = useState<SearchSuggestionItem[]>([]);
+  const [suggLoading, setSuggLoading] = useState(false);
+  const [activeSuggIdx, setActiveSuggIdx] = useState(-1);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -285,23 +183,29 @@ export default function BuyerSearchPage() {
     Array<{ id: number; title: string; subtitle: string; category?: string; query: string; icon: string }>
   >([]);
 
-  // Click outside and Escape key listener
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(RECENT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setRecentSearches(parsed.slice(0, 5));
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        searchContainerRef.current &&
-        !searchContainerRef.current.contains(event.target as Node)
-      ) {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
         setIsSearchFocused(false);
       }
     };
-
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsSearchFocused(false);
       }
     };
-
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
@@ -310,11 +214,14 @@ export default function BuyerSearchPage() {
     };
   }, []);
 
-  // A BHK-only history change must keep the filters applied locally.
+  // Sync local state when URL changes
   useEffect(() => {
     const params = new URLSearchParams(filtersQueryKey);
+    const parsed = parseUrlSearchState(params);
     setSearchQuery(params.get('q') || '');
     setFilterValues(parseUrlFilters(params));
+    setSelectedSort(parsed.sort);
+    setCurrentPage(parsed.page);
   }, [filtersQueryKey]);
 
   useEffect(() => {
@@ -326,181 +233,337 @@ export default function BuyerSearchPage() {
     window.history.replaceState(null, '', url);
   }, [rawBhk, bhk]);
 
-  // Listings come only from the backend (GET /buyer/listings, public, verified + available only).
-  const backendLocality =
-    filterValues.locality && filterValues.locality !== 'All Chennai' && filterValues.locality !== 'All localities'
-      ? filterValues.locality
-      : undefined;
-  const backendQuery = searchQuery.trim() || undefined;
-  const backendSort: ListingSearch['sort'] =
-    selectedSort === 'price-asc' ? 'price_asc' : selectedSort === 'price-desc' ? 'price_desc' : 'relevance';
-  const backendPropertyType = BACKEND_TYPE_BY_UI[filterValues.propertyType];
-  const backendBounds = budgetBoundsRupees(filterValues.budget, filterValues.customMinPrice, filterValues.customMaxPrice);
-  const backendMinPricePaise = backendBounds.min !== undefined ? Math.round(backendBounds.min * 100) : undefined;
-  const backendMaxPricePaise = backendBounds.max !== undefined ? Math.round(backendBounds.max * 100) : undefined;
+  // Live debounced autocomplete
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!isSearchFocused || trimmed.length < 2) {
+      setSuggestions([]);
+      setSuggLoading(false);
+      setActiveSuggIdx(-1);
+      return;
+    }
+    const controller = new AbortController();
+    setSuggLoading(true);
+    const timer = window.setTimeout(() => {
+      getSearchSuggestions(
+        {
+          q: trimmed,
+          deal: DEAL_BY_PURPOSE[selectedPurpose],
+          state: filterValues.state || undefined,
+          district: filterValues.district || undefined,
+          limit: 8,
+        },
+        controller.signal,
+      )
+        .then((res) => {
+          if (controller.signal.aborted) return;
+          setSuggestions(Array.isArray(res?.suggestions) ? res.suggestions : []);
+          setActiveSuggIdx(-1);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setSuggestions([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSuggLoading(false);
+        });
+    }, 280);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [searchQuery, isSearchFocused, selectedPurpose, filterValues.state, filterValues.district]);
+
+  const baseRoute = pathname?.startsWith('/rent')
+    ? '/rent'
+    : pathname?.startsWith('/resale')
+      ? '/resale'
+      : '/buy';
+
+  const syncStateToUrl = (
+    nextFilters: LocalListingFilters,
+    nextBhk: string[],
+    nextQuery: string,
+    nextSort: SearchSortValue,
+    nextPage = 1,
+  ) => {
+    const params = new URLSearchParams();
+    if (nextFilters.purpose === 'Lease') {
+      params.set('purpose', 'Lease');
+    } else if (baseRoute === '/buy' && nextFilters.purpose !== 'Buy') {
+      params.set('purpose', nextFilters.purpose);
+    }
+    if (nextQuery.trim()) params.set('q', nextQuery.trim());
+    if (nextFilters.state.trim()) params.set('state', nextFilters.state.trim());
+    if (nextFilters.district.trim()) params.set('district', nextFilters.district.trim());
+    if (nextFilters.city?.trim()) params.set('city', nextFilters.city.trim());
+    if (nextFilters.locality.trim()) params.set('locality', nextFilters.locality.trim());
+    if (nextFilters.propertyType && nextFilters.propertyType !== 'All property types') {
+      params.set('type', nextFilters.propertyType);
+    }
+    if (nextBhk.length > 0) {
+      setBuyerBhkQuery(params, nextBhk);
+    }
+    const bounds = budgetBoundsRupees(
+      nextFilters.budget,
+      nextFilters.customMinPrice,
+      nextFilters.customMaxPrice,
+    );
+    if (bounds.min !== undefined) params.set('minPrice', String(bounds.min));
+    if (bounds.max !== undefined) params.set('maxPrice', String(bounds.max));
+    if (nextFilters.furnishing.length === 1) {
+      const f = nextFilters.furnishing[0];
+      params.set(
+        'furnished',
+        f === 'Fully Furnished' ? 'furnished' : f === 'Semi-Furnished' ? 'semi_furnished' : 'unfurnished',
+      );
+    }
+    if (nextFilters.badges.length === 1) {
+      const b = nextFilters.badges[0];
+      params.set(
+        'status',
+        b === 'Ready to Move'
+          ? 'ready_to_move'
+          : b === 'Under Construction'
+            ? 'under_construction'
+            : 'new_launch',
+      );
+    }
+    if (nextSort !== 'recommended') params.set('sort', nextSort);
+    if (nextPage > 1) params.set('page', String(nextPage));
+
+    const targetPath =
+      nextFilters.purpose === 'Rent'
+        ? '/rent'
+        : nextFilters.purpose === 'Resale'
+          ? '/resale'
+          : '/buy';
+    const qs = params.toString();
+    router.replace(qs ? `${targetPath}?${qs}` : targetPath, { scroll: false });
+  };
+
+  // Listings query from shared backend endpoint
   const { bedrooms: backendBedrooms, bedrooms_min: backendBedroomsMin } = getBuyerBhkRequest(bhk);
-  const backendConstructionStatus =
-    filterValues.badges.length === 1 ? BACKEND_STATUS_BY_BADGE[filterValues.badges[0]] : undefined;
-  const backendFurnishing =
-    filterValues.furnishing.length === 1 ? BACKEND_FURNISHING_BY_UI[filterValues.furnishing[0]] : undefined;
+  const backendSearchParams = useMemo(
+    () =>
+      buildListingSearchFromUi({
+        purpose: selectedPurpose,
+        propertyType: filterValues.propertyType,
+        state: filterValues.state,
+        district: filterValues.district,
+        city: filterValues.city,
+        locality: filterValues.locality,
+        query: searchQuery,
+        bedrooms: backendBedrooms,
+        bedroomsMin: backendBedroomsMin,
+        budget: filterValues.budget,
+        customMinPrice: filterValues.customMinPrice,
+        customMaxPrice: filterValues.customMaxPrice,
+        badges: filterValues.badges,
+        furnishing: filterValues.furnishing,
+        sort: selectedSort,
+      }),
+    [
+      selectedPurpose,
+      filterValues.propertyType,
+      filterValues.state,
+      filterValues.district,
+      filterValues.city,
+      filterValues.locality,
+      searchQuery,
+      backendBedrooms,
+      backendBedroomsMin,
+      filterValues.budget,
+      filterValues.customMinPrice,
+      filterValues.customMaxPrice,
+      filterValues.badges,
+      filterValues.furnishing,
+      selectedSort,
+    ],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
     setIsLoadingProperties(true);
-    searchListings(
-      {
-        deal: DEAL_BY_PURPOSE[selectedPurpose],
-        property_type: backendPropertyType,
-        locality: backendLocality,
-        q: backendQuery,
-        bedrooms: backendBedrooms,
-        bedrooms_min: backendBedroomsMin,
-        min_price_paise: backendMinPricePaise,
-        max_price_paise: backendMaxPricePaise,
-        construction_status: backendConstructionStatus,
-        furnishing: backendFurnishing,
-        sort: backendSort,
-      },
-      1,
-      100,
-      controller.signal,
-    )
+    searchListings(backendSearchParams, currentPage, SEARCH_PAGE_SIZE, controller.signal)
       .then((page) => {
         if (controller.signal.aborted) return;
         setBackendProperties(page.items.map(cardToProperty));
+        setTotalCount(typeof page.total === 'number' ? page.total : page.items.length);
         setIsLoadingProperties(false);
       })
       .catch((e) => {
         if (controller.signal.aborted) return;
         setBackendProperties([]);
+        setTotalCount(0);
         setIsLoadingProperties(false);
         toast.error(errorMessage(e, 'Could not load properties. Please try again.'));
       });
     return () => controller.abort();
-  }, [
-    selectedPurpose,
-    backendPropertyType,
-    backendLocality,
-    backendQuery,
-    backendBedrooms,
-    backendBedroomsMin,
-    backendMinPricePaise,
-    backendMaxPricePaise,
-    backendConstructionStatus,
-    backendFurnishing,
-    backendSort,
-  ]);
+  }, [backendSearchParams, currentPage]);
 
-  const baseRoute = pathname?.startsWith('/rent')
-    ? '/rent'
-    : pathname?.startsWith('/resale')
-    ? '/resale'
-    : '/buy';
-
-  // Submit search query
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = searchQuery.trim();
-    if (trimmed) {
-      setRecentSearches((prev) => {
-        const deduped = prev.filter((item) => item.query.toLowerCase() !== trimmed.toLowerCase());
-        return [
-          {
-            id: Date.now(),
-            title: trimmed,
-            subtitle: `${selectedPurpose} in ${selectedLocality === 'All Chennai' ? 'Chennai' : selectedLocality}`,
-            query: trimmed,
-            icon: 'map-pin',
-          },
-          ...deduped,
-        ].slice(0, 5);
-      });
-    }
-    const params = new URLSearchParams(searchParams.toString());
-    if (trimmed) {
-      params.set('q', trimmed);
-    } else {
-      params.delete('q');
-    }
-    const qs = params.toString();
-    router.replace(qs ? `${baseRoute}?${qs}` : baseRoute);
+  const recordRecent = (trimmed: string) => {
+    if (!trimmed) return;
+    setRecentSearches((prev) => {
+      const deduped = prev.filter((item) => item.query.toLowerCase() !== trimmed.toLowerCase());
+      const locLabel = filterValues.district || filterValues.state || 'India';
+      const next = [
+        {
+          id: Date.now(),
+          title: trimmed,
+          subtitle: `${selectedPurpose} · ${locLabel}`,
+          query: trimmed,
+          icon: 'map-pin',
+        },
+        ...deduped,
+      ].slice(0, 5);
+      try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
   };
 
-  // Filter helper setters
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSearchFocused && activeSuggIdx >= 0 && suggestions[activeSuggIdx]) {
+      handleSelectSuggestion(suggestions[activeSuggIdx]);
+      return;
+    }
+    const trimmed = searchQuery.trim();
+    if (trimmed) recordRecent(trimmed);
+    setIsSearchFocused(false);
+    setCurrentPage(1);
+    syncStateToUrl(localFilters, bhk, trimmed, selectedSort, 1);
+  };
+
+  const handleSelectSuggestion = (item: SearchSuggestionItem) => {
+    setIsSearchFocused(false);
+    if (item.kind === 'LISTING' && item.listing_id) {
+      router.push(`/properties/${item.listing_id}`);
+      return;
+    }
+    if (item.kind === 'PROPERTY_TYPE') {
+      const nextType = normalizePropertyTypeUi(item.property_type || item.label);
+      const nextFilters = { ...localFilters, propertyType: nextType };
+      setFilterValues(nextFilters);
+      setSearchQuery('');
+      setCurrentPage(1);
+      syncStateToUrl(nextFilters, bhk, '', selectedSort, 1);
+      return;
+    }
+    if (item.kind === 'LOCATION') {
+      const nextFilters: LocalListingFilters = {
+        ...localFilters,
+        state: item.state || localFilters.state,
+        district: item.district || '',
+        city: item.city || '',
+        locality: item.locality || '',
+      };
+      const nextQ = item.locality || item.city ? item.query : '';
+      setFilterValues(nextFilters);
+      setSearchQuery(nextQ);
+      setCurrentPage(1);
+      syncStateToUrl(nextFilters, bhk, nextQ, selectedSort, 1);
+      return;
+    }
+    const nextType = item.property_type
+      ? normalizePropertyTypeUi(item.property_type)
+      : localFilters.propertyType;
+    const nextFilters = { ...localFilters, propertyType: nextType };
+    setFilterValues(nextFilters);
+    setSearchQuery(item.query);
+    recordRecent(item.query);
+    setCurrentPage(1);
+    syncStateToUrl(nextFilters, bhk, item.query, selectedSort, 1);
+  };
+
   const updatePurpose = (purpose: BuyerListingPurpose) => {
-    setFilterValues((prev) => ({
-      ...prev,
+    const nextFilters: LocalListingFilters = {
+      ...localFilters,
       purpose,
       budget: 'any',
       customMinPrice: undefined,
       customMaxPrice: undefined,
-    }));
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete('minPrice');
-    params.delete('maxPrice');
-    if (purpose === 'Rent') {
-      params.delete('purpose');
-      const qs = params.toString();
-      router.replace(qs ? `/rent?${qs}` : '/rent');
-      return;
-    }
-    if (purpose === 'Resale') {
-      params.delete('purpose');
-      const qs = params.toString();
-      router.replace(qs ? `/resale?${qs}` : '/resale');
-      return;
-    }
-    if (purpose === 'Buy') {
-      params.delete('purpose');
-      const qs = params.toString();
-      router.replace(qs ? `/buy?${qs}` : '/buy');
-      return;
-    }
-    params.set('purpose', purpose);
-    router.replace(`/buy?${params.toString()}`);
+    };
+    setFilterValues(nextFilters);
+    setCurrentPage(1);
+    syncStateToUrl(nextFilters, bhk, searchQuery, selectedSort, 1);
   };
 
-  const updateLocality = (locality: string) => {
-    setFilterValues((prev) => ({ ...prev, locality, city: 'Chennai' }));
+  const updateStateFilter = (state: string) => {
+    const nextFilters: LocalListingFilters = {
+      ...localFilters,
+      state,
+      district: '',
+      city: '',
+      locality: '',
+    };
+    setFilterValues(nextFilters);
+    setCurrentPage(1);
+    syncStateToUrl(nextFilters, bhk, searchQuery, selectedSort, 1);
+  };
+
+  const updateDistrictFilter = (district: string) => {
+    const nextFilters: LocalListingFilters = {
+      ...localFilters,
+      district,
+    };
+    setFilterValues(nextFilters);
+    setCurrentPage(1);
+    syncStateToUrl(nextFilters, bhk, searchQuery, selectedSort, 1);
   };
 
   const updateType = (propertyType: string) => {
-    setFilterValues((prev) => ({ ...prev, propertyType }));
+    const nextFilters = { ...localFilters, propertyType };
+    setFilterValues(nextFilters);
+    setCurrentPage(1);
+    syncStateToUrl(nextFilters, bhk, searchQuery, selectedSort, 1);
   };
 
   const updateBhkQuery = (selections: string[]) => {
-    const url = new URL(window.location.href);
-    if ((url.searchParams.get('bhk') ?? '') === selections.join(',')) return;
-
-    setBuyerBhkQuery(url.searchParams, selections);
-    // Keep the current page and its other filter state while creating a Back entry.
-    window.history.pushState(null, '', url);
+    setCurrentPage(1);
+    syncStateToUrl(localFilters, selections, searchQuery, selectedSort, 1);
   };
 
   const updateBhk = (value: string) => updateBhkQuery(value === 'any' ? [] : [value]);
 
   const updateBudget = (budget: string) => {
-    setFilterValues((prev) => ({
-      ...prev,
+    const nextFilters: LocalListingFilters = {
+      ...localFilters,
       budget,
       customMinPrice: undefined,
       customMaxPrice: undefined,
-    }));
+    };
+    setFilterValues(nextFilters);
+    setCurrentPage(1);
+    syncStateToUrl(nextFilters, bhk, searchQuery, selectedSort, 1);
   };
 
-  // Reset all filters
+  const updateSort = (nextSort: SearchSortValue) => {
+    setSelectedSort(nextSort);
+    setCurrentPage(1);
+    syncStateToUrl(localFilters, bhk, searchQuery, nextSort, 1);
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    setCurrentPage(nextPage);
+    syncStateToUrl(localFilters, bhk, searchQuery, selectedSort, nextPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleReset = () => {
     setSearchQuery('');
     setSelectedSort('recommended');
-    setFilterValues({
+    setCurrentPage(1);
+    const nextFilters: LocalListingFilters = {
       ...initialListingFilters,
       purpose: filterValues.purpose,
-    });
-    if (baseRoute === '/rent' || baseRoute === '/resale' || filterValues.purpose === 'Buy') {
-      router.replace(baseRoute);
-    } else {
-      router.replace(`/buy?purpose=${filterValues.purpose}`);
-    }
+    };
+    setFilterValues(nextFilters);
+    syncStateToUrl(nextFilters, [], '', 'recommended', 1);
   };
 
   const removeSingleFilter = (type: string, value?: string) => {
@@ -508,50 +571,69 @@ export default function BuyerSearchPage() {
       updateBhkQuery(bhk.filter((selection) => selection !== value));
       return;
     }
-    setFilterValues((prev) => {
-      switch (type) {
-        case 'locality':
-        case 'city':
-          return { ...prev, locality: 'All Chennai', city: 'Chennai' };
-        case 'propertyType':
-          return { ...prev, propertyType: 'All property types' };
-        case 'budget':
-          return { ...prev, budget: 'any', customMinPrice: undefined, customMaxPrice: undefined };
-        case 'furnishing':
-          return { ...prev, furnishing: prev.furnishing.filter((f) => f !== value) };
-        case 'facing':
-          return { ...prev, facing: prev.facing.filter((fc) => fc !== value) };
-        case 'badge':
-          return { ...prev, badges: prev.badges.filter((b) => b !== value) };
-        case 'amenity':
-          return { ...prev, amenities: prev.amenities.filter((a) => a !== value) };
-        case 'verified':
-          return { ...prev, verifiedOnly: false };
-        default:
-          return prev;
-      }
-    });
+    let nextFilters = { ...localFilters };
+    switch (type) {
+      case 'state':
+        nextFilters = { ...nextFilters, state: '', district: '', city: '', locality: '' };
+        break;
+      case 'district':
+        nextFilters = { ...nextFilters, district: '' };
+        break;
+      case 'locality':
+      case 'city':
+        nextFilters = { ...nextFilters, locality: '', city: '' };
+        break;
+      case 'propertyType':
+        nextFilters = { ...nextFilters, propertyType: 'All property types' };
+        break;
+      case 'budget':
+        nextFilters = { ...nextFilters, budget: 'any', customMinPrice: undefined, customMaxPrice: undefined };
+        break;
+      case 'furnishing':
+        nextFilters = { ...nextFilters, furnishing: nextFilters.furnishing.filter((f) => f !== value) };
+        break;
+      case 'facing':
+        nextFilters = { ...nextFilters, facing: nextFilters.facing.filter((fc) => fc !== value) };
+        break;
+      case 'badge':
+        nextFilters = { ...nextFilters, badges: nextFilters.badges.filter((b) => b !== value) };
+        break;
+      case 'amenity':
+        nextFilters = { ...nextFilters, amenities: nextFilters.amenities.filter((a) => a !== value) };
+        break;
+      case 'verified':
+        nextFilters = { ...nextFilters, verifiedOnly: false };
+        break;
+      default:
+        break;
+    }
+    setFilterValues(nextFilters);
+    setCurrentPage(1);
+    syncStateToUrl(nextFilters, bhk, searchQuery, selectedSort, 1);
   };
 
   const activeFiltersCount = useMemo(() => countActiveFilters(filterValues), [filterValues]);
 
-  // Select Budget Options based on Purpose
   const activeBudgetOptions =
     filterValues.purpose === 'Lease'
       ? leaseBudgetOptions
       : filterValues.purpose === 'Rent'
-      ? rentBudgetOptions
-      : filterValues.purpose === 'Resale'
-      ? resaleBudgetOptions
-      : buyBudgetOptions;
+        ? rentBudgetOptions
+        : filterValues.purpose === 'Resale'
+          ? resaleBudgetOptions
+          : buyBudgetOptions;
 
-  // Filter properties with full filter values + search query + sort
   const filteredProperties = useMemo(() => {
-    // Text search and price sort were already applied by the backend.
     const list = filterPropertiesWithValues(backendProperties, filterValues);
-    // The backend has no "newest" sort; listing ids increase as listings are created.
     return selectedSort === 'newest' ? [...list].sort((a, b) => b.id - a.id) : list;
   }, [backendProperties, filterValues, selectedSort]);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / SEARCH_PAGE_SIZE));
+
+  const locationSummary =
+    [filterValues.locality, filterValues.district, filterValues.state]
+      .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
+      .join(', ') || 'All India';
 
   const handleContact = (property: Property) => {
     setSelectedProperty(property);
@@ -567,7 +649,6 @@ export default function BuyerSearchPage() {
   const handleEnquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProperty || isSendingEnquiry) return;
-    // POST /buyer/enquiries with the message the buyer wrote; success only after the backend accepts.
     setIsSendingEnquiry(true);
     const ok = await submitEnquiry(selectedProperty, formData.message);
     setIsSendingEnquiry(false);
@@ -581,24 +662,24 @@ export default function BuyerSearchPage() {
 
   const heroTitles: Record<BuyerListingPurpose, { eyebrow: string; title: string; subtitle: string }> = {
     Buy: {
-      eyebrow: 'PROPERTIES IN CHENNAI',
-      title: 'Find a place to call your own in Chennai',
-      subtitle: 'Explore new launches, beach villas and apartments listed on Restamp across Chennai.',
+      eyebrow: 'PROPERTIES ACROSS INDIA',
+      title: 'Find a place to call your own across India',
+      subtitle: 'Explore verified apartments, independent homes, villas, plots, and commercial spaces nationwide.',
     },
     Resale: {
-      eyebrow: 'FEATURED CHENNAI RESALE PROPERTIES',
-      title: 'Discover homes worth owning in Chennai',
-      subtitle: 'Browse ready-to-move resale homes listed across Chennai.',
+      eyebrow: 'FEATURED RESALE PROPERTIES',
+      title: 'Discover resale homes worth owning across India',
+      subtitle: 'Browse ready-to-move resale homes with clear Owner or Mediator classification.',
     },
     Rent: {
-      eyebrow: 'RENTAL HOMES IN CHENNAI',
-      title: 'Find your ideal rental home in Chennai',
-      subtitle: 'Furnished & semi-furnished residences in prime, well-connected Chennai neighborhoods.',
+      eyebrow: 'RENTAL HOMES ACROSS INDIA',
+      title: 'Find your ideal rental home anywhere in India',
+      subtitle: 'Furnished & semi-furnished residences in connected neighbourhoods across Indian cities.',
     },
     Lease: {
-      eyebrow: 'COMMERCIAL & LEASE SPACES IN CHENNAI',
-      title: 'Executive spaces & commercial leases in Chennai',
-      subtitle: 'Grade-A office suites, tech hubs and commercial spaces across Chennai for business growth.',
+      eyebrow: 'COMMERCIAL & LEASE SPACES',
+      title: 'Executive spaces & commercial leases across India',
+      subtitle: 'Grade-A office suites, shops, showrooms, and commercial spaces for business growth.',
     },
   };
 
@@ -611,22 +692,20 @@ export default function BuyerSearchPage() {
       <main ref={mainRef} data-local-scroll-reveal className="flex-1">
         <ScrollReveal scope={mainRef} />
         {/* Blue Search Hero Section */}
-        <section className={`relative bg-[#087ed9] text-white pt-6 pb-10 ${isSearchFocused ? "z-[45]" : ""}`}>
+        <section className={`relative bg-[#087ed9] text-white pt-6 pb-10 ${isSearchFocused ? 'z-[45]' : ''}`}>
           <div className="container-site">
-            {/* Breadcrumb */}
             <nav className="text-white/80 text-xs flex items-center gap-2 font-medium mb-3">
               <Link href="/" className="hover:text-white transition">
                 Home
               </Link>
               <span>/</span>
-              <span className="text-white/90">Chennai</span>
+              <span className="text-white/90">{locationSummary}</span>
               <span>/</span>
               <span className="text-white font-semibold">
                 {selectedPurpose} Properties
               </span>
             </nav>
 
-            {/* Purpose Tabs: Buy, Resale, Rent, Lease */}
             <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 mb-5">
               {BUYER_LISTING_PURPOSES.map((purpose) => {
                 const isActive = selectedPurpose === purpose;
@@ -647,7 +726,6 @@ export default function BuyerSearchPage() {
               })}
             </div>
 
-            {/* Title & Subtitle */}
             <p className="text-[11px] font-bold tracking-[0.2em] text-sky-200 uppercase">
               {currentHero.eyebrow}
             </p>
@@ -658,7 +736,7 @@ export default function BuyerSearchPage() {
               {currentHero.subtitle}
             </p>
 
-            {/* Search Bar & Action Buttons with Search Down Suggestion Dropdown */}
+            {/* Search Bar with Live Autocomplete */}
             <form
               onSubmit={handleSearchSubmit}
               className="mt-6 flex flex-col sm:flex-row gap-2.5 max-w-4xl relative z-40"
@@ -669,28 +747,41 @@ export default function BuyerSearchPage() {
                     size={18}
                     className="text-slate-400 absolute left-4 pointer-events-none"
                   />
-                  <label className="sr-only" htmlFor="listing-search">Search Chennai properties</label>
+                  <label className="sr-only" htmlFor="listing-search">Search properties across India</label>
                   <input
                     id="listing-search"
-                    autoComplete="off"
                     ref={searchInputRef}
                     type="text"
+                    autoComplete="off"
                     value={searchQuery}
                     onFocus={() => setIsSearchFocused(true)}
                     onChange={(e) => {
                       setSearchQuery(e.target.value);
                       setIsSearchFocused(true);
                     }}
-                    placeholder={`Search Chennai locality (e.g. Alwarpet, Velachery, ECR, Anna Nagar) or ${selectedPurpose.toLowerCase()} property...`}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowDown' && suggestions.length > 0) {
+                        e.preventDefault();
+                        setIsSearchFocused(true);
+                        setActiveSuggIdx((i) => Math.min(suggestions.length - 1, i + 1));
+                      } else if (e.key === 'ArrowUp' && suggestions.length > 0) {
+                        e.preventDefault();
+                        setActiveSuggIdx((i) => Math.max(-1, i - 1));
+                      } else if (e.key === 'Escape') {
+                        setIsSearchFocused(false);
+                        setActiveSuggIdx(-1);
+                      }
+                    }}
+                    placeholder={`Search 3 BHK Villa, Chennai, Tamil Nadu, Swimming Pool, PIN...`}
                     className="w-full pl-11 pr-10 py-3 rounded-xl text-sm text-slate-800 placeholder:text-slate-400 focus:outline-hidden"
                   />
 
-                  {/* Right Clear Icon */}
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => {
                         setSearchQuery('');
+                        setSuggestions([]);
                         searchInputRef.current?.focus();
                       }}
                       className="absolute right-3 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
@@ -701,28 +792,22 @@ export default function BuyerSearchPage() {
                   )}
                 </div>
 
-                {/* Search Down Suggestion Dropdown (matching reference UI) */}
                 {isSearchFocused && (
                   <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-slate-100 p-4 sm:p-5 z-50 text-slate-800 animate-in fade-in slide-in-from-top-2 duration-150">
-                    {/* SECTION 1: "I'm looking for" */}
                     <div className="mb-4">
                       <p className="text-xs font-semibold text-slate-400 mb-2">
                         I&apos;m looking for
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
-                        {['Home', 'Apartments', 'Villas', 'Plots', 'Commercial'].map((category) => {
-                          const isSelected = selectedType === category;
+                        {STANDARD_PROPERTY_TYPES.map((category) => {
+                          const isSelected = filterValues.propertyType === category;
                           return (
                             <button
                               key={category}
                               type="button"
-                              onClick={() => {
-                                if (isSelected) {
-                                  updateType('All property types');
-                                } else {
-                                  updateType(category);
-                                }
-                              }}
+                              onClick={() =>
+                                updateType(isSelected ? 'All property types' : category)
+                              }
                               className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
                                 isSelected
                                   ? 'bg-sky-50 text-[#087ed9] border border-sky-200 shadow-xs'
@@ -737,73 +822,92 @@ export default function BuyerSearchPage() {
                       </div>
                     </div>
 
-                    {/* SECTION 2: Dynamic Content */}
-                    {searchQuery.trim().length > 0 ? (
-                      /* Live Property & Locality Matches */
+                    {searchQuery.trim().length >= 2 ? (
                       <div>
                         <div className="flex items-center justify-between mb-2 pb-1 border-b border-slate-100">
                           <p className="text-xs font-semibold text-slate-400">
-                            Matching Properties
+                            Live Suggestions
                           </p>
-                          <span className="text-[11px] text-slate-400 font-medium">
-                            {filteredProperties.length} found
-                          </span>
+                          {suggLoading && <Loader2 size={14} className="animate-spin text-[#087ed9]" />}
                         </div>
 
-                        {filteredProperties.length > 0 ? (
-                          <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
-                            {filteredProperties.slice(0, 5).map((prop, idx) => (
-                              <div
-                                key={prop.id}
-                                onClick={() => {
-                                  router.push(`/properties/${prop.id}`);
-                                  setIsSearchFocused(false);
-                                }}
-                                className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition ${
-                                  idx === 0
-                                    ? 'bg-slate-50 border border-slate-100 hover:bg-slate-100/80'
-                                    : 'hover:bg-slate-50'
-                                }`}
-                              >
-                                <div className="flex items-center gap-3 min-w-0">
-                                  <img
-                                    src={prop.image}
-                                    alt={prop.name}
-                                    className="w-10 h-10 rounded-lg object-cover shrink-0 border border-slate-200"
-                                  />
-                                  <div className="min-w-0">
-                                    <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">
-                                      {prop.name}
-                                    </p>
-                                    <p className="text-[11px] text-slate-400 truncate">
-                                      {prop.locality ? `${prop.locality}, Chennai` : prop.city} · {prop.bhk || prop.propertyCategory}
-                                    </p>
+                        {suggestions.length > 0 ? (
+                          <div role="listbox" className="space-y-1 max-h-64 overflow-y-auto pr-1">
+                            {suggestions.map((item, idx) => {
+                              const active = idx === activeSuggIdx;
+                              return (
+                                <button
+                                  key={`${item.kind}-${item.label}-${idx}`}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={active}
+                                  onMouseEnter={() => setActiveSuggIdx(idx)}
+                                  onClick={() => handleSelectSuggestion(item)}
+                                  className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left transition cursor-pointer ${
+                                    active
+                                      ? 'bg-sky-50 border border-sky-100'
+                                      : 'hover:bg-slate-50'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    {item.cover_image_url ? (
+                                      <img
+                                        src={item.cover_image_url}
+                                        alt=""
+                                        className="w-10 h-10 rounded-lg object-cover shrink-0 border border-slate-200"
+                                      />
+                                    ) : (
+                                      <span className="w-8 h-8 rounded-lg bg-sky-50 text-[#087ed9] flex items-center justify-center shrink-0">
+                                        {item.kind === 'LOCATION' ? (
+                                          <MapPin size={15} />
+                                        ) : item.kind === 'PROPERTY_TYPE' ? (
+                                          <Building2 size={15} />
+                                        ) : (
+                                          <Sparkles size={15} />
+                                        )}
+                                      </span>
+                                    )}
+                                    <div className="min-w-0">
+                                      <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">
+                                        {item.label}
+                                      </p>
+                                      {item.subtitle && (
+                                        <p className="text-[11px] text-slate-400 truncate">
+                                          {item.subtitle}
+                                        </p>
+                                      )}
+                                    </div>
                                   </div>
-                                </div>
-
-                                <div className="flex items-center gap-2 shrink-0 ml-3">
-                                  <span className="text-xs font-bold text-[#087ed9] bg-sky-50 px-2 py-0.5 rounded-md">
-                                    {prop.price}
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
+                                  {item.price_display && (
+                                    <span className="text-xs font-bold text-[#087ed9] bg-sky-50 px-2 py-0.5 rounded-md shrink-0 ml-3">
+                                      {leaseSafePriceDisplay(item.price_display, filterValues.purpose)}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
                           </div>
-                        ) : (
+                        ) : !suggLoading ? (
                           <p className="text-xs text-slate-400 py-4 text-center">
-                            No properties matching &ldquo;{searchQuery}&rdquo;
+                            No instant suggestions. Press Search to search &ldquo;{searchQuery.trim()}&rdquo;.
                           </p>
-                        )}
+                        ) : null}
                       </div>
                     ) : (
-                      /* Recent Searches Section (exact design from reference screenshot) */
                       <div>
                         <div className="flex items-center justify-between mb-2 pb-1 border-b border-slate-100">
                           <p className="text-xs font-semibold text-slate-400">Recent</p>
                           {recentSearches.length > 0 && (
                             <button
                               type="button"
-                              onClick={() => setRecentSearches([])}
+                              onClick={() => {
+                                setRecentSearches([]);
+                                try {
+                                  localStorage.removeItem(RECENT_KEY);
+                                } catch {
+                                  /* ignore */
+                                }
+                              }}
                               className="text-xs text-slate-400 hover:text-slate-700 font-medium transition cursor-pointer"
                             >
                               Clear All
@@ -813,19 +917,16 @@ export default function BuyerSearchPage() {
 
                         {recentSearches.length > 0 ? (
                           <div className="space-y-1">
-                            {recentSearches.map((item, idx) => (
+                            {recentSearches.map((item) => (
                               <div
                                 key={item.id}
                                 onClick={() => {
                                   setSearchQuery(item.query);
-                                  if (item.category) updateType(item.category);
                                   setIsSearchFocused(false);
+                                  setCurrentPage(1);
+                                  syncStateToUrl(localFilters, bhk, item.query, selectedSort, 1);
                                 }}
-                                className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition ${
-                                  idx === 1
-                                    ? 'bg-slate-50 border border-slate-100'
-                                    : 'hover:bg-slate-50'
-                                }`}
+                                className="flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition hover:bg-slate-50"
                               >
                                 <div className="flex items-center gap-3 min-w-0">
                                   <span className="w-8 h-8 rounded-lg bg-sky-50 text-[#087ed9] flex items-center justify-center shrink-0">
@@ -843,20 +944,23 @@ export default function BuyerSearchPage() {
                                     </span>
                                   </div>
                                 </div>
-
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setRecentSearches(recentSearches.filter((s) => s.id !== item.id));
-                                    }}
-                                    className="text-slate-300 hover:text-slate-600 p-1 rounded-full transition cursor-pointer"
-                                    aria-label="Remove recent item"
-                                  >
-                                    <X size={13} />
-                                  </button>
-                                </div>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const next = recentSearches.filter((s) => s.id !== item.id);
+                                    setRecentSearches(next);
+                                    try {
+                                      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+                                    } catch {
+                                      /* ignore */
+                                    }
+                                  }}
+                                  className="text-slate-300 hover:text-slate-600 p-1 rounded-full transition cursor-pointer"
+                                  aria-label="Remove recent item"
+                                >
+                                  <X size={13} />
+                                </button>
                               </div>
                             ))}
                           </div>
@@ -868,16 +972,14 @@ export default function BuyerSearchPage() {
                       </div>
                     )}
 
-                    {/* Dropdown footer helper info */}
                     <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-                      <span>Click to select · Instant filter</span>
+                      <span>Use ↑ ↓ keys or click to select · Enter to search</span>
                       <span className="hidden sm:inline">ESC to close</span>
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* Submit Search Button */}
               <button
                 type="submit"
                 className="bg-white hover:bg-slate-50 text-[#087ed9] font-bold text-xs sm:text-sm px-6 py-3 rounded-xl flex items-center justify-center gap-2 shrink-0 transition shadow-xs cursor-pointer active:scale-95"
@@ -886,7 +988,6 @@ export default function BuyerSearchPage() {
                 <span>Search</span>
               </button>
 
-              {/* Reset Button */}
               <button
                 type="button"
                 onClick={handleReset}
@@ -903,16 +1004,13 @@ export default function BuyerSearchPage() {
         {/* Filter Toolbar Bar */}
         <section className="bg-white border-b border-slate-200 sticky top-[72px] z-40 shadow-xs">
           <div className="container-site py-3">
-            {/* Let the controls share wrap rows below the desktop layout. */}
             <div
               role="group"
               aria-label="Property filters"
               data-property-filters
               className="flex flex-wrap items-center gap-2 sm:gap-2.5 xl:justify-between xl:gap-3 [&_select]:max-w-full"
             >
-              {/* Left Filters */}
               <div className="contents xl:flex xl:max-w-full xl:flex-wrap xl:items-center xl:gap-2.5">
-                {/* Full Filters Button with Counter */}
                 <button
                   type="button"
                   onClick={() => setIsFilterModalOpen(true)}
@@ -933,7 +1031,7 @@ export default function BuyerSearchPage() {
 
                 <span className="hidden h-5 w-px bg-slate-200 xl:inline-block" />
 
-                {/* Purpose Dropdown Selector */}
+                {/* Purpose Dropdown */}
                 <div className="relative min-w-0 max-w-full">
                   <select
                     value={filterValues.purpose}
@@ -953,27 +1051,16 @@ export default function BuyerSearchPage() {
                   />
                 </div>
 
-                {/* Locality Dropdown */}
-                <div className="relative min-w-0 max-w-full">
-                  <select
-                    value={filterValues.locality}
-                    onChange={(e) => updateLocality(e.target.value)}
-                    aria-label="Filter by Chennai locality"
-                    className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-7 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 cursor-pointer"
-                  >
-                    {localityOptions.map((loc) => (
-                      <option key={loc} value={loc}>
-                        {loc}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    size={13}
-                    className="text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                  />
-                </div>
+                {/* State & District Autocomplete Filters */}
+                <StateDistrictFilter
+                  compact
+                  state={filterValues.state}
+                  district={filterValues.district}
+                  onChangeState={updateStateFilter}
+                  onChangeDistrict={updateDistrictFilter}
+                />
 
-                {/* Property Type Dropdown */}
+                {/* Property Type Dropdown (Standardized 7 types) */}
                 <div className="relative min-w-0 max-w-full">
                   <select
                     value={filterValues.propertyType}
@@ -981,7 +1068,7 @@ export default function BuyerSearchPage() {
                     aria-label="Filter by property type"
                     className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-7 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 cursor-pointer"
                   >
-                    {propertyTypes.map((t) => (
+                    {SEARCH_PROPERTY_TYPE_OPTIONS.map((t) => (
                       <option key={t} value={t}>
                         {t}
                       </option>
@@ -1045,7 +1132,7 @@ export default function BuyerSearchPage() {
               <div className="relative min-w-0 max-w-full sm:ml-auto">
                 <select
                   value={selectedSort}
-                  onChange={(e) => setSelectedSort(e.target.value)}
+                  onChange={(e) => updateSort(e.target.value as SearchSortValue)}
                   aria-label="Sort properties"
                   className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-7 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 cursor-pointer"
                 >
@@ -1063,14 +1150,49 @@ export default function BuyerSearchPage() {
             </div>
 
             {/* Active Filter Chips Bar */}
-            {activeFiltersCount > 0 && (
+            {(activeFiltersCount > 0 || searchQuery.trim().length > 0) && (
               <div className="pt-3 flex flex-wrap items-center gap-1.5 text-xs">
                 <span className="text-slate-400 text-[11px] font-semibold mr-1">Active:</span>
 
-                {filterValues.locality && filterValues.locality !== 'All Chennai' && filterValues.locality !== 'All localities' && (
+                {searchQuery.trim() && (
+                  <span className="inline-flex max-w-full items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[#087ed9] border border-sky-200 font-medium">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">&ldquo;{searchQuery.trim()}&rdquo;</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setCurrentPage(1);
+                        syncStateToUrl(localFilters, bhk, '', selectedSort, 1);
+                      }}
+                      className="hover:text-red-500 cursor-pointer"
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                )}
+
+                {filterValues.state && (
+                  <span className="inline-flex max-w-full items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[#087ed9] border border-sky-200 font-medium">
+                    <span>State: {filterValues.state}</span>
+                    <button type="button" onClick={() => removeSingleFilter('state')} className="hover:text-red-500 cursor-pointer">
+                      <X size={12} />
+                    </button>
+                  </span>
+                )}
+
+                {filterValues.district && (
+                  <span className="inline-flex max-w-full items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[#087ed9] border border-sky-200 font-medium">
+                    <span>District: {filterValues.district}</span>
+                    <button type="button" onClick={() => removeSingleFilter('district')} className="hover:text-red-500 cursor-pointer">
+                      <X size={12} />
+                    </button>
+                  </span>
+                )}
+
+                {filterValues.locality && (
                   <span className="inline-flex max-w-full items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[#087ed9] border border-sky-200 font-medium">
                     <span className="min-w-0 [overflow-wrap:anywhere]">{filterValues.locality}</span>
-                    <button onClick={() => removeSingleFilter('locality')} className="hover:text-red-500 cursor-pointer">
+                    <button type="button" onClick={() => removeSingleFilter('locality')} className="hover:text-red-500 cursor-pointer">
                       <X size={12} />
                     </button>
                   </span>
@@ -1079,7 +1201,7 @@ export default function BuyerSearchPage() {
                 {filterValues.propertyType !== 'All property types' && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[#087ed9] border border-sky-200 font-medium">
                     <span>{filterValues.propertyType}</span>
-                    <button onClick={() => removeSingleFilter('propertyType')} className="hover:text-red-500 cursor-pointer">
+                    <button type="button" onClick={() => removeSingleFilter('propertyType')} className="hover:text-red-500 cursor-pointer">
                       <X size={12} />
                     </button>
                   </span>
@@ -1106,12 +1228,12 @@ export default function BuyerSearchPage() {
                         (filterValues.customMinPrice && filterValues.customMaxPrice
                           ? `₹${filterValues.customMinPrice.toLocaleString('en-IN')} – ₹${filterValues.customMaxPrice.toLocaleString('en-IN')}`
                           : filterValues.customMinPrice
-                          ? `Above ₹${filterValues.customMinPrice.toLocaleString('en-IN')}`
-                          : filterValues.customMaxPrice
-                          ? `Under ₹${filterValues.customMaxPrice.toLocaleString('en-IN')}`
-                          : filterValues.budget)}
+                            ? `Above ₹${filterValues.customMinPrice.toLocaleString('en-IN')}`
+                            : filterValues.customMaxPrice
+                              ? `Under ₹${filterValues.customMaxPrice.toLocaleString('en-IN')}`
+                              : filterValues.budget)}
                     </span>
-                    <button onClick={() => removeSingleFilter('budget')} className="hover:text-red-500 cursor-pointer">
+                    <button type="button" onClick={() => removeSingleFilter('budget')} className="hover:text-red-500 cursor-pointer">
                       <X size={12} />
                     </button>
                   </span>
@@ -1120,7 +1242,7 @@ export default function BuyerSearchPage() {
                 {filterValues.furnishing.map((f) => (
                   <span key={f} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[#087ed9] border border-sky-200 font-medium">
                     <span>{f}</span>
-                    <button onClick={() => removeSingleFilter('furnishing', f)} className="hover:text-red-500 cursor-pointer">
+                    <button type="button" onClick={() => removeSingleFilter('furnishing', f)} className="hover:text-red-500 cursor-pointer">
                       <X size={12} />
                     </button>
                   </span>
@@ -1129,7 +1251,7 @@ export default function BuyerSearchPage() {
                 {filterValues.facing.map((fc) => (
                   <span key={fc} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[#087ed9] border border-sky-200 font-medium">
                     <span>{fc} Facing</span>
-                    <button onClick={() => removeSingleFilter('facing', fc)} className="hover:text-red-500 cursor-pointer">
+                    <button type="button" onClick={() => removeSingleFilter('facing', fc)} className="hover:text-red-500 cursor-pointer">
                       <X size={12} />
                     </button>
                   </span>
@@ -1138,7 +1260,7 @@ export default function BuyerSearchPage() {
                 {filterValues.badges.map((b) => (
                   <span key={b} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[#087ed9] border border-sky-200 font-medium">
                     <span>{b}</span>
-                    <button onClick={() => removeSingleFilter('badge', b)} className="hover:text-red-500 cursor-pointer">
+                    <button type="button" onClick={() => removeSingleFilter('badge', b)} className="hover:text-red-500 cursor-pointer">
                       <X size={12} />
                     </button>
                   </span>
@@ -1147,7 +1269,7 @@ export default function BuyerSearchPage() {
                 {filterValues.amenities.map((a) => (
                   <span key={a} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[#087ed9] border border-sky-200 font-medium">
                     <span className="capitalize">{a}</span>
-                    <button onClick={() => removeSingleFilter('amenity', a)} className="hover:text-red-500 cursor-pointer">
+                    <button type="button" onClick={() => removeSingleFilter('amenity', a)} className="hover:text-red-500 cursor-pointer">
                       <X size={12} />
                     </button>
                   </span>
@@ -1156,7 +1278,7 @@ export default function BuyerSearchPage() {
                 {filterValues.verifiedOnly && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
                     <span>Verified Only</span>
-                    <button onClick={() => removeSingleFilter('verified')} className="hover:text-red-500 cursor-pointer">
+                    <button type="button" onClick={() => removeSingleFilter('verified')} className="hover:text-red-500 cursor-pointer">
                       <X size={12} />
                     </button>
                   </span>
@@ -1176,31 +1298,61 @@ export default function BuyerSearchPage() {
 
         {/* Results Section */}
         <section className="container-site py-8">
-          {/* Header Count & Inventory Disclaimer */}
           <div className="mb-6 flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <h2 className="min-w-0 text-base sm:text-lg font-bold text-slate-900 [overflow-wrap:anywhere]">
-              {filteredProperties.length} {selectedPurpose} properties in {filterValues.locality === 'All Chennai' ? 'Chennai' : filterValues.locality}
+              {totalCount > 0 ? totalCount : filteredProperties.length} {selectedPurpose} properties in {locationSummary}
             </h2>
             <p className="text-xs text-slate-400">
-              Chennai property listings on Restamp
+              Verified property listings across India on Restamp
             </p>
           </div>
 
-          {/* Properties Grid */}
-          {filteredProperties.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredProperties.map((property) => (
-                <div key={property.id} className="h-full">
-                  <PropertyCard property={property} onContact={handleContact} />
-                </div>
-              ))}
+          {isLoadingProperties ? (
+            <div className="py-16 flex items-center justify-center">
+              <Loader2 className="w-7 h-7 animate-spin text-[#087ed9]" />
             </div>
-          ) : isLoadingProperties ? null : (
+          ) : filteredProperties.length > 0 ? (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredProperties.map((property) => (
+                  <div key={property.id} className="h-full">
+                    <PropertyCard property={property} onContact={handleContact} />
+                  </div>
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="mt-10 flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    disabled={currentPage <= 1}
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeft size={14} />
+                    Previous
+                  </button>
+                  <span className="text-xs font-semibold text-slate-600 px-3">
+                    Page {currentPage} of {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    Next
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
             <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center max-w-lg mx-auto my-12 shadow-xs">
               <Search size={40} className="text-slate-300 mx-auto mb-3" />
               <h3 className="text-lg font-bold text-slate-900">No properties found</h3>
               <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
-                Try loosening your filters or search for another locality or property type.
+                Try loosening your filters or searching another state, district, or property type.
               </p>
               <button
                 onClick={handleReset}
@@ -1231,12 +1383,12 @@ export default function BuyerSearchPage() {
                 <CheckCircle2 size={48} className="text-emerald-500 mx-auto mb-3" />
                 <h3 className="text-xl font-bold text-slate-900">Enquiry Received!</h3>
                 <p className="text-sm text-slate-500 mt-2">
-                  The developer for <strong className="text-slate-800">{selectedProperty.name}</strong> will contact you shortly.
+                  The owner for <strong className="text-slate-800">{selectedProperty.name}</strong> will contact you shortly.
                 </p>
               </div>
             ) : (
               <div>
-                <p className="eyebrow text-[#087ed9]">CONNECT WITH DEVELOPER</p>
+                <p className="eyebrow text-[#087ed9]">CONNECT WITH OWNER</p>
                 <h3 className="text-xl font-bold text-slate-900 mt-1">
                   Enquire about {selectedProperty.name}
                 </h3>
@@ -1328,11 +1480,17 @@ export default function BuyerSearchPage() {
         filters={filterValues}
         onApply={({ bhk: selections, ...newFilters }) => {
           setFilterValues(newFilters);
-          updateBhkQuery(selections);
+          setCurrentPage(1);
+          syncStateToUrl(newFilters, selections, searchQuery, selectedSort, 1);
         }}
         onReset={() => {
-          setFilterValues({ ...initialListingFilters, purpose: filterValues.purpose });
-          updateBhkQuery([]);
+          const resetFilters: LocalListingFilters = {
+            ...initialListingFilters,
+            purpose: filterValues.purpose,
+          };
+          setFilterValues(resetFilters);
+          setCurrentPage(1);
+          syncStateToUrl(resetFilters, [], searchQuery, selectedSort, 1);
         }}
         allProperties={backendProperties}
       />

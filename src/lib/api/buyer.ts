@@ -43,12 +43,15 @@ async function withBuyerCapableRole<T>(request: () => Promise<T>): Promise<T> {
 
 export type ListingCard = {
   listing_id: number;
+  posted_as?: 'OWNER' | 'MEDIATOR' | string | null;
   title: string;
   price_paise: number;
   price_period: string;
   price_display: string;
   transaction_type: string;
   property_type: string;
+  property_subtype?: string | null;
+  property_type_label?: string | null;
   construction_status: string | null;
   description: string | null;
   area_value: number | null;
@@ -57,10 +60,16 @@ export type ListingCard = {
   bathrooms: number | null;
   address_line: string | null;
   locality: string;
+  sub_locality?: string | null;
   city: string;
+  district?: string | null;
+  state?: string | null;
+  state_code?: string | null;
   pincode: string;
   location_label: string;
   cover_image_url: string | null;
+  photo_count?: number;
+  distance_km?: number | null;
   contact_accessible?: boolean | null;
   contact_access_reason?: string | null;
 };
@@ -78,9 +87,22 @@ export type ListingDetail = ListingCard & {
 
 export type ListingSearch = {
   deal?: 'BUY' | 'RESALE' | 'RENT' | 'LEASE';
-  property_type?: 'APARTMENT' | 'VILLA' | 'HOUSE' | 'HOME_VILLA' | 'COMMERCIAL' | 'PLOT' | 'AGRICULTURAL_LAND';
+  property_type?:
+    | 'APARTMENT'
+    | 'VILLA'
+    | 'HOUSE'
+    | 'HOME_VILLA'
+    | 'BUILDER_FLOOR'
+    | 'STUDIO_APARTMENT'
+    | 'COMMERCIAL'
+    | 'PLOT'
+    | 'LAND'
+    | 'AGRICULTURAL_LAND';
+  state?: string;
+  district?: string;
   locality?: string;
   city?: string;
+  pincode?: string;
   bedrooms?: number;
   bedrooms_min?: number;
   min_price_paise?: number;
@@ -89,6 +111,27 @@ export type ListingSearch = {
   furnishing?: 'FURNISHED' | 'SEMI_FURNISHED' | 'UNFURNISHED';
   q?: string;
   sort?: 'relevance' | 'price_asc' | 'price_desc' | 'area_asc' | 'area_desc';
+  near_lat?: number;
+  near_lng?: number;
+  radius_km?: number;
+  expand_radius?: boolean;
+};
+
+export type SearchSuggestionItem = {
+  kind: 'PROPERTY_TYPE' | 'BHK' | 'AMENITY' | 'LOCATION' | 'LISTING';
+  label: string;
+  subtitle?: string | null;
+  query: string;
+  property_type?: string | null;
+  bedrooms?: number | null;
+  state?: string | null;
+  district?: string | null;
+  city?: string | null;
+  locality?: string | null;
+  pincode?: string | null;
+  listing_id?: number | null;
+  price_display?: string | null;
+  cover_image_url?: string | null;
 };
 
 export type BuyerEnquiry = {
@@ -101,9 +144,26 @@ export type BuyerEnquiry = {
 
 // --- public browsing --------------------------------------------------------
 
-export function searchListings(filters: ListingSearch, page = 1, pageSize = 100, signal?: AbortSignal) {
+export function searchListings(filters: ListingSearch, page = 1, pageSize = 20, signal?: AbortSignal) {
   return apiRequest<Page<ListingCard>>('/buyer/listings', {
     query: { ...filters, page, page_size: pageSize },
+    auth: false,
+    signal,
+  });
+}
+
+export function getSearchSuggestions(
+  params: {
+    q: string;
+    deal?: ListingSearch['deal'];
+    state?: string;
+    district?: string;
+    limit?: number;
+  },
+  signal?: AbortSignal,
+) {
+  return apiRequest<{ suggestions: SearchSuggestionItem[] }>('/buyer/search/suggestions', {
+    query: params,
     auth: false,
     signal,
   });
@@ -120,6 +180,7 @@ export type RevealedContact = {
   phone: string;
   ownerName: string | null;
   ownListing: boolean;
+  postedAs?: 'OWNER' | 'MEDIATOR';
   freeUnlocksRemaining?: number | null;
   creditBalance?: number | null;
 };
@@ -131,16 +192,19 @@ export async function revealContact(listingId: number): Promise<RevealedContact>
       phone: string;
       owner_name?: string | null;
       own_listing?: boolean;
+      posted_as?: string | null;
       free_unlocks_remaining?: number | null;
       credit_balance?: number | null;
     }>(`/buyer/listings/${listingId}/contact`),
   );
   const ownerName = typeof res.owner_name === 'string' && res.owner_name.trim() ? res.owner_name.trim() : null;
   emitCreditsChanged();
+  const postedAsUpper = String(res.posted_as || '').trim().toUpperCase();
   return {
     phone: res.phone,
     ownerName,
     ownListing: !!res.own_listing,
+    postedAs: postedAsUpper === 'MEDIATOR' ? 'MEDIATOR' : 'OWNER',
     freeUnlocksRemaining: res.free_unlocks_remaining ?? null,
     creditBalance: res.credit_balance ?? null,
   };
@@ -201,6 +265,7 @@ export type BuyerEnquiryItem = BuyerEnquiry & {
     locality?: string | null;
     city?: string | null;
     cover_image_url?: string | null;
+    posted_as?: 'OWNER' | 'MEDIATOR' | string | null;
   };
 };
 export type VisitActions = {
@@ -235,6 +300,7 @@ export type BuyerVisit = {
     locality?: string | null;
     city?: string | null;
     cover_image_url?: string | null;
+    posted_as?: 'OWNER' | 'MEDIATOR' | string | null;
   };
 };
 

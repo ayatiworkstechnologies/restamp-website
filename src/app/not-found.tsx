@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { ArrowRight, Building2, Headset, Home, KeyRound, MapPinOff, PlusCircle, Search } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
+import ListPropertyLink from '@/components/common/ListPropertyLink';
+import { OWNER_ADD_PROPERTY_HREF } from '@/lib/listPropertyNav';
 
 export const metadata: Metadata = {
   title: 'Page not found | Restamp',
@@ -11,9 +13,9 @@ export const metadata: Metadata = {
 
 const quickLinks = [
   { href: '/buy', label: 'Buy a home', sub: 'Flats, villas and plots for sale', icon: Home },
-  { href: '/rent', label: 'Rent a home', sub: 'Homes to rent across Chennai', icon: KeyRound },
+  { href: '/rent', label: 'Rent a home', sub: 'Homes to rent across India', icon: KeyRound },
   { href: '/projects', label: 'New projects', sub: 'Fresh launches from builders', icon: Building2 },
-  { href: '/sell', label: 'List your property', sub: 'Owners: post your property', icon: PlusCircle },
+  { href: OWNER_ADD_PROPERTY_HREF, label: 'List your property', sub: 'Owners: post your property', icon: PlusCircle },
 ];
 
 export default function NotFound() {
@@ -62,21 +64,30 @@ export default function NotFound() {
             Or jump straight to
           </p>
           <div className="mx-auto grid max-w-4xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {quickLinks.map(({ href, label, sub, icon: Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                className="group flex items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-sky-200 hover:shadow-lg hover:shadow-sky-500/10"
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-[#087ed9] transition group-hover:bg-[#087ed9] group-hover:text-white">
-                  <Icon size={19} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-bold text-slate-900 group-hover:text-[#087ed9]">{label}</span>
-                  <span className="block text-xs leading-snug text-slate-500">{sub}</span>
-                </span>
-              </Link>
-            ))}
+            {quickLinks.map(({ href, label, sub, icon: Icon }) => {
+              const cardClass =
+                'group flex items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-sky-200 hover:shadow-lg hover:shadow-sky-500/10';
+              const inner = (
+                <>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-[#087ed9] transition group-hover:bg-[#087ed9] group-hover:text-white">
+                    <Icon size={19} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-slate-900 group-hover:text-[#087ed9]">{label}</span>
+                    <span className="block text-xs leading-snug text-slate-500">{sub}</span>
+                  </span>
+                </>
+              );
+              return href === OWNER_ADD_PROPERTY_HREF ? (
+                <ListPropertyLink key={href} className={cardClass}>
+                  {inner}
+                </ListPropertyLink>
+              ) : (
+                <Link key={href} href={href} className={cardClass}>
+                  {inner}
+                </Link>
+              );
+            })}
           </div>
 
           <p className="mt-8 flex items-center justify-center gap-2 text-sm text-slate-500">

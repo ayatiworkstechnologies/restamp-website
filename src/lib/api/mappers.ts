@@ -8,17 +8,20 @@
  * listing_id: this is the only kind of property whose id may be sent to a
  * backend endpoint (wishlist, enquiry, contact reveal).
  */
-import { leaseSafePriceDisplay } from '@/lib/leasePricing';
 import type { Property } from '@/data/properties';
 import type { ListingCard, ListingDetail } from './buyer';
+import { leaseSafePriceDisplay } from '@/lib/leasePricing';
+import { formatCanonicalTypeLabel } from '@/lib/propertyTypes';
+import { normalizePostedAs } from '@/lib/propertyClassification';
 
 const PROPERTY_TYPE_LABELS: Record<string, string> = {
   APARTMENT: 'Apartment',
-  VILLA: 'Villa',
-  HOUSE: 'House',
+  VILLA: 'Home / Villa',
+  HOUSE: 'Home / Villa',
+  HOME_VILLA: 'Home / Villa',
   COMMERCIAL: 'Commercial',
   PLOT: 'Plot',
-  AGRICULTURAL_LAND: 'Agricultural Land',
+  AGRICULTURAL_LAND: 'Land',
 };
 
 const CATEGORY_BY_TYPE: Record<string, Property['propertyCategory']> = {
@@ -53,8 +56,12 @@ function titleCase(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase().replace(/_/g, ' ');
 }
 
-function typeLabel(type: string | null | undefined): string {
+function typeLabel(type: string | null | undefined, subtype?: string | null, explicitLabel?: string | null): string {
+  if (explicitLabel) return explicitLabel;
   if (!type) return '';
+  if (subtype || type === 'HOUSE' || type === 'VILLA' || type === 'AGRICULTURAL_LAND') {
+    return formatCanonicalTypeLabel(type, subtype);
+  }
   return PROPERTY_TYPE_LABELS[type] || titleCase(type);
 }
 
@@ -80,15 +87,18 @@ function pricePerSqft(c: ListingCard): string | undefined {
 }
 
 export function cardToProperty(c: ListingCard): Property {
-  const label = typeLabel(c.property_type);
+  const label = typeLabel(c.property_type, c.property_subtype, c.property_type_label);
   return {
     source: 'backend',
     id: c.listing_id,
     badge: label || 'Property',
     type: c.property_type,
+    propertySubtype: c.property_subtype || undefined,
     name: c.title,
     area: c.locality,
     city: c.city,
+    district: c.district || undefined,
+    state: c.state || undefined,
     locality: c.locality,
     beds: c.bedrooms != null ? `${c.bedrooms} ${c.bedrooms === 1 ? 'Bed' : 'Beds'}` : undefined,
     baths: c.bathrooms != null ? `${c.bathrooms} ${c.bathrooms === 1 ? 'Bath' : 'Baths'}` : undefined,
@@ -107,6 +117,7 @@ export function cardToProperty(c: ListingCard): Property {
     propertyType: label,
     pricePerSqft: pricePerSqft(c),
     description: c.description || undefined,
+    postedAs: normalizePostedAs(c.posted_as, 'OWNER'),
     pincode: c.pincode || undefined,
     contactAccessible: c.contact_accessible ?? null,
     contactAccessReason: c.contact_access_reason ?? null,

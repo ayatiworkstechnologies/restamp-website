@@ -1,25 +1,13 @@
-import { Suspense } from 'react';
-import Header from '@/components/layout/Header';
-import Footer from '@/components/layout/Footer';
-import PostPropertyScreen from '@/components/property/PostPropertyScreen';
+import { redirect } from 'next/navigation';
+import { OWNER_ADD_PROPERTY_HREF } from '@/lib/listPropertyNav';
 
 export const metadata = {
   title: 'List Your Property | Property Studio | Restamp',
   description:
-    'Complete your property listing with accurate location, specifications, and pricing to publish your listing with 0% brokerage on Restamp.',
+    'Complete your property listing with accurate location, specifications, and pricing to publish as Owner or Mediator with 0% Restamp platform fee.',
 };
 
 export default function SellPage() {
-  return (
-    <>
-      <Header />
-      <main>
-        <Suspense fallback={<div className="min-h-screen bg-[#f8fafc] flex items-center justify-center text-slate-400">Loading Property Studio...</div>}>
-          <PostPropertyScreen />
-        </Suspense>
-      </main>
-      <Footer />
-    </>
-  );
+  redirect(OWNER_ADD_PROPERTY_HREF);
 }
 

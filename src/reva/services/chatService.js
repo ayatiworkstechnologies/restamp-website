@@ -4,7 +4,7 @@ export const QUICK_ACTIONS = {
   en: {
     Buyer: [
       { label: "🏠 Find a property", question: "How do I find and filter properties in Chennai?", dataKind: "listings" },
-      { label: "💰 0% Brokerage", question: "How does 0% brokerage work on Restamp?" },
+      { label: "💰 0% Brokerage?", question: "How does 0% brokerage work on Restamp for Owner and Mediator listings?" },
       { label: "📅 Schedule visit", question: "How can I book a site visit with an owner?", dataKind: "visits" },
       { label: "📞 Contact owner", question: "I want to contact a property owner", dataKind: "contactPrompt" },
       { label: "⭐ Saved properties", question: "Where do I find my shortlisted properties?", dataKind: "saved" },
@@ -49,14 +49,20 @@ const KNOWLEDGE_BASE_EN = [
   {
     keywords: ["find", "search", "explore", "filter", "apartment", "villa", "plot", "house", "rent", "buy", "locality", "omr", "anna nagar", "velachery", "chennai"],
     reply:
-      "Restamp lets you browse verified residential and commercial properties across Chennai with 0% brokerage. You can filter by deal type (Buy, Rent, Lease), property type (Apartment, Independent House, Villa, Plot, Office), and prime localities like Anna Nagar, OMR, Velachery, and Adyar.",
+      "Restamp lets you browse verified residential and commercial properties across India with 0% Restamp platform commission. Check each listing's POSTED BY OWNER or POSTED BY MEDIATOR badge and filter by deal type, property type, or location.",
     action: { label: "Explore Properties", route: "Search" },
   },
   {
     keywords: ["brokerage", "commission", "zero brokerage", "0%"],
     reply:
-      "Restamp is a direct 100% zero-brokerage platform. Buyers and tenants connect directly with authentic property owners without middlemen or brokerage fees.",
-    action: { label: "Browse Direct Listings", route: "Search" },
+      "Restamp charges 0% platform commission on deals. Listings marked POSTED BY OWNER are direct owner listings with no brokerage, while listings marked POSTED BY MEDIATOR are posted on behalf of the owner—confirm any applicable brokerage terms directly.",
+    action: { label: "Explore Properties", route: "Search" },
+  },
+  {
+    keywords: ["mediator", "posted by owner", "posted by mediator", "on behalf"],
+    reply:
+      "Every property on Restamp clearly shows whether it is POSTED BY OWNER or POSTED BY MEDIATOR so you know before contacting.",
+    action: { label: "Explore Properties", route: "Search" },
   },
   {
     keywords: ["list", "post", "sell", "publish", "add property", "new listing", "owner listing"],
@@ -221,7 +227,7 @@ export function getLocalAiReply(question, role = "Buyer", language = "en") {
   }
 
   return {
-    text: "I'm Reva AI, your personal Restamp property assistant. I can help you search properties in Chennai, understand 0% brokerage, schedule site visits, or post a property. Ask me anything!",
+    text: "I'm Reva AI, your personal Restamp property assistant. I can help you search properties across India, understand Owner vs Mediator listings and 0% platform fee, schedule site visits, or post a property. Ask me anything!",
     action: { label: "Explore Chennai Homes", route: "Search" },
     language: "en",
     demo: true,

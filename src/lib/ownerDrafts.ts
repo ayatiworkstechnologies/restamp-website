@@ -92,6 +92,7 @@ function toSummaryListing(form: MobileAddPropertyForm, updatedAt?: string | null
     ...emptyListing(),
     status: 'Draft',
     updatedAt: updatedAt || new Date().toISOString(),
+    postedAs: form.postedAs === 'MEDIATOR' ? 'MEDIATOR' : form.postedAs === 'OWNER' ? 'OWNER' : undefined,
     purpose: REVERSE_TX_TO_PURPOSE[form.lookingTo] || 'Rent',
     category: form.category,
     propertyType: form.propertyType,

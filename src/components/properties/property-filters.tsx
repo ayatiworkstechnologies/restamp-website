@@ -158,6 +158,21 @@ export function PropertyFiltersBar({
           </select>
         </div>
 
+        {/* Classification Dropdown */}
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] font-bold text-[#98a6bb]">Posted As:</span>
+          <select
+            data-testid="admin-filter-posted-as"
+            value={filters.postedAs}
+            onChange={(e) => onFilterChange({ postedAs: e.target.value as any })}
+            className="ui-select rounded-xl border border-[#e2e8f2] bg-[#fbfcfe] px-3 py-2 text-xs font-semibold text-[#324564] outline-none transition-all hover:bg-white focus:border-[#2854cb] cursor-pointer"
+          >
+            <option value="All">All Classifications</option>
+            <option value="OWNER">Owner</option>
+            <option value="MEDIATOR">Mediator</option>
+          </select>
+        </div>
+
         {/* BHK Dropdown */}
         <div className="flex items-center gap-1.5">
           <span className="text-[11px] font-bold text-[#98a6bb]">BHK:</span>

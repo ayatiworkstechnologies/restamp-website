@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '@/lib/notify';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
+import {
+  PlanConfirmationModal,
+  type ConfirmablePlan,
+} from '@/components/subscriptions/PlanConfirmationModal';
 import { getSession } from '@/lib/api/session';
 import { fetchMe, normalizeRoles } from '@/lib/api/auth';
 import {
+  activateFreePlan,
   getMySubscriptions,
   getPaymentConfig,
   isOwnerPlanActiveConflict,
@@ -16,23 +20,61 @@ import {
   type PaymentConfigOut,
 } from '@/lib/api/subscriptions';
 import { errorMessage } from '@/lib/api/client';
-import { syncOwnerSubscription, useBackendOwnerPlans, type OwnerPlan } from '@/lib/ownerPlan';
-import { ArrowRight, Check, Crown, ShieldCheck, Sparkles } from 'lucide-react';
+import { OWNER_PLAN_CHANGE_EVENT, syncOwnerSubscription, useBackendOwnerPlans, type OwnerPlan } from '@/lib/ownerPlan';
+import { Check, Crown, ShieldCheck, Sparkles } from 'lucide-react';
 
+/**
+ * Owner plans & payment page backed strictly by GET /subscriptions/plans?role=OWNER.
+ * Clicking Activate Free Plan or Choose Plan opens the shared floating
+ * PlanConfirmationModal; activation or CCAvenue checkout runs only after confirmation.
+ */
 export default function OwnerPaymentPage() {
   const router = useRouter();
-  // Purchasable plans come only from the backend catalogue (no local fallback).
   const catalog = useBackendOwnerPlans();
   const plans = catalog.plans ?? [];
-  const [selectedId, setSelectedId] = useState<string>('');
+  const [selectedPlan, setSelectedPlan] = useState<OwnerPlan | null>(null);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigOut | null>(null);
   const [busy, setBusy] = useState(false);
   const isSubmittingRef = useRef(false);
   const [error, setError] = useState('');
-  // 409 OWNER_PLAN_ACTIVE_WITH_CREDITS: the backend refused a second purchase.
   const [conflict, setConflict] = useState('');
   const [ready, setReady] = useState(false);
   const [isReturningOwner, setIsReturningOwner] = useState(false);
+  const [currentOwnerPlanCode, setCurrentOwnerPlanCode] = useState<string | null>(null);
+  const [ownerBadge, setOwnerBadge] = useState<
+    | { state: 'loading' }
+    | { state: 'error' }
+    | { state: 'ready'; label: string; active: boolean }
+  >({ state: 'loading' });
+  const ownerBadgeInFlightRef = useRef(false);
+
+  // Read GET /subscriptions/me directly (never syncOwnerSubscription here, because
+  // syncOwnerSubscription emits OWNER_PLAN_CHANGE_EVENT and would loop).
+  const refreshOwnerBadge = useCallback(async (showLoading = false) => {
+    if (ownerBadgeInFlightRef.current) return;
+    ownerBadgeInFlightRef.current = true;
+    if (showLoading) setOwnerBadge({ state: 'loading' });
+    try {
+      const mine = await getMySubscriptions();
+      const oSub = mine.subscriptions?.OWNER?.subscription ?? null;
+      if (oSub?.plan?.name) {
+        const statusLabel = oSub.status === 'ACTIVE' ? 'Active' : oSub.status;
+        setCurrentOwnerPlanCode(oSub.plan.code || null);
+        setOwnerBadge({
+          state: 'ready',
+          label: `${oSub.plan.name} – ${statusLabel}`,
+          active: oSub.status === 'ACTIVE',
+        });
+      } else {
+        setCurrentOwnerPlanCode(null);
+        setOwnerBadge({ state: 'ready', label: 'No Active Plan', active: false });
+      }
+    } catch {
+      setOwnerBadge({ state: 'error' });
+    } finally {
+      ownerBadgeInFlightRef.current = false;
+    }
+  }, []);
 
   useEffect(() => {
     const session = getSession();
@@ -44,9 +86,9 @@ export default function OwnerPaymentPage() {
     let cancelled = false;
     Promise.all([
       fetchMe().catch(() => null),
-      syncOwnerSubscription().catch(() => null),
       getPaymentConfig().catch(() => null),
-    ]).then(([me, _sub, cfg]) => {
+      refreshOwnerBadge(true),
+    ]).then(([me, cfg]) => {
       if (cancelled) return;
       if (me && !me.profile_completed) {
         router.replace('/login');
@@ -57,27 +99,64 @@ export default function OwnerPaymentPage() {
       setReady(true);
     });
 
+    const onOwnerPlanChange = () => {
+      void refreshOwnerBadge(false);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshOwnerBadge(false);
+      }
+    };
+    window.addEventListener(OWNER_PLAN_CHANGE_EVENT, onOwnerPlanChange);
+    document.addEventListener('visibilitychange', onVisible);
+
     return () => {
       cancelled = true;
+      window.removeEventListener(OWNER_PLAN_CHANGE_EVENT, onOwnerPlanChange);
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [router]);
+  }, [router, refreshOwnerBadge]);
 
-  useEffect(() => {
-    if (!selectedId && plans.length > 0) {
-      const preferred = plans.find((p) => p.highlight) ?? plans[0];
-      setSelectedId(preferred.id);
-    }
-  }, [plans, selectedId]);
+  const openModal = (plan: OwnerPlan) => {
+    if (currentOwnerPlanCode && plan.id === currentOwnerPlanCode) return;
+    setError('');
+    setConflict('');
+    setSelectedPlan(plan);
+  };
 
-  const selectedPlan: OwnerPlan | undefined =
-    plans.find((p) => p.id === selectedId) ?? plans.find((p) => p.highlight) ?? plans[0];
+  const closeModal = () => {
+    if (busy || isSubmittingRef.current) return;
+    setSelectedPlan(null);
+    setError('');
+    setConflict('');
+  };
 
-  const handleCCAvenuePay = async () => {
+  const handleConfirm = async () => {
     if (!selectedPlan || busy || isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     setBusy(true);
     setError('');
     setConflict('');
+
+    if (selectedPlan.price === 0) {
+      try {
+        await activateFreePlan('OWNER', selectedPlan.id);
+        await syncOwnerSubscription().catch(() => null);
+        await refreshOwnerBadge(false);
+        setSelectedPlan(null);
+        toast.success(`${selectedPlan.name} activated`);
+        router.push('/owner/dashboard');
+      } catch (e) {
+        isSubmittingRef.current = false;
+        const msg = errorMessage(e, 'Could not activate the Free Plan.');
+        setError(msg);
+        toast.error('Free Plan unavailable', { description: msg });
+        setBusy(false);
+      }
+      return;
+    }
+
+    let redirecting = false;
     try {
       await startCCAvenueCheckout({
         role: 'OWNER',
@@ -85,20 +164,49 @@ export default function OwnerPaymentPage() {
         planCode: selectedPlan.id,
         returnTo: '/owner/dashboard/payments?activated=1',
       });
+      redirecting = true;
     } catch (e) {
-      isSubmittingRef.current = false;
       if (isOwnerPlanActiveConflict(e)) {
         setConflict(errorMessage(e, 'You already have an active Owner plan with posting credits remaining.'));
-        await Promise.all([syncOwnerSubscription().catch(() => null), getMySubscriptions().catch(() => null)]);
-        setBusy(false);
-        return;
+        await syncOwnerSubscription().catch(() => null);
+        await refreshOwnerBadge(false);
+      } else {
+        const msg = errorMessage(e, e instanceof Error ? e.message : 'Could not start CCAvenue checkout.');
+        setError(`Your plan was not activated. ${msg}`);
+        toast.error('Could not start payment', { description: msg });
       }
-      const msg = errorMessage(e, e instanceof Error ? e.message : 'Could not start CCAvenue checkout.');
-      setError(`Your plan was not activated. ${msg}`);
-      toast.error('Could not start payment', { description: msg });
-      setBusy(false);
+    } finally {
+      if (!redirecting) {
+        isSubmittingRef.current = false;
+        setBusy(false);
+      }
     }
   };
+
+  const modalPlan: ConfirmablePlan | null = selectedPlan
+    ? {
+        code: selectedPlan.id,
+        name: selectedPlan.name,
+        role: 'OWNER',
+        description: selectedPlan.description ?? null,
+        badge: selectedPlan.highlight ?? null,
+        priceRupees: selectedPlan.price,
+        mrpRupees: selectedPlan.mrp ?? null,
+        isFree: selectedPlan.price === 0,
+        billingCycleLabel: selectedPlan.billingCycle ?? null,
+        durationLabel: selectedPlan.validityDays
+          ? `${selectedPlan.validityDays} days`
+          : selectedPlan.price === 0
+          ? 'No expiry'
+          : 'Until deal closed',
+        limitLabel:
+          selectedPlan.listingLimit >= 999
+            ? 'Unlimited property listings'
+            : `Up to ${selectedPlan.listingLimit} property listing${selectedPlan.listingLimit === 1 ? '' : 's'}`,
+        features: selectedPlan.features || [],
+        recommended: Boolean(selectedPlan.popular),
+      }
+    : null;
 
   if (!ready) {
     return (
@@ -127,6 +235,32 @@ export default function OwnerPaymentPage() {
               </p>
             </div>
 
+            {ownerBadge.state === 'loading' ? (
+              <span
+                data-testid="owner-payment-owner-status"
+                className="inline-flex items-center rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-400"
+              >
+                Owner Plan: Loading…
+              </span>
+            ) : ownerBadge.state === 'error' ? (
+              <span
+                data-testid="owner-payment-owner-status"
+                className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-rose-700"
+              >
+                Owner Plan: Unavailable
+              </span>
+            ) : (
+              <span
+                data-testid="owner-payment-owner-status"
+                className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
+                  ownerBadge.active
+                    ? 'border-sky-200 bg-sky-50 text-slate-700'
+                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                }`}
+              >
+                Owner Plan: {ownerBadge.label}
+              </span>
+            )}
             {!isReturningOwner && (
               <div className="flex items-center gap-3">
                 <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 rounded-full">
@@ -153,123 +287,121 @@ export default function OwnerPaymentPage() {
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-8 grid gap-4 sm:grid-cols-2">
-                {plans.map((plan) => {
-                  const active = selectedPlan?.id === plan.id;
-                  return (
-                    <button
-                      key={plan.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedId(plan.id);
-                        if (error) setError('');
-                      }}
-                      className={`text-left rounded-[24px] border p-6 transition cursor-pointer flex flex-col justify-between ${
-                        active
-                          ? 'border-[#087ed9] bg-white ring-2 ring-[#087ed9]/20 shadow-md'
-                          : 'border-slate-200 bg-white hover:border-slate-300 shadow-2xs'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#087ed9]">
-                            <Crown size={14} /> {plan.name}
-                          </span>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {plans.map((plan) => {
+                const isCurrent = Boolean(currentOwnerPlanCode && plan.id === currentOwnerPlanCode);
+                const isFree = plan.price === 0;
+                return (
+                  <div
+                    key={plan.id}
+                    className={`relative rounded-[24px] border bg-white p-6 flex flex-col justify-between shadow-2xs transition ${
+                      plan.popular
+                        ? 'border-[#087ed9] ring-1 ring-[#087ed9]'
+                        : 'border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    {plan.popular && (
+                      <span className="absolute -top-3 left-6 rounded-full bg-[#087ed9] px-3 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+                        Recommended
+                      </span>
+                    )}
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#087ed9]">
+                          <Crown size={14} /> {plan.name}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {isCurrent && (
+                            <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                              Active
+                            </span>
+                          )}
                           {plan.highlight && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-[10px] font-bold text-[#087ed9]">
                               <Sparkles size={10} /> {plan.highlight}
                             </span>
                           )}
                         </div>
-                        <p className="mt-3 text-2xl font-extrabold text-slate-900">
-                          {plan.price === 0 ? 'Free' : `₹${plan.price.toLocaleString('en-IN')}`}
+                      </div>
+                      <div className="mt-3 flex flex-wrap items-baseline gap-2">
+                        <p className="text-2xl font-extrabold text-slate-900">
+                          {isFree ? 'Free' : `₹${plan.price.toLocaleString('en-IN')}`}
                           {plan.validityDays ? (
                             <span className="ml-1 text-xs font-medium text-slate-500">
                               / {plan.validityDays} days
                             </span>
                           ) : null}
                         </p>
-                        <p className="mt-1 text-xs text-slate-500">{plan.priceSub1}</p>
-
-                        <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-700">
-                          {plan.features.map((feat) => (
-                            <li key={feat} className="flex items-start gap-2">
-                              <Check size={14} className="mt-0.5 shrink-0 text-emerald-600" />
-                              <span>{feat}</span>
-                            </li>
-                          ))}
-                        </ul>
+                        {!isFree && plan.mrp && plan.mrp > plan.price && (
+                          <span className="text-xs font-semibold text-slate-400 line-through">
+                            ₹{plan.mrp.toLocaleString('en-IN')}
+                          </span>
+                        )}
                       </div>
+                      <p className="mt-1 text-xs text-slate-500">{plan.priceSub1}</p>
+                      <p className="mt-0.5 text-xs font-medium text-slate-600">{plan.priceSub2}</p>
+
+                      <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-700">
+                        {plan.features.map((feat) => (
+                          <li key={feat} className="flex items-start gap-2">
+                            <Check size={14} className="mt-0.5 shrink-0 text-emerald-600" />
+                            <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isCurrent}
+                      onClick={() => openModal(plan)}
+                      className={`mt-6 w-full h-11 rounded-xl text-sm font-bold transition ${
+                        isCurrent
+                          ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                          : 'bg-[#087ed9] hover:bg-[#0070c9] text-white cursor-pointer'
+                      }`}
+                    >
+                      {isCurrent
+                        ? 'Active'
+                        : isFree
+                        ? 'Activate Free Plan'
+                        : 'Choose Plan'}
                     </button>
-                  );
-                })}
-              </div>
-
-              <div className="lg:col-span-4 rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Summary</p>
-                  <h2 className="mt-1 text-lg font-extrabold text-slate-900">
-                    {selectedPlan?.name || 'Owner Plan'}
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    {selectedPlan?.listingLimit && selectedPlan.listingLimit >= 999
-                      ? 'Unlimited property listings'
-                      : `Up to ${selectedPlan?.listingLimit ?? 1} property listings`}
-                  </p>
-                </div>
-
-                <div className="border-t border-slate-100 pt-4 space-y-2 text-xs">
-                  <div className="flex justify-between text-slate-600">
-                    <span>Plan Amount</span>
-                    <span className="font-semibold text-slate-900">
-                      ₹{(selectedPlan?.price ?? 0).toLocaleString('en-IN')}
-                    </span>
                   </div>
-                  <div className="flex justify-between text-sm font-black text-slate-900 pt-2 border-t border-slate-100">
-                    <span>Total Payable</span>
-                    <span className="text-[#087ed9]">
-                      ₹{(selectedPlan?.price ?? 0).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </div>
-
-                {conflict && (
-                  <div role="alert" data-testid="owner-plan-conflict" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs font-medium text-amber-800">
-                    <p>{conflict}</p>
-                    <Link href="/owner/dashboard/payments" className="mt-1.5 inline-block font-bold text-[#087ed9] hover:underline">
-                      View my current plan
-                    </Link>
-                  </div>
-                )}
-
-                {error && (
-                  <p data-testid="owner-plan-error" role="alert" className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-medium text-rose-700">
-                    {error}
-                  </p>
-                )}
-
-                {paymentConfig && paymentConfig.provider === 'none' && (
-                  <p className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
-                    CCAvenue online payment checkout is not configured on this environment yet.
-                  </p>
-                )}
-
-                <button
-                  type="button"
-                  data-testid="owner-ccavenue-pay-btn"
-                  disabled={busy || !selectedPlan}
-                  onClick={handleCCAvenuePay}
-                  className="w-full h-11 rounded-xl bg-[#087ed9] hover:bg-[#0070c9] text-sm font-semibold text-white transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <span>{busy ? 'Redirecting…' : 'Pay with CCAvenue'}</span>
-                  <ArrowRight size={16} />
-                </button>
-              </div>
+                );
+              })}
             </div>
           )}
+
+          <div className="flex justify-center pt-2">
+            <button
+              type="button"
+              data-testid="owner-skip-payment-btn"
+              disabled={busy}
+              onClick={() => router.push('/owner/dashboard')}
+              className="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-5 h-10 text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer disabled:opacity-50"
+            >
+              Skip for Now
+            </button>
+          </div>
         </div>
       </main>
+
+      <PlanConfirmationModal
+        open={Boolean(selectedPlan)}
+        plan={modalPlan}
+        busy={busy}
+        error={error}
+        conflict={conflict}
+        conflictHref="/owner/dashboard/payments"
+        conflictLinkLabel="View my current plan"
+        gatewayUnavailableNotice={Boolean(
+          selectedPlan && selectedPlan.price > 0 && paymentConfig && paymentConfig.provider === 'none',
+        )}
+        onConfirm={handleConfirm}
+        onClose={closeModal}
+      />
+
       <Footer />
     </>
   );

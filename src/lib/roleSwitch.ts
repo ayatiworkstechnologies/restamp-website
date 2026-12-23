@@ -25,6 +25,7 @@
 import { apiGet } from '@/lib/api/client';
 import { asRole, normalizeRoles, selectRoleAndConfirm, type MeOut } from '@/lib/api/auth';
 import { getMySubscriptions } from '@/lib/api/subscriptions';
+import { DEALER_ENABLED, DEALER_UNAVAILABLE_MESSAGE } from '@/lib/features';
 import type { BackendRole } from '@/lib/api/session';
 
 export const ROLE_HOME: Record<BackendRole, string> = {
@@ -84,6 +85,9 @@ export async function activateRoleAndResolveDestination(
   role: BackendRole,
   availableRoles: readonly BackendRole[],
 ): Promise<{ me: MeOut; destination: string }> {
+  if (role === 'BROKER' && !DEALER_ENABLED) {
+    throw new RoleSwitchError(DEALER_UNAVAILABLE_MESSAGE);
+  }
   if (!availableRoles.includes(role)) {
     throw new RoleSwitchError('This role is not available for your account.');
   }
@@ -116,8 +120,9 @@ export async function switchWorkspaceRole(
 }
 
 /**
- * Roles the account can switch between (profile page and header popup).
+ * Roles the account can switch between (profile page and header switch control).
  * Prefers the backend capabilities from GET /auth/me; falls back to the session roles.
+ * Dealer (BROKER) is excluded while DEALER_ENABLED is false.
  */
 export function resolveProfileSwitchRoles(
   me: Pick<MeOut, 'available_roles' | 'capabilities'> | null | undefined,
@@ -128,14 +133,15 @@ export function resolveProfileSwitchRoles(
     | null
     | undefined;
   if (Array.isArray(caps?.switchable_roles)) {
-    return normalizeRoles(caps.switchable_roles);
+    const normalized = normalizeRoles(caps.switchable_roles);
+    return DEALER_ENABLED ? normalized : normalized.filter((r) => r !== 'BROKER');
   }
   if (me) {
     const out = normalizeRoles(me.available_roles);
     if (caps?.buyer === true && !out.includes('BUYER')) out.unshift('BUYER');
     if (caps?.owner === true && !out.includes('OWNER')) out.push('OWNER');
-    if (caps?.dealer === true && !out.includes('BROKER')) out.push('BROKER');
-    return out;
+    if (DEALER_ENABLED && caps?.dealer === true && !out.includes('BROKER')) out.push('BROKER');
+    return DEALER_ENABLED ? out : out.filter((r) => r !== 'BROKER');
   }
-  return [...fallbackRoles];
+  return DEALER_ENABLED ? [...fallbackRoles] : fallbackRoles.filter((r) => r !== 'BROKER');
 }

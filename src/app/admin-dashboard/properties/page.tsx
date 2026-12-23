@@ -49,6 +49,7 @@ function PropertyManagementContent() {
   const [filters, setFilters] = useState<PropertyFilters>({
     search: "",
     status: "All",
+    postedAs: "All",
     type: "All",
     bhk: "All",
     sortBy: "newest",
@@ -81,6 +82,9 @@ function PropertyManagementContent() {
       .filter((p) => {
         // Status filter
         if (filters.status !== "All" && p.status !== filters.status) return false;
+
+        // Posted As classification filter
+        if (filters.postedAs !== "All" && (p.postedAs || "OWNER") !== filters.postedAs) return false;
 
         // Type filter
         if (filters.type !== "All" && p.type !== filters.type) return false;

@@ -9,18 +9,20 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import {
+import { loadTsModule } from './_tsLoader.mjs';
+
+const {
   getBuyerBhkRequest,
   matchesBuyerBhk,
   parseBuyerBhkQuery,
   setBuyerBhkQuery,
-} from '../src/lib/buyerListingBhk.ts';
-import {
+} = loadTsModule('src/lib/buyerListingBhk.ts');
+const {
   FALLBACK_PROPERTY_METADATA,
   buildPropertyMetadata,
-} from '../src/lib/propertyMetadata.ts';
-import robots from '../src/app/robots.ts';
-import { fetchPublicListingIds } from '../src/app/sitemap.ts';
+} = loadTsModule('src/lib/propertyMetadata.ts');
+const robots = loadTsModule('src/app/robots.ts').default;
+const { fetchPublicListingIds } = loadTsModule('src/app/sitemap.ts');
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 let passed = 0;

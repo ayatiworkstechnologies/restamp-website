@@ -25,28 +25,34 @@ import {
 } from 'lucide-react';
 import type { Property } from '@/data/properties';
 import { matchesBuyerBhk } from '@/lib/buyerListingBhk';
-import { matchesLocation, useActiveLocations } from '@/lib/locations';
+import { matchesLocation } from '@/lib/locations';
+import { formatCanonicalTypeLabel, normalizePropertyTypeUi } from '@/lib/propertyTypes';
+import StateDistrictFilter from '@/components/property/StateDistrictFilter';
 
 export interface FilterValues {
   purpose: 'Buy' | 'Resale' | 'Rent' | 'Lease';
+  state: string;
+  district: string;
   city?: string;
-  locality: string; // 'All Chennai', 'Alwarpet', 'Velachery', etc.
+  locality: string;
   propertyType: string;
-  bhk: string[]; // ['1', '2', '3', '4', '5+']
-  budget: string; // 'any', 'under-75l', etc.
+  bhk: string[];
+  budget: string;
   customMinPrice?: number;
   customMaxPrice?: number;
-  furnishing: string[]; // ['Furnished', 'Semi-Furnished', 'Unfurnished']
-  facing: string[]; // ['East', 'North', 'North-East', 'West', 'South']
-  badges: string[]; // ['New launch', 'Under construction', 'Verified']
-  amenities: string[]; // ['pool', 'gym', 'parking', 'shield', 'clubhouse', 'playground', 'garden', 'power']
+  furnishing: string[];
+  facing: string[];
+  badges: string[];
+  amenities: string[];
   verifiedOnly: boolean;
 }
 
 export const initialFilterValues: FilterValues = {
   purpose: 'Buy',
-  city: 'Chennai',
-  locality: 'All Chennai',
+  state: '',
+  district: '',
+  city: '',
+  locality: '',
   propertyType: 'All property types',
   bhk: [],
   budget: 'any',
@@ -68,40 +74,14 @@ interface FullFiltersModalProps {
   allProperties: Property[];
 }
 
-export const chennaiLocalities = [
-  'All Chennai',
-  'Alwarpet',
-  'Velachery',
-  'Anna Nagar',
-  'ECR',
-  'OMR',
-  'Adyar',
-  'Besant Nagar',
-  'Guindy',
-  'Porur',
-  'Guduvanchery',
-  'Teynampet',
-  'Ambattur',
-];
-
-/**
- * Locality options for search filters: "All Chennai" followed by the live
- * locations admin manages (Admin → Locations). Falls back to the static list
- * before the store loads; keeps a value that came from the URL selectable.
- */
-export function useChennaiLocalityOptions(current?: string): string[] {
-  const live = useActiveLocations().map((l) => l.name);
-  const list = live.length ? ['All Chennai', ...live] : chennaiLocalities;
-  return current && current !== 'All localities' && !list.includes(current) ? [...list, current] : list;
-}
-
 const propertyTypes = [
   { label: 'All property types', icon: Building2 },
-  { label: 'Home', icon: Home },
-  { label: 'Apartments', icon: Building2 },
-  { label: 'Villas', icon: Home },
-  { label: 'Plots', icon: MapPin },
+  { label: 'Apartment', icon: Building2 },
+  { label: 'Home / Villa', icon: Home },
+  { label: 'Builder Floor', icon: Layers },
+  { label: 'Plot', icon: MapPin },
   { label: 'Land', icon: MapPin },
+  { label: 'Studio Apartment', icon: Sparkles },
   { label: 'Commercial', icon: Briefcase },
 ];
 
@@ -157,7 +137,9 @@ const amenityOptions = [
 
 export function countActiveFilters(f: FilterValues): number {
   let count = 0;
-  if (f.locality && f.locality !== 'All Chennai' && f.locality !== 'All localities') count++;
+  if (f.state && f.state.trim()) count++;
+  if (f.district && f.district.trim()) count++;
+  if (f.locality && f.locality.trim() && f.locality !== 'All Chennai' && f.locality !== 'All localities') count++;
   if (f.propertyType !== 'All property types') count++;
   if (f.bhk.length > 0) count += f.bhk.length;
   if (f.budget !== 'any') count++;
@@ -172,59 +154,35 @@ export function countActiveFilters(f: FilterValues): number {
 
 export function filterPropertiesWithValues(list: Property[], f: FilterValues): Property[] {
   return list.filter((prop) => {
-    // Purpose
     if (f.purpose && prop.purpose && prop.purpose !== f.purpose) {
       return false;
     }
 
-    // Chennai Locality Filter
-    if (f.locality && f.locality !== 'All Chennai' && f.locality !== 'All localities') {
+    if (f.state && f.state.trim() && prop.state) {
+      if (prop.state.trim().toLowerCase() !== f.state.trim().toLowerCase()) {
+        return false;
+      }
+    }
+
+    if (f.district && f.district.trim() && prop.district) {
+      if (!prop.district.trim().toLowerCase().includes(f.district.trim().toLowerCase())) {
+        return false;
+      }
+    }
+
+    if (f.locality && f.locality.trim() && f.locality !== 'All Chennai' && f.locality !== 'All localities') {
       if (!matchesLocation(f.locality, prop.locality, prop.area, prop.address)) {
         return false;
       }
     }
 
-    // Property Type
     if (f.propertyType && f.propertyType !== 'All property types') {
-      const typeLower = f.propertyType.toLowerCase();
-      if (typeLower === 'home') {
-        const isHome =
-          prop.propertyCategory === 'Home' ||
-          prop.propertyCategory === 'Apartments' ||
-          prop.propertyCategory === 'Villas' ||
-          prop.name.toLowerCase().includes('house') ||
-          prop.name.toLowerCase().includes('residence') ||
-          prop.name.toLowerCase().includes('flat');
-        if (!isHome) return false;
-      } else if (typeLower === 'apartments') {
-        const isApartment =
-          prop.propertyCategory === 'Apartments' ||
-          prop.propertyType?.toLowerCase().includes('apartment') ||
-          prop.propertyType?.toLowerCase().includes('flat') ||
-          prop.propertyType?.toLowerCase().includes('penthouse');
-        if (!isApartment) return false;
-      } else if (typeLower === 'villas') {
-        const isVilla =
-          prop.propertyCategory === 'Villas' ||
-          prop.propertyType?.toLowerCase().includes('villa');
-        if (!isVilla) return false;
-      } else if (typeLower === 'plots') {
-        const isPlot =
-          prop.propertyCategory === 'Plots' ||
-          prop.propertyType?.toLowerCase().includes('plot');
-        if (!isPlot) return false;
-      } else if (typeLower === 'land' || typeLower === 'farmhouse' || typeLower === 'agricultural land') {
-        const isLand =
-          prop.type === 'AGRICULTURAL_LAND' ||
-          prop.propertyType?.toLowerCase().includes('land');
-        if (!isLand) return false;
-      } else if (typeLower === 'commercial') {
-        const isCommercial =
-          prop.propertyCategory === 'Commercial' ||
-          prop.propertyType?.toLowerCase().includes('commercial') ||
-          prop.propertyType?.toLowerCase().includes('office') ||
-          prop.propertyType?.toLowerCase().includes('showroom');
-        if (!isCommercial) return false;
+      const targetUi = normalizePropertyTypeUi(f.propertyType);
+      const propUi = formatCanonicalTypeLabel(prop.type, prop.propertySubtype);
+      if (targetUi === 'Apartment') {
+        if (prop.type !== 'APARTMENT' && propUi !== 'Apartment') return false;
+      } else if (targetUi !== propUi) {
+        return false;
       }
     }
 
@@ -333,7 +291,6 @@ export default function FullFiltersModal({
   // Local state inside modal for fast interactive editing
   const [draft, setDraft] = useState<FilterValues>(filters);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const localityOptions = useChennaiLocalityOptions(draft.locality);
 
   // Sync draft when opened or external filters change
   useEffect(() => {
@@ -523,33 +480,32 @@ export default function FullFiltersModal({
             </div>
           </div>
 
-          {/* Section 2: Chennai Locality Selection */}
+          {/* Section 2: Pan-India State & District Location Filter */}
           <div className="pt-6">
             <div className="flex items-center justify-between mb-3">
               <label className="text-xs font-extrabold text-slate-900 tracking-wider uppercase">
-                Select Chennai Locality
+                Location (All India)
               </label>
-              <span className="text-[11px] text-[#087ed9] font-bold">Chennai Only</span>
+              {(draft.state || draft.district) && (
+                <button
+                  type="button"
+                  onClick={() => setDraft((prev) => ({ ...prev, state: '', district: '', locality: '', city: '' }))}
+                  className="text-[11px] font-bold text-[#087ed9] hover:underline cursor-pointer"
+                >
+                  Reset to All India
+                </button>
+              )}
             </div>
-            <div className="flex flex-wrap gap-2">
-              {localityOptions.map((loc) => {
-                const isSelected = (draft.locality || 'All Chennai') === loc;
-                return (
-                  <button
-                    key={loc}
-                    type="button"
-                    onClick={() => setDraft((prev) => ({ ...prev, locality: loc }))}
-                    className={`px-3.5 py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition cursor-pointer border ${
-                      isSelected
-                        ? 'bg-[#087ed9] text-white border-[#087ed9] shadow-xs'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    {loc}
-                  </button>
-                );
-              })}
-            </div>
+            <StateDistrictFilter
+              state={draft.state}
+              district={draft.district}
+              onChangeState={(nextState) =>
+                setDraft((prev) => ({ ...prev, state: nextState, district: '', locality: '', city: '' }))
+              }
+              onChangeDistrict={(nextDistrict) =>
+                setDraft((prev) => ({ ...prev, district: nextDistrict }))
+              }
+            />
           </div>
 
           {/* Section 3: Property Type */}

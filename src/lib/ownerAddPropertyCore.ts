@@ -17,6 +17,7 @@ export type OwnerListingWritePayload = Record<string, unknown>;
 // Step metadata & exact option lists
 // ---------------------------------------------------------------------------
 
+export type PostedAsOption = 'OWNER' | 'MEDIATOR';
 export type LookingToOption = 'New' | 'Rent' | 'Resale' | 'Lease';
 export type PropertyCategoryOption = 'Residential' | 'Commercial';
 export type PhotoCategoryOption =
@@ -245,6 +246,7 @@ export interface AddPropertyPhotoItem {
   originalUrl?: string;
   filename?: string;
   mimeType?: string;
+  fileSize?: number;
   createdAt?: number;
   moderationStatus?: string;
   moderationReason?: string | null;
@@ -252,6 +254,7 @@ export interface AddPropertyPhotoItem {
 
 export interface MobileAddPropertyForm {
   // Step 1: Basic
+  postedAs: PostedAsOption | '';
   lookingTo: LookingToOption;
   category: PropertyCategoryOption;
   propertyType: string;
@@ -309,6 +312,7 @@ export interface MobileAddPropertyForm {
 
 export function createEmptyAddPropertyForm(): MobileAddPropertyForm {
   return {
+    postedAs: '',
     lookingTo: 'Rent',
     category: 'Residential',
     propertyType: '',
@@ -602,17 +606,104 @@ export function applyPlaceResultToLocation(
 // Photo & File Validation Helpers
 // ---------------------------------------------------------------------------
 
-const ALLOWED_PHOTO_MIME = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const ALLOWED_PHOTO_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ALLOWED_PHOTO_EXT = /\.(jpe?g|png|webp)$/i;
+const EXT_TO_CANONICAL_MIME: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
+
+function photoExt(name: string): string {
+  const m = /\.[a-z0-9]+$/i.exec((name || '').split(/[?#]/)[0].trim());
+  return m ? m[0].toLowerCase() : '';
+}
+
+function normalizeDeclaredPhotoMime(type: string | undefined): string {
+  const raw = (type || '').toLowerCase().split(';')[0].trim();
+  if (raw === 'image/jpg' || raw === 'image/pjpeg') return 'image/jpeg';
+  return raw;
+}
+
+export function sniffImageMimeFromBytes(bytes: Uint8Array): string | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return 'image/webp';
+  }
+  return null;
+}
 
 export function validatePhotoFile(file: File): string | null {
-  const typeOk = file.type ? ALLOWED_PHOTO_MIME.has(file.type.toLowerCase()) : false;
-  const extOk = ALLOWED_PHOTO_EXT.test(file.name || '');
-  if (!typeOk && !extOk) {
+  const ext = photoExt(file.name || '');
+  const mime = normalizeDeclaredPhotoMime(file.type);
+  if (ext === '.jfif' || ext === '.heic' || ext === '.heif' || mime === 'image/heic' || mime === 'image/heif') {
+    return `${file.name}: Unsupported image format (${ext || mime}). Only JPG, PNG, or WEBP images are supported — please convert and upload one.`;
+  }
+  const extMime = EXT_TO_CANONICAL_MIME[ext];
+  if (!extMime && !ALLOWED_PHOTO_MIME.has(mime)) {
     return `${file.name}: Only JPG, PNG, or WEBP images are supported.`;
   }
+  if (ext && !extMime) {
+    return `${file.name}: Unsupported file extension (${ext}). Please choose a JPG, PNG, or WEBP image.`;
+  }
+  if (mime && !ALLOWED_PHOTO_MIME.has(mime)) {
+    return `${file.name}: Unsupported image type (${mime}). Only JPG, PNG, or WEBP images are supported.`;
+  }
+  if (extMime && mime && extMime !== mime) {
+    return `${file.name}: File extension (${ext}) does not match image type (${mime}).`;
+  }
+  if (file.size <= 0) {
+    return `${file.name}: Image file is empty.`;
+  }
   if (file.size > MAX_PHOTO_BYTES) {
-    return `${file.name}: Image exceeds the 1 MB limit.`;
+    return `${file.name}: Each photo must be 1 MB or smaller.`;
+  }
+  return null;
+}
+
+export async function validatePhotoFileSignature(file: File): Promise<string | null> {
+  const basic = validatePhotoFile(file);
+  if (basic) return basic;
+  if (typeof file.slice !== 'function') return null;
+  const buf = await file.slice(0, 16).arrayBuffer();
+  const detected = sniffImageMimeFromBytes(new Uint8Array(buf));
+  if (!detected) {
+    return `${file.name}: File content is not a valid JPG, PNG, or WEBP image.`;
+  }
+  const ext = photoExt(file.name || '');
+  const extMime = EXT_TO_CANONICAL_MIME[ext];
+  const declared = normalizeDeclaredPhotoMime(file.type);
+  if (extMime && extMime !== detected) {
+    return `${file.name}: File content does not match the ${ext} extension.`;
+  }
+  if (declared && declared !== detected) {
+    return `${file.name}: File content does not match image type (${declared}).`;
   }
   return null;
 }
@@ -658,6 +749,9 @@ export function validateAddPropertyStep(
   const indianStates = options?.indianStates || [];
 
   if (step === 1) {
+    if (!isEditing && form.postedAs !== 'OWNER' && form.postedAs !== 'MEDIATOR') {
+      errors.postedAs = 'Please select whether you are posting as Owner or Mediator';
+    }
     if (!form.propertyType) {
       errors.propertyType = 'Please select a property type';
     }
@@ -1075,6 +1169,7 @@ export function buildAddPropertyPayload(
   const addressLine = buildAddressLine(form.location);
 
   const payload: OwnerListingWritePayload = {
+    posted_as: form.postedAs === 'MEDIATOR' ? 'MEDIATOR' : 'OWNER',
     title: formatPropertyTitle(form),
     transaction_type: transactionType,
     property_type: propertyType,
@@ -1150,7 +1245,10 @@ export function buildAddPropertyPayload(
 export function buildUpdatePropertyPayload(
   form: MobileAddPropertyForm,
 ): OwnerListingWritePayload {
-  return buildAddPropertyPayload(form);
+  const payload = buildAddPropertyPayload(form);
+  // posted_as is immutable after listing creation and must never be sent on PATCH
+  delete payload.posted_as;
+  return payload;
 }
 
 // ---------------------------------------------------------------------------
@@ -1179,6 +1277,7 @@ function bhkFromBedrooms(bedrooms: number | null | undefined, subtype?: string |
 export function toEditForm(detail: OwnerListingOut): MobileAddPropertyForm {
   const form = createEmptyAddPropertyForm();
 
+  form.postedAs = String(detail.posted_as || '').trim().toUpperCase() === 'MEDIATOR' ? 'MEDIATOR' : 'OWNER';
   form.lookingTo = REVERSE_TRANSACTION_MAP[detail.transaction_type] || 'Rent';
 
   const subtype = (detail.property_subtype || '').trim();
@@ -1341,8 +1440,11 @@ export function normalizeDraftSnapshot(raw: unknown): { form: MobileAddPropertyF
       ? source.photosList
       : [];
 
+  const rawPostedAs = String(source.postedAs ?? source.posted_as ?? '').trim().toUpperCase();
+
   const form: MobileAddPropertyForm = {
     ...empty,
+    postedAs: (rawPostedAs === 'OWNER' || rawPostedAs === 'MEDIATOR' ? rawPostedAs : '') as PostedAsOption | '',
     lookingTo: (['New', 'Rent', 'Resale', 'Lease'].includes(String(source.lookingTo || ''))
       ? String(source.lookingTo)
       : source.purpose === 'Sell'

@@ -40,6 +40,7 @@ export function PropertyHeader({
     const headers = [
       "ID",
       "Title",
+      "Classification",
       "Type",
       "BHK",
       "Price (INR)",
@@ -55,6 +56,7 @@ export function PropertyHeader({
     const rows = properties.map((p) => [
       p.id,
       `"${p.title.replace(/"/g, '""')}"`,
+      p.postedAs || "OWNER",
       p.type,
       p.bhk,
       p.price,

@@ -7,8 +7,22 @@ import { toast } from "@/lib/notify";
 import { downloadInvoicePdf, type InvoiceData } from "@/lib/invoice";
 import { DEFAULT_TEMPLATE, type InvoiceTemplate } from "@/lib/invoice-template";
 import { downloadAdminInvoicePdf, getAdminInvoice, type AdminInvoice } from "@/lib/api/admin";
-import { apiDownloadBlob, apiGet } from "@/lib/api/client";
+import { downloadPaymentInvoicePdf, getPaymentInvoice } from "@/lib/api/subscriptions";
+import type { BackendRole } from "@/lib/api/session";
 import { InvoiceDocument } from "@/components/invoice/InvoiceDocument";
+
+function parseRoleParam(raw: string | null): BackendRole | undefined {
+  const upper = (raw || "").trim().toUpperCase();
+  if (upper === "BUYER" || upper === "OWNER" || upper === "BROKER") return upper;
+  return undefined;
+}
+
+function toInvoiceRole(raw: string | null | undefined): "buyer" | "owner" | "dealer" {
+  const upper = String(raw || "").toUpperCase();
+  if (upper === "BUYER") return "buyer";
+  if (upper === "BROKER" || upper === "DEALER") return "dealer";
+  return "owner";
+}
 
 function mapTemplateSnapshot(snap: Record<string, unknown>, fallbackTitle?: string): InvoiceTemplate {
   return {
@@ -38,7 +52,7 @@ function fromBackendInvoice(inv: AdminInvoice): { data: InvoiceData; tpl: Invoic
   const sgstRupees = inv.sgst_paise / 100;
   const payload = (inv.snapshot_payload || {}) as Record<string, unknown>;
   const roleStr = String(payload.plan_role || "OWNER").toUpperCase();
-  const role = roleStr === "BUYER" ? "buyer" : roleStr === "BROKER" ? "dealer" : "owner";
+  const role = toInvoiceRole(roleStr);
   return {
     kind: "admin",
     tpl,
@@ -97,8 +111,16 @@ function fromBackendInvoice(inv: AdminInvoice): { data: InvoiceData; tpl: Invoic
 function InvoiceView() {
   const { id } = useParams<{ id: string }>();
   const search = useSearchParams();
+  const sourceParam = (search.get("source") || "").toLowerCase();
+  const roleParam = parseRoleParam(search.get("role"));
   const [loading, setLoading] = useState(true);
-  const [invState, setInvState] = useState<{ data: InvoiceData; tpl: InvoiceTemplate; backendId?: number; mode: "admin" | "payment" } | null>(null);
+  const [invState, setInvState] = useState<{
+    data: InvoiceData;
+    tpl: InvoiceTemplate;
+    backendId?: number;
+    mode: "admin" | "payment";
+    role?: BackendRole;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const printed = useRef(false);
 
@@ -109,54 +131,53 @@ function InvoiceView() {
       setLoading(false);
       return;
     }
+    const forcePaymentMode = sourceParam === "payment" || Boolean(roleParam);
     let cancelled = false;
     (async () => {
-      try {
-        const adm = await getAdminInvoice(numericId);
-        if (!cancelled) {
-          const mapped = fromBackendInvoice(adm);
-          setInvState({ ...mapped, backendId: adm.id, mode: "admin" });
-          setLoading(false);
-          return;
+      if (!forcePaymentMode) {
+        try {
+          const adm = await getAdminInvoice(numericId);
+          if (!cancelled) {
+            const mapped = fromBackendInvoice(adm);
+            setInvState({ ...mapped, backendId: adm.id, mode: "admin" });
+            setLoading(false);
+            return;
+          }
+        } catch {
+          /* Try user payment invoice endpoint if caller is a regular customer or passed payment_id */
         }
-      } catch {
-        /* Try user payment invoice endpoint if caller is a regular customer or passed payment_id */
       }
       try {
-        const payInv = await apiGet<{
-          id?: number;
-          invoice_number: string;
-          issued_at: string;
-          seller: { name: string; legal_name?: string; gstin?: string; support?: string };
-          buyer: { user_id: number; name?: string; email?: string };
-          plan: { code?: string; name?: string; description?: string };
-          payment: { provider: string; provider_payment_id?: string; provider_order_id?: string; paid_at?: string };
-          amount_paise: number;
-          taxable_paise?: number;
-          cgst_rate?: number;
-          sgst_rate?: number;
-          cgst_paise?: number;
-          sgst_paise?: number;
-          document_title?: string;
-        }>(`/payments/${numericId}/invoice`);
+        const payInv = await getPaymentInvoice(numericId, roleParam);
         if (!cancelled) {
           const total = payInv.amount_paise / 100;
           const taxable = (payInv.taxable_paise ?? payInv.amount_paise) / 100;
           const cgst = (payInv.cgst_paise ?? 0) / 100;
           const sgst = (payInv.sgst_paise ?? 0) / 100;
-          const tpl: InvoiceTemplate = {
-            ...DEFAULT_TEMPLATE,
-            title: payInv.document_title || DEFAULT_TEMPLATE.title,
-            brandName: payInv.seller.name || DEFAULT_TEMPLATE.brandName,
-            legalName: payInv.seller.legal_name || payInv.seller.name || DEFAULT_TEMPLATE.legalName,
-            email: payInv.seller.support || DEFAULT_TEMPLATE.email,
-            gstin: payInv.seller.gstin || "",
-            cgstRate: payInv.cgst_rate ?? 0,
-            sgstRate: payInv.sgst_rate ?? 0,
-          };
+          const snap =
+            payInv.template_snapshot && typeof payInv.template_snapshot === "object"
+              ? payInv.template_snapshot
+              : {};
+          const tpl = mapTemplateSnapshot(
+            {
+              ...snap,
+              title: payInv.document_title || snap.title,
+              brand_name: snap.brand_name || payInv.seller.name,
+              legal_name: snap.legal_name || payInv.seller.legal_name || payInv.seller.name,
+              address: snap.address || payInv.seller.address || "",
+              phone: snap.phone || payInv.seller.phone || "",
+              email: snap.email || payInv.seller.support,
+              gstin: snap.gstin ?? payInv.seller.gstin ?? "",
+              cgst_rate: payInv.cgst_rate ?? snap.cgst_rate ?? 0,
+              sgst_rate: payInv.sgst_rate ?? snap.sgst_rate ?? 0,
+            },
+            payInv.document_title || undefined,
+          );
+          const resolvedRole = toInvoiceRole(payInv.plan_role || roleParam);
           setInvState({
             backendId: numericId,
             mode: "payment",
+            role: roleParam,
             tpl,
             data: {
               number: payInv.invoice_number,
@@ -164,7 +185,7 @@ function InvoiceView() {
               payment: {
                 id: String(numericId),
                 transactionRef: payInv.payment.provider_payment_id || payInv.payment.provider_order_id || "",
-                role: "owner",
+                role: resolvedRole,
                 subscriberName: payInv.buyer.name || `User #${payInv.buyer.user_id}`,
                 subscriberPhone: payInv.buyer.email || `uid:${payInv.buyer.user_id}`,
                 planId: payInv.plan.code || "",
@@ -182,6 +203,29 @@ function InvoiceView() {
                 verifiedAt: payInv.payment.paid_at || payInv.issued_at,
                 source: "checkout",
               },
+              subscription: payInv.subscription_period_start
+                ? {
+                    id: String(numericId),
+                    role: resolvedRole,
+                    subscriberName: payInv.buyer.name || `User #${payInv.buyer.user_id}`,
+                    subscriberPhone: payInv.buyer.email || `uid:${payInv.buyer.user_id}`,
+                    planId: payInv.plan.code || "",
+                    snapshot: {
+                      name: payInv.plan.name || "",
+                      price: total,
+                      billingCycle: "one_time",
+                      validityDays: null,
+                      limits: {},
+                      version: payInv.template_version ?? 1,
+                    },
+                    amountPaid: total,
+                    currency: "INR",
+                    activatedAt: payInv.subscription_period_start,
+                    expiresAt: payInv.subscription_period_end ?? null,
+                    usage: {},
+                    source: "checkout",
+                  }
+                : undefined,
               lines: [{ label: payInv.plan.name || "Subscription Plan", amount: total }],
               cgst,
               sgst,
@@ -201,7 +245,7 @@ function InvoiceView() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, roleParam, sourceParam]);
 
   useEffect(() => {
     if (invState && search.get("print") === "1" && !printed.current) {
@@ -211,7 +255,13 @@ function InvoiceView() {
   }, [invState, search]);
 
   if (loading) return <div className="p-10 text-center text-sm text-slate-500">Loading invoice…</div>;
-  if (!invState) return <div className="p-10 text-center text-sm text-slate-500">Invoice not found.</div>;
+  if (!invState) {
+    return (
+      <div className="p-10 text-center text-sm text-slate-500">
+        Invoice not found or not accessible for this account role.
+      </div>
+    );
+  }
 
   const pdf = async () => {
     setBusy(true);
@@ -220,7 +270,7 @@ function InvoiceView() {
         const { blob, filename } =
           invState.mode === "admin"
             ? await downloadAdminInvoicePdf(invState.backendId, `${invState.data.number}.pdf`)
-            : await apiDownloadBlob(`/payments/${invState.backendId}/invoice/download`, `${invState.data.number}.pdf`);
+            : await downloadPaymentInvoicePdf(invState.backendId, invState.role, `${invState.data.number}.pdf`);
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;

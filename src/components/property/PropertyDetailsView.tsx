@@ -40,6 +40,8 @@ import Footer from '@/components/layout/Footer';
 import PropertyCard from '@/components/property/PropertyCard';
 import DualToneIcon, { DualToneIconName } from '@/components/ui/DualToneIcon';
 import DealerEnquirySection from '@/components/property/DealerEnquirySection';
+import { MediatorDisclosureBanner, PostedAsBadge } from '@/components/property/PostedAsBadge';
+import { contactPartyTitle, contactRoleLabel } from '@/lib/propertyClassification';
 import { Property } from '@/data/properties';
 import { toggleWishlist, useWishlist } from '@/lib/wishlist';
 import { useOwnerContact } from '@/lib/useOwnerContact';
@@ -186,7 +188,7 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
     { id: 'details', label: 'Property Details' },
     ...(amenities.length ? [{ id: 'amenities', label: 'Amenities' }] : []),
     ...(nearby.length ? [{ id: 'location', label: 'Location' }] : []),
-    { id: 'dealer', label: 'Dealer Details' },
+    { id: 'dealer', label: contactPartyTitle(property.postedAs) },
   ];
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -445,7 +447,6 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
         </nav>
 
         <div className="container-site pt-6" id="overview">
-          {/* Photo Gallery Grid / Flex */}
           {/* Collage adapts to the photo count: 1 photo fills the row, 2–4 photos
               show the hero plus only the side tiles that have a photo. */}
           <div className="flex flex-col md:flex-row gap-3 sm:gap-3.5 w-full h-auto md:h-[430px] lg:h-[460px]">
@@ -523,14 +524,20 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
                   )}
                 </div>
 
-                <div className="sm:border-l sm:border-slate-200 sm:pl-7">
+                <div className="sm:border-l sm:border-slate-200 sm:pl-7 space-y-1.5">
+                  {property.postedAs && (
+                    <div>
+                      <PostedAsBadge postedAs={property.postedAs} size="sm" />
+                    </div>
+                  )}
                   <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
                     {property.name}
                   </h1>
-                  <p className="text-xs sm:text-sm text-slate-500 mt-1 flex items-center gap-1.5">
+                  <p className="text-xs sm:text-sm text-slate-500 flex items-center gap-1.5">
                     <MapPin size={14} className="text-slate-400 shrink-0" />
                     <span>in {property.address || property.area}</span>
                   </p>
+                  <MediatorDisclosureBanner postedAs={property.postedAs} className="mt-2 max-w-2xl" />
                 </div>
               </div>
 
@@ -984,12 +991,12 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
                 <CheckCircle2 size={48} className="text-emerald-500 mx-auto mb-3" />
                 <h3 className="text-xl font-bold text-slate-900">Enquiry Received!</h3>
                 <p className="text-sm text-slate-500 mt-2">
-                  The developer for <strong className="text-slate-800">{property.name}</strong> will contact you shortly.
+                  The {contactRoleLabel(property.postedAs).toLowerCase()} for <strong className="text-slate-800">{property.name}</strong> will contact you shortly.
                 </p>
               </div>
             ) : (
               <div>
-                <p className="eyebrow text-[#087ed9]">CONNECT WITH DEVELOPER</p>
+                <p className="eyebrow text-[#087ed9]">CONNECT WITH {contactRoleLabel(property.postedAs).toUpperCase()}</p>
                 <h3 className="text-xl font-bold text-slate-900 mt-1">
                   Enquire about {property.name}
                 </h3>

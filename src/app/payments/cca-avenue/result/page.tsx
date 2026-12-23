@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { DEALER_ENABLED } from '@/lib/features';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Loader2, RefreshCw, XCircle } from 'lucide-react';
@@ -12,13 +13,14 @@ import { errorMessage, isApiError } from '@/lib/api/client';
 import {
   clearCCAvenuePending,
   getCCAvenuePaymentStatus,
+  getMySubscriptions,
   loadCCAvenuePending,
   type CCAvenuePendingCheckout,
   type CCAvenueStatusOut,
 } from '@/lib/api/subscriptions';
+import { invoiceUrlForPayment } from '@/components/subscriptions/PaymentHistorySection';
 import { syncOwnerSubscription } from '@/lib/ownerPlan';
 import { syncDealerSubscription } from '@/lib/dealerPlan';
-import { getBuyerPlanStatus } from '@/lib/api/buyer';
 import { nextCCAvenuePollDelayMs } from '@/lib/ccavenuePoll';
 
 function inferPurchasedRole(
@@ -76,12 +78,12 @@ function CCAvenueResultContent() {
     } else if (roleHint === 'BROKER') {
       await syncDealerSubscription().catch(() => null);
     } else if (roleHint === 'BUYER') {
-      await getBuyerPlanStatus().catch(() => null);
+      await getMySubscriptions().catch(() => null);
     } else {
       await Promise.all([
         syncOwnerSubscription().catch(() => null),
         syncDealerSubscription().catch(() => null),
-        getBuyerPlanStatus().catch(() => null),
+        getMySubscriptions().catch(() => null),
       ]);
     }
   }, []);
@@ -203,6 +205,13 @@ function CCAvenueResultContent() {
       ? '/dealer/payment'
       : '/plans';
 
+  const historyHref =
+    purchasedRole === 'OWNER'
+      ? '/owner/dashboard/payments'
+      : purchasedRole === 'BROKER'
+      ? '/dealer/dashboard/payments'
+      : '/plans';
+
   return (
     <main className="min-h-[75vh] bg-slate-50 py-12 px-4 sm:px-6">
       <div className="max-w-xl mx-auto">
@@ -252,13 +261,24 @@ function CCAvenueResultContent() {
                 )}
               </dl>
 
-              <Link
-                href={continueHref}
-                className="w-full h-11 rounded-xl bg-[#087ed9] hover:bg-[#0070c9] text-sm font-bold text-white transition flex items-center justify-center gap-2"
-              >
-                <span>Continue</span>
-                <ArrowRight size={16} />
-              </Link>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <Link
+                  href={invoiceUrlForPayment(result.payment_id, purchasedRole)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="ccav-result-view-invoice-btn"
+                  className="flex-1 h-11 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 transition flex items-center justify-center gap-2"
+                >
+                  View Invoice
+                </Link>
+                <Link
+                  href={continueHref}
+                  className="flex-1 h-11 rounded-xl bg-[#087ed9] hover:bg-[#0070c9] text-sm font-bold text-white transition flex items-center justify-center gap-2"
+                >
+                  <span>Continue</span>
+                  <ArrowRight size={16} />
+                </Link>
+              </div>
             </div>
           ) : result?.status === 'FAILED' ? (
             <div className="space-y-5" data-testid="ccav-result-failed">
@@ -367,7 +387,7 @@ function CCAvenueResultContent() {
                   </button>
                 )}
                 <Link
-                  href="/owner/dashboard/payments"
+                  href={historyHref}
                   className="flex-1 h-11 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center justify-center"
                 >
                   View Payment History
@@ -387,9 +407,11 @@ function CCAvenueResultContent() {
                 <Link href="/owner/payment" className="h-10 px-4 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 flex items-center">
                   Owner Plans
                 </Link>
-                <Link href="/dealer/payment" className="h-10 px-4 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 flex items-center">
-                  Dealer Plans
-                </Link>
+                {DEALER_ENABLED && (
+                  <Link href="/dealer/payment" className="h-10 px-4 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 flex items-center">
+                    Dealer Plans
+                  </Link>
+                )}
               </div>
             </div>
           )}

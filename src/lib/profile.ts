@@ -1,4 +1,5 @@
 import { BackendRole, clearSession, getSession, Session } from '@/lib/api/session';
+import { clearCachedUserLocation } from '@/lib/userLocationStore';
 
 export type Profile = {
   userId?: number;
@@ -25,13 +26,13 @@ function readStoredCityAndJoined(userId: number): { city: string; joinedAt: stri
       const parsed = JSON.parse(raw) as Partial<Profile>;
       if (parsed && (!parsed.userId || parsed.userId === userId)) {
         return {
-          city: parsed.city || 'Chennai',
+          city: parsed.city || '',
           joinedAt: parsed.joinedAt || new Date().toISOString(),
         };
       }
     }
   } catch {}
-  return { city: 'Chennai', joinedAt: new Date().toISOString() };
+  return { city: '', joinedAt: new Date().toISOString() };
 }
 
 /**
@@ -109,6 +110,7 @@ export function formatPhoneDisplay(phone: string | null | undefined): string {
 // Every logout path calls this, so it also ends the backend session.
 export function clearProfile() {
   clearSession();
+  clearCachedUserLocation();
   try {
     localStorage.removeItem(KEY);
     window.dispatchEvent(new Event('profile-change'));

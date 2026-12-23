@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Property } from "@/types/property";
 import { usePropertyStore } from "@/context/property-context";
+import { PostedAsBadge } from "@/components/property/PostedAsBadge";
 import { verifyCountdown } from "@/lib/auto-verify";
 import { useNow } from "@/lib/use-now";
 
@@ -100,6 +101,7 @@ export function PropertyDetailModal({
             >
               {property.status}
             </span>
+            <PostedAsBadge postedAs={property.postedAs || "OWNER"} size="sm" />
 
             {property.status === "Pending" && (
               <span className="hidden sm:inline text-xs font-semibold text-[#087ed9]">{verifyCountdown(property.submittedAt, now)}</span>
@@ -439,10 +441,11 @@ export function PropertyDetailModal({
                     {property.owner.name.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-base font-extrabold text-[#19273f]">
                         {property.owner.name}
                       </h3>
+                      <PostedAsBadge postedAs={property.postedAs || "OWNER"} />
                     </div>
                     <div className="mt-1 text-xs text-[#8090a7]">
                       {property.owner.accountType} · Member since {property.owner.joinedDate}

@@ -5,20 +5,20 @@ import { parseBuyerListingPurpose, type BuyerListingPurpose } from '@/lib/buyerL
 
 const listingMetadata: Record<BuyerListingPurpose, Metadata> = {
   Buy: {
-    title: 'Buy Properties in Chennai - Verified Homes, Apartments & Villas | Restamp',
-    description: 'Explore homes, apartments, and residential properties listed across Chennai on Restamp.',
+    title: 'Buy Properties Across India - Verified Homes, Apartments & Villas | Restamp',
+    description: 'Explore homes, apartments, villas, plots, and commercial properties listed across India on Restamp.',
   },
   Rent: {
-    title: 'Properties for Rent in Chennai | Restamp',
-    description: 'Explore homes, apartments, and other properties for rent across Chennai on Restamp.',
+    title: 'Properties for Rent Across India | Restamp',
+    description: 'Explore homes, apartments, and other properties for rent across India on Restamp.',
   },
   Resale: {
-    title: 'Resale Properties in Chennai | Restamp',
-    description: 'Explore resale homes, apartments, and other properties across Chennai on Restamp.',
+    title: 'Resale Properties Across India | Restamp',
+    description: 'Explore resale homes, apartments, and other properties across India on Restamp.',
   },
   Lease: {
-    title: 'Properties for Lease in Chennai | Restamp',
-    description: 'Explore offices, commercial spaces, and other properties for lease across Chennai on Restamp.',
+    title: 'Properties for Lease Across India | Restamp',
+    description: 'Explore offices, commercial spaces, and other properties for lease across India on Restamp.',
   },
 };
 

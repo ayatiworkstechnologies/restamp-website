@@ -111,13 +111,20 @@ async function mockBackendSession(page: Page, role: 'BUYER' | 'OWNER' | 'BROKER'
   });
 }
 
-test('Owner on /pricing enters Dealer payment directly without role-switch redirect', async ({ page }) => {
+test('Owner on /pricing sees Buyer and Owner tabs only while Dealer is hidden', async ({ page }) => {
   await seedSession(page, { role: 'OWNER', availableRoles: ['BUYER', 'OWNER'] });
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      'restamp_profile',
+      JSON.stringify({ userId: 101, name: 'Cross Role User', email: 'user@example.com', mobile: '', role: 'owner', city: '', joinedAt: '2026-12-01T00:00:00Z' }),
+    );
+  });
   await mockBackendSession(page, 'OWNER');
   await page.goto('/pricing');
-  await page.getByRole('button', { name: /^Dealer plans/i }).click();
-  const cta = page.getByRole('link', { name: /Get started/i }).first();
-  await expect(cta).toHaveAttribute('href', '/dealer/payment');
+  await expect(page.getByRole('tab', { name: /^Buyer$/i })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /^Owner$/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Dealer plans/i })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: /^Dealer$/i })).toHaveCount(0);
 });
 
 test('Dealer on /pricing enters Owner payment directly without role-switch redirect', async ({ page }) => {
@@ -129,7 +136,7 @@ test('Dealer on /pricing enters Owner payment directly without role-switch redir
   await expect(cta).toHaveAttribute('href', '/owner/payment');
 });
 
-test('Buyer on /pricing enters Owner and Dealer payment directly without role-switch redirect', async ({ page }) => {
+test('Buyer on /pricing enters Owner payment directly and Dealer tab remains hidden', async ({ page }) => {
   await seedSession(page, { role: 'BUYER', availableRoles: ['BUYER'] });
   await mockBackendSession(page, 'BUYER');
   await page.goto('/pricing');
@@ -137,22 +144,38 @@ test('Buyer on /pricing enters Owner and Dealer payment directly without role-sw
   await page.getByRole('button', { name: /^Owner plans/i }).click();
   await expect(page.getByRole('link', { name: /Get started/i }).first()).toHaveAttribute('href', '/owner/payment');
 
-  await page.getByRole('button', { name: /^Dealer plans/i }).click();
-  await expect(page.getByRole('link', { name: /Get started/i }).first()).toHaveAttribute('href', '/dealer/payment');
+  await expect(page.getByRole('button', { name: /^Dealer plans/i })).toHaveCount(0);
 });
 
-test('Owner visiting /plans loads Buyer plans cleanly without calling /buyer/plan', async ({ page }) => {
+test('Owner visiting /plans loads Buyer plans cleanly with Buyer status', async ({ page }) => {
   await seedSession(page, { role: 'OWNER', availableRoles: ['BUYER', 'OWNER'] });
-  let buyerPlanStatusCalled = false;
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      'restamp_profile',
+      JSON.stringify({ userId: 101, name: 'Cross Role User', email: 'user@example.com', mobile: '', role: 'owner', city: '', joinedAt: '2026-12-01T00:00:00Z' }),
+    );
+  });
 
   await page.route('**/*', async (route) => {
     const url = route.request().url();
-    if (url.startsWith(APP_ORIGIN)) return route.continue();
-    if (url.includes('/buyer/plan')) {
-      buyerPlanStatusCalled = true;
-      return json(route, 403, { detail: 'BUYER role required' });
+    const isApi =
+      url.includes('/backend-api/') || url.startsWith('http://localhost:8000') || url.startsWith('http://127.0.0.1:8000') || url.startsWith('https://api.restamp.in');
+    if (!isApi) {
+      if (url.startsWith(APP_ORIGIN) || url.startsWith('http://localhost:')) return route.continue();
+      return json(route, 200, {});
     }
-    if (url.includes('/subscriptions/plans?role=BUYER')) {
+    if (url.includes('/buyer/plan')) {
+      return json(route, 200, {
+        plan_code: 'RESTAMP_BUYER_FREE',
+        plan_name: 'RESTAMP FREE',
+        is_free: true,
+        lead_limit: 3,
+        leads_used: 0,
+        leads_remaining: 3,
+        valid_until: null,
+      });
+    }
+    if (url.includes('/subscriptions/plans') && url.includes('role=BUYER')) {
       return json(route, 200, {
         items: [
           {
@@ -167,15 +190,28 @@ test('Owner visiting /plans loads Buyer plans cleanly without calling /buyer/pla
         ],
       });
     }
+    if (url.includes('/subscriptions/me')) {
+      return json(route, 200, {
+        current_role: 'OWNER',
+        subscriptions: {
+          BUYER: { subscription: null, usage: { plan_code: 'RESTAMP_BUYER_FREE', plan_name: 'RESTAMP FREE', leads_remaining: 3 } },
+          OWNER: { subscription: null, usage: {} },
+          BROKER: { subscription: null, usage: {} },
+        },
+      });
+    }
     if (url.endsWith('/payments/config')) {
-      return json(route, 200, { enabled: true, bypass_enabled: false, cca_avenue_enabled: true });
+      return json(route, 200, { provider: 'ccavenue', razorpay_key_id: null, bypass_enabled: false, demo_mode: false });
+    }
+    if (url.endsWith('/auth/me')) {
+      return json(route, 200, { id: 101, role: 'OWNER', available_roles: ['BUYER', 'OWNER'], profile_completed: true });
     }
     return json(route, 200, {});
   });
 
   await page.goto('/plans');
-  await expect(page.getByText('RESTAMP PLUS')).toBeVisible();
-  expect(buyerPlanStatusCalled).toBe(false);
+  await expect(page.getByRole('heading', { name: 'RESTAMP PLUS' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('buyer-plans-status-banner')).toContainText('RESTAMP FREE');
 });
 
 for (const tc of [
@@ -203,7 +239,12 @@ for (const tc of [
 
     await page.route('**/*', async (route) => {
       const url = route.request().url();
-      if (url.startsWith(APP_ORIGIN)) return route.continue();
+      const isApi =
+        url.includes('/backend-api/') || url.startsWith('http://localhost:8000') || url.startsWith('http://127.0.0.1:8000') || url.startsWith('https://api.restamp.in');
+      if (!isApi) {
+        if (url.startsWith(APP_ORIGIN) || url.startsWith('http://localhost:')) return route.continue();
+        return json(route, 200, {});
+      }
       if (url.includes('/payments/cca-avenue/status')) {
         return json(route, 200, {
           payment_id: 55,
@@ -215,6 +256,9 @@ for (const tc of [
           currency: 'INR',
           plan_code: tc.planCode,
         });
+      }
+      if (url.endsWith('/auth/me')) {
+        return json(route, 200, { id: 101, role: tc.activeRole, available_roles: ['BUYER', 'OWNER', 'BROKER'], profile_completed: true });
       }
       return json(route, 200, { has_plan: true });
     });
@@ -228,10 +272,21 @@ for (const tc of [
 
 test('FAILED and INITIATED results never link to purchased role dashboard', async ({ page }) => {
   await seedSession(page, { role: 'OWNER', availableRoles: ['BUYER', 'OWNER'] });
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      'restamp_profile',
+      JSON.stringify({ userId: 101, name: 'Cross Role User', email: 'user@example.com', mobile: '', role: 'owner', city: '', joinedAt: '2026-12-01T00:00:00Z' }),
+    );
+  });
 
   await page.route('**/*', async (route) => {
     const url = route.request().url();
-    if (url.startsWith(APP_ORIGIN)) return route.continue();
+    const isApi =
+      url.includes('/backend-api/') || url.startsWith('http://localhost:8000') || url.startsWith('http://127.0.0.1:8000') || url.startsWith('https://api.restamp.in');
+    if (!isApi) {
+      if (url.startsWith(APP_ORIGIN) || url.startsWith('http://localhost:')) return route.continue();
+      return json(route, 200, {});
+    }
     if (url.includes('order_id=ORD_FAIL')) {
       return json(route, 200, {
         payment_id: 56,
@@ -253,6 +308,9 @@ test('FAILED and INITIATED results never link to purchased role dashboard', asyn
         currency: 'INR',
         plan_code: 'RESTAMP_OWNER_SUPER',
       });
+    }
+    if (url.endsWith('/auth/me')) {
+      return json(route, 200, { id: 101, role: 'OWNER', available_roles: ['BUYER', 'OWNER'], profile_completed: true });
     }
     return json(route, 200, {});
   });

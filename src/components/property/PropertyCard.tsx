@@ -12,6 +12,8 @@ import {
 import { Property } from '@/data/properties';
 import { toggleWishlist, useWishlist } from '@/lib/wishlist';
 import { useOwnerContact } from '@/lib/useOwnerContact';
+import { PostedAsBadge } from '@/components/property/PostedAsBadge';
+import { contactRoleLabel } from '@/lib/propertyClassification';
 
 interface PropertyCardProps {
   property: Property;
@@ -118,6 +120,11 @@ export default function PropertyCard({
         {/* Property Details */}
         <div className="p-5 flex-1 flex flex-col justify-between">
           <div>
+            {property.postedAs && (
+              <div className="mb-2">
+                <PostedAsBadge postedAs={property.postedAs} />
+              </div>
+            )}
             {/* Title & Green New Booking Badge */}
             <div className="flex items-start justify-between gap-2">
               <h3 className="font-bold text-[18px] text-slate-900 group-hover:text-[#087ed9] transition leading-snug line-clamp-1 flex-1">
@@ -163,9 +170,9 @@ export default function PropertyCard({
                     {[property.postedBy, property.postedTime].filter(Boolean).join(' · ')}
                   </p>
                 )}
-                {(contact.ownerName || property.builderName) && (
+                {(contact.ownerName || property.builderName || property.postedAs) && (
                   <p className="text-xs font-bold text-slate-900 uppercase tracking-tight truncate mt-0.5">
-                    {contact.ownerName || property.builderName}
+                    {contact.ownerName || property.builderName || contactRoleLabel(property.postedAs)}
                   </p>
                 )}
               </div>

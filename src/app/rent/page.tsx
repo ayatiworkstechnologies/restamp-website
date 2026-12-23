@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { parseBuyerBhkQuery, setBuyerBhkQuery } from '@/lib/buyerListingBhk';
+import { OWNER_ADD_PROPERTY_HREF } from '@/lib/listPropertyNav';
 
 export default async function RentIndexPage({
   searchParams,
@@ -8,7 +9,7 @@ export default async function RentIndexPage({
 }) {
   const params = await searchParams;
   if (params?.role === 'owner' || params?.owner === 'true') {
-    redirect('/sell?purpose=Rent');
+    redirect(OWNER_ADD_PROPERTY_HREF);
   }
   const next = new URLSearchParams();
   for (const [k, v] of Object.entries(params || {})) {

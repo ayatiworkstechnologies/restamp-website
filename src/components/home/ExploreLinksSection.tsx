@@ -5,29 +5,29 @@ import { ArrowRight, ChevronRight, Building2, IndianRupee, Landmark, MapPin } fr
 import Link from 'next/link';
 
 const q = (base: string, params: Record<string, string>) => `${base}?${new URLSearchParams(params).toString()}`;
-const loc = (l: string) => ({ label: `Property in ${l}`, href: q('/buy', { locality: l }) });
+const loc = (l: string) => ({ label: `Property in ${l}`, href: q('/buy', { q: l }) });
 
 const columns: { title: string; icon: typeof MapPin; tint: string; desc: string; links: { label: string; href: string }[] }[] = [
   {
-    title: 'Buy & Rent in Chennai', icon: Building2, tint: 'bg-[#087ed9] text-white', desc: 'Homes, plots & offices to buy or rent',
+    title: 'Buy & Rent Across India', icon: Building2, tint: 'bg-[#087ed9] text-white', desc: 'Homes, plots & offices to buy or rent',
     links: [
-      { label: 'All property in Chennai', href: '/buy' },
+      { label: 'All properties across India', href: '/buy' },
       { label: 'Property for Sale', href: q('/buy', { purpose: 'Buy' }) },
       { label: 'Ready to Move Property for Sale', href: q('/buy', { q: 'Ready to move' }) },
-      { label: 'Flats for Sale', href: q('/buy', { type: 'Apartments' }) },
-      { label: 'Residential Plots for Sale', href: q('/buy', { type: 'Plots' }) },
-      { label: 'Under Construction Property', href: q('/buy', { q: 'Under construction' }) },
+      { label: 'Flats & Apartments for Sale', href: q('/buy', { type: 'Apartment' }) },
+      { label: 'Home / Villa for Sale', href: q('/buy', { type: 'Home / Villa' }) },
+      { label: 'Builder Floor for Sale', href: q('/buy', { type: 'Builder Floor' }) },
+      { label: 'Studio Apartment', href: q('/buy', { type: 'Studio Apartment' }) },
+      { label: 'Residential Plots for Sale', href: q('/buy', { type: 'Plot' }) },
+      { label: 'Land for Sale', href: q('/buy', { type: 'Land' }) },
       { label: 'Property for Rent', href: '/rent' },
-      { label: 'Flats for Rent', href: q('/rent', { type: 'Apartments' }) },
-      { label: 'Independent Houses for Rent', href: q('/rent', { type: 'Home' }) },
-      { label: 'Office Space for Rent', href: q('/rent', { type: 'Commercial' }) },
-      { label: 'Villas for Sale', href: q('/buy', { type: 'Villas' }) },
-      { label: 'PG & Co-living', href: q('/rent', { q: 'PG' }) },
+      { label: 'Independent Houses for Rent', href: q('/rent', { type: 'Home / Villa' }) },
+      { label: 'Commercial Spaces', href: q('/buy', { type: 'Commercial' }) },
     ],
   },
   {
-    title: 'Localities in Chennai', icon: MapPin, tint: 'bg-[#087ed9] text-white', desc: 'Most searched neighbourhoods',
-    links: ['Anna Nagar', 'Velachery', 'T. Nagar', 'Porur', 'Tambaram', 'Sholinganallur', 'Perungudi', 'Pallikaranai', 'Guindy', 'Nungambakkam', 'Mylapore', 'Adyar'].map(loc),
+    title: 'Popular Cities & States', icon: MapPin, tint: 'bg-[#087ed9] text-white', desc: 'Search properties across Indian hubs',
+    links: ['Chennai', 'Bengaluru', 'Mumbai', 'Hyderabad', 'Coimbatore', 'Pune', 'Delhi', 'Kolkata', 'Kochi', 'Jaipur', 'Tamil Nadu', 'Karnataka'].map(loc),
   },
   {
     title: 'Size & Budget', icon: IndianRupee, tint: 'bg-[#087ed9] text-white', desc: 'Filter by BHK and price range',

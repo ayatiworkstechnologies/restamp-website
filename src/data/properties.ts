@@ -7,7 +7,10 @@ export interface Property {
   name: string;
   area?: string;
   city?: string;
+  district?: string;
+  state?: string;
   locality?: string;
+  propertySubtype?: string;
   beds?: string;
   baths?: string;
   floors?: string;
@@ -40,6 +43,7 @@ export interface Property {
   description?: string;
   descriptionLong?: string;
   postedBy?: string;
+  postedAs?: 'OWNER' | 'MEDIATOR';
   postedTime?: string;
   builderName?: string;
   phoneNumber?: string;

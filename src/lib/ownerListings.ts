@@ -26,6 +26,7 @@ export type OwnerListing = {
   updatedAt: string;
 
   // Basic
+  postedAs?: 'OWNER' | 'MEDIATOR';
   purpose: ListingPurpose;
   category: ListingCategory;
   propertyType: string;
@@ -257,6 +258,7 @@ function fromBackend(o: OwnerListingOut): OwnerListing {
     photoUploadPending: Boolean(o.photo_upload_pending),
     photosExpected: o.photos_expected ?? 0,
     propertySubtype: o.property_subtype || undefined,
+    postedAs: String(o.posted_as || '').trim().toUpperCase() === 'MEDIATOR' ? 'MEDIATOR' : 'OWNER',
     createdAt: created,
     updatedAt: created,
     purpose: PURPOSE_FROM_DEAL[o.transaction_type] || 'Sell',

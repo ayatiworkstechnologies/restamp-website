@@ -19,6 +19,8 @@ import {
   updateSession,
 } from './session';
 import { clearProfile, syncProfileFromSession } from '@/lib/profile';
+import type { UserLocationRecord } from './userLocation';
+import { clearCachedUserLocation, setCachedUserLocation } from '@/lib/userLocationStore';
 
 export type EmailOtpRequestOut = {
   message: string;
@@ -54,6 +56,7 @@ export type MeOut = {
   pending_role?: string | null;
   owner_payment_prompt_seen_at: string | null;
   dealer_payment_prompt_seen_at: string | null;
+  saved_location?: UserLocationRecord | null;
 };
 
 export function asRole(role: string | null | undefined): BackendRole | null {
@@ -77,8 +80,8 @@ export function roleLabel(role: BackendRole): string {
 
 export function roleDescription(role: BackendRole): string {
   if (role === 'OWNER') return 'List your property and connect directly with verified buyers.';
-  if (role === 'BROKER') return 'Subscribe to Chennai PIN codes, post client mandates, and manage leads.';
-  return 'Discover verified Chennai properties, save favorites, and book visits.';
+  if (role === 'BROKER') return 'Subscribe to PIN-code areas, post client mandates, and manage leads.';
+  return 'Discover verified properties across India, save favorites, and book visits.';
 }
 
 export function applyMeToSession(me: MeOut): Session {
@@ -99,6 +102,9 @@ export function applyMeToSession(me: MeOut): Session {
   const session = getSession();
   if (!session) throw new Error('Session ended');
   syncProfileFromSession(session);
+  if ('saved_location' in me) {
+    setCachedUserLocation(me.saved_location ?? null);
+  }
   return session;
 }
 
@@ -116,46 +122,197 @@ export async function refreshMe(): Promise<Session> {
   return session;
 }
 
+export type EmailOtpVerifyOut = {
+  requires_registration?: boolean;
+  registration_token?: string | null;
+  registration_expires_in?: number | null;
+  verified_email?: string | null;
+  access_token?: string | null;
+  refresh_token?: string | null;
+  token_type?: string;
+  expires_in?: number | null;
+  user_id?: number | null;
+  role?: string | null;
+  profile_completed?: boolean;
+  available_roles?: string[];
+  pending_role?: string | null;
+  owner_payment_prompt_seen_at?: string | null;
+  dealer_payment_prompt_seen_at?: string | null;
+};
+
+export type PendingRegistration = {
+  registrationToken: string;
+  verifiedEmail: string;
+  expiresAt: number;
+  displayName?: string;
+  mobile?: string;
+  role?: 'buyer' | 'owner' | 'dealer';
+};
+
+export type VerifyEmailOtpResult =
+  | { status: 'authenticated'; me: MeOut }
+  | { status: 'needs_registration'; pending: PendingRegistration };
+
+const PENDING_REG_KEY = 'restamp_pending_registration';
+
+function pendingRegStorage(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function savePendingRegistration(pending: PendingRegistration): void {
+  const s = pendingRegStorage();
+  if (!s) return;
+  try {
+    s.setItem(PENDING_REG_KEY, JSON.stringify(pending));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getPendingRegistration(): PendingRegistration | null {
+  const s = pendingRegStorage();
+  if (!s) return null;
+  try {
+    const raw = s.getItem(PENDING_REG_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PendingRegistration>;
+    if (
+      !parsed ||
+      typeof parsed.registrationToken !== 'string' ||
+      !parsed.registrationToken ||
+      typeof parsed.verifiedEmail !== 'string' ||
+      !parsed.verifiedEmail ||
+      typeof parsed.expiresAt !== 'number' ||
+      Date.now() >= parsed.expiresAt
+    ) {
+      s.removeItem(PENDING_REG_KEY);
+      return null;
+    }
+    return {
+      registrationToken: parsed.registrationToken,
+      verifiedEmail: parsed.verifiedEmail,
+      expiresAt: parsed.expiresAt,
+      displayName: typeof parsed.displayName === 'string' ? parsed.displayName : '',
+      mobile: typeof parsed.mobile === 'string' ? parsed.mobile : '',
+      role: parsed.role === 'owner' || parsed.role === 'dealer' ? parsed.role : 'buyer',
+    };
+  } catch {
+    s.removeItem(PENDING_REG_KEY);
+    return null;
+  }
+}
+
+export function clearPendingRegistration(): void {
+  const s = pendingRegStorage();
+  if (!s) return;
+  try {
+    s.removeItem(PENDING_REG_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export async function requestEmailOtp(email: string): Promise<EmailOtpRequestOut> {
   return apiPost<EmailOtpRequestOut>('/auth/email/otp/request', { email: email.trim() }, false);
 }
 
-export async function verifyEmailOtp(email: string, code: string): Promise<MeOut> {
-  const tok = await apiPost<TokenOut>(
+export async function verifyEmailOtp(email: string, code: string): Promise<VerifyEmailOtpResult> {
+  const res = await apiPost<EmailOtpVerifyOut>(
     '/auth/email/otp/verify',
     { email: email.trim(), code: code.trim() },
     false,
   );
+  if (res.requires_registration && res.registration_token) {
+    const pending: PendingRegistration = {
+      registrationToken: res.registration_token,
+      verifiedEmail: (res.verified_email || email).trim(),
+      expiresAt: Date.now() + (res.registration_expires_in || 900) * 1000,
+    };
+    savePendingRegistration(pending);
+    return { status: 'needs_registration', pending };
+  }
+  clearPendingRegistration();
+  if (!res.access_token || typeof res.user_id !== 'number') {
+    throw new Error('Could not establish session after verification.');
+  }
+  saveSession({
+    token: res.access_token,
+    refreshToken: res.refresh_token ?? null,
+    userId: res.user_id,
+    role: asRole(res.role),
+    displayName: '',
+    email: (res.verified_email || email).trim(),
+    emailVerified: true,
+    phone: null,
+    profileCompleted: !!res.profile_completed,
+    availableRoles: normalizeRoles(res.available_roles),
+    ownerPaymentPromptSeenAt: res.owner_payment_prompt_seen_at ?? null,
+    dealerPaymentPromptSeenAt: res.dealer_payment_prompt_seen_at ?? null,
+    isAdmin: false,
+    expiresAt: Date.now() + (res.expires_in || 1800) * 1000,
+  });
+  return { status: 'authenticated', me: await fetchMe() };
+}
+
+export type CompleteEmailRegistrationOut = {
+  token: TokenOut;
+  user: MeOut;
+};
+
+export async function completeEmailRegistration(payload: {
+  registration_token: string;
+  display_name: string;
+  phone: string;
+  role?: BackendRole;
+}): Promise<MeOut> {
+  const res = await apiPost<CompleteEmailRegistrationOut>(
+    '/auth/email/complete-registration',
+    {
+      registration_token: payload.registration_token,
+      display_name: payload.display_name.trim(),
+      phone: payload.phone.trim(),
+      ...(payload.role ? { role: payload.role } : {}),
+    },
+    false,
+  );
+  const tok = res.token;
+  const user = res.user;
   saveSession({
     token: tok.access_token,
     refreshToken: tok.refresh_token ?? null,
     userId: tok.user_id,
     role: asRole(tok.role),
-    displayName: '',
-    email: email.trim(),
-    emailVerified: true,
-    phone: null,
-    profileCompleted: !!tok.profile_completed,
-    availableRoles: normalizeRoles(tok.available_roles),
+    displayName: user.display_name || '',
+    email: user.email || null,
+    emailVerified: !!user.email_verified,
+    phone: user.phone || null,
+    profileCompleted: !!user.profile_completed,
+    availableRoles: normalizeRoles(user.available_roles),
     ownerPaymentPromptSeenAt: tok.owner_payment_prompt_seen_at ?? null,
     dealerPaymentPromptSeenAt: tok.dealer_payment_prompt_seen_at ?? null,
-    isAdmin: false,
+    isAdmin: !!user.is_admin,
     expiresAt: Date.now() + (tok.expires_in || 1800) * 1000,
   });
-  return fetchMe();
+  clearPendingRegistration();
+  applyMeToSession(user);
+  return user;
 }
 
 export async function completeRegistration(payload: {
   display_name: string;
   email?: string | null;
   phone: string;
-  role: BackendRole;
+  role?: BackendRole;
 }): Promise<MeOut> {
   const me = await apiPost<MeOut>('/auth/complete-registration', {
     display_name: payload.display_name.trim(),
     email: payload.email ? payload.email.trim() : null,
     phone: payload.phone.trim(),
-    role: payload.role,
+    ...(payload.role ? { role: payload.role } : {}),
   });
   applyMeToSession(me);
   return me;
@@ -176,12 +333,14 @@ export async function logoutSession(): Promise<void> {
     // Best-effort revocation; always clear local state.
   } finally {
     clearProfile();
+    clearCachedUserLocation();
   }
 }
 
 export function completeDeletedAccountLocalSession(): void {
   clearSession();
   clearProfile();
+  clearCachedUserLocation();
 }
 
 export type EmailChangeRequestOut = {

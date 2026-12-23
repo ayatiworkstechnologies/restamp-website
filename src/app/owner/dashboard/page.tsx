@@ -6,10 +6,12 @@ import { fetchOwnerListings, type OwnerListing } from '@/lib/ownerListings';
 import { loadLatestDraft } from '@/lib/ownerDrafts';
 import { errorMessage } from '@/lib/api/client';
 import { toast } from '@/lib/notify';
-import { useBackendOwnerSubscription } from '@/lib/ownerPlan';
+import { formatOwnerPostsRemaining, useBackendOwnerSubscription } from '@/lib/ownerPlan';
+import { OWNER_ADD_PROPERTY_HREF } from '@/lib/listPropertyNav';
 import { getProfile } from '@/lib/profile';
 import { timeAgo, useOwnerLeads, visitBucket } from '@/lib/ownerLeads';
 import { card, rupees, shortDate } from './ui';
+import { PostedAsBadge } from '@/components/property/PostedAsBadge';
 import { ArrowRight, CalendarCheck, Crown, Eye, MapPin, MessageSquareText, Phone, PlusCircle, type LucideIcon } from 'lucide-react';
 
 const greeting = () => {
@@ -76,7 +78,7 @@ export default function OwnerDashboardPage() {
             {firstName && `, ${firstName}`} 👋
           </h1>
         </div>
-        <Link href="/owner/dashboard/add-property" className="inline-flex h-11 items-center gap-2 rounded-[16px] bg-[#087ed9] px-5 text-sm font-semibold text-white transition hover:bg-sky-600">
+        <Link href={OWNER_ADD_PROPERTY_HREF} className="inline-flex h-11 items-center gap-2 rounded-[16px] bg-[#087ed9] px-5 text-sm font-semibold text-white transition hover:bg-sky-600">
           <PlusCircle size={18} /> Add Property
         </Link>
       </div>
@@ -84,7 +86,7 @@ export default function OwnerDashboardPage() {
       {hasDraft && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-amber-100 bg-amber-50 px-5 py-4 text-sm">
           <span className="text-amber-900">You have an unfinished listing draft.</span>
-          <Link href="/owner/dashboard/add-property" className="font-semibold text-amber-700 hover:underline">Continue draft →</Link>
+          <Link href={OWNER_ADD_PROPERTY_HREF} className="font-semibold text-amber-700 hover:underline">Continue draft →</Link>
         </div>
       )}
 
@@ -102,9 +104,12 @@ export default function OwnerDashboardPage() {
                 <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-700">Primary Listing</span>
               </div>
               <div className="flex flex-col p-6">
-                <span className={`self-start rounded-full px-2.5 py-1 text-[11px] font-semibold ${primary.status === 'Live' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
-                  {primary.status}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${primary.status === 'Live' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                    {primary.status}
+                  </span>
+                  <PostedAsBadge postedAs={primary.postedAs} />
+                </div>
                 <h2 className="mt-3 text-xl font-bold text-slate-900">
                   {primary.propertyName || `${[primary.bhk, primary.propertyType].filter(Boolean).join(' ')} for ${primary.purpose}`}
                 </h2>
@@ -127,7 +132,7 @@ export default function OwnerDashboardPage() {
                 <h2 className="mt-2 text-xl font-bold text-slate-900">Add Your First Property</h2>
                 <p className="mt-1 text-sm text-slate-500">Start by adding your first property to receive verified buyer enquiries.</p>
               </div>
-              <Link href="/owner/dashboard/add-property" className="inline-flex h-11 items-center gap-2 rounded-[16px] bg-[#087ed9] px-6 text-sm font-semibold text-white hover:bg-sky-600">
+              <Link href={OWNER_ADD_PROPERTY_HREF} className="inline-flex h-11 items-center gap-2 rounded-[16px] bg-[#087ed9] px-6 text-sm font-semibold text-white hover:bg-sky-600">
                 Start <ArrowRight size={16} />
               </Link>
             </div>
@@ -144,6 +149,11 @@ export default function OwnerDashboardPage() {
             <div className="flex justify-between"><span className="text-slate-500">Validity</span><span className="font-semibold">{!sub ? '—' : sub.expiresAt ? shortDate(sub.expiresAt) : 'Until deal closed'}</span></div>
             <div>
               <div className="flex justify-between"><span className="text-slate-500">Listing Quota</span><span className="font-semibold">{sub ? `${used} of ${limit === null || limit >= 999 ? '∞' : limit} used` : plan.state === 'ready' ? 'Plan required' : '—'}</span></div>
+              {sub && (
+                <p className="mt-1.5 text-xs font-bold text-[#087ed9]" data-testid="dashboard-owner-posts-remaining">
+                  {formatOwnerPostsRemaining(usage?.listings_remaining ?? (limit === null || limit >= 999 ? null : Math.max(0, limit - used)))}
+                </p>
+              )}
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
                 <div className="h-full rounded-full bg-[#087ed9]" style={{ width: `${quotaPct}%` }} />
               </div>
@@ -163,7 +173,7 @@ export default function OwnerDashboardPage() {
       </div>
 
       {/* List a new property */}
-      <Link href="/owner/dashboard/add-property" className={`${card} group flex items-center gap-4 p-5 transition hover:border-sky-100 hover:shadow-lg`}>
+      <Link href={OWNER_ADD_PROPERTY_HREF} className={`${card} group flex items-center gap-4 p-5 transition hover:border-sky-100 hover:shadow-lg`}>
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#087ed9] text-white">
           <PlusCircle size={22} />
         </span>

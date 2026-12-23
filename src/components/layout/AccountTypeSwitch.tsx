@@ -1,24 +1,27 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { errorMessage } from '@/lib/api/client';
 import { fetchMe } from '@/lib/api/auth';
 import { type BackendRole, useSession } from '@/lib/api/session';
+import { DEALER_ENABLED } from '@/lib/features';
 import { resolveProfileSwitchRoles, RoleSwitchError, switchWorkspaceRole } from '@/lib/roleSwitch';
 import { toast } from '@/lib/notify';
 
-const ORDER: BackendRole[] = ['BUYER', 'OWNER', 'BROKER'];
+const ORDER: BackendRole[] = DEALER_ENABLED ? ['BUYER', 'OWNER', 'BROKER'] : ['BUYER', 'OWNER'];
 
 /**
  * "Change account type" logic (no popup): the account types this account can
  * switch to, and a switchTo() that changes the type straight away and opens
- * that account type's page. Same roles and switch flow as the profile page.
+ * that account type's page. Customer-facing switching is Buyer ↔ Owner only
+ * while DEALER_ENABLED is false.
  */
 export function useAccountTypeSwitch() {
   const router = useRouter();
   const { session } = useSession();
   const [busy, setBusy] = useState<BackendRole | null>(null);
+  const busyRef = useRef(false);
   // Switchable account types from GET /auth/me (capabilities); null until loaded.
   const [meRoles, setMeRoles] = useState<BackendRole[] | null>(null);
 
@@ -47,7 +50,9 @@ export function useAccountTypeSwitch() {
   const others = ORDER.filter((r) => roles.includes(r) && r !== current);
 
   const switchTo = async (target: BackendRole, onSwitched?: () => void) => {
-    if (busy || !current || target === current) return;
+    if (busyRef.current || busy || !current || target === current) return;
+    if (target === 'BROKER' && !DEALER_ENABLED) return;
+    busyRef.current = true;
     setBusy(target);
     try {
       const { destination } = await switchWorkspaceRole(target, roles, current);
@@ -56,6 +61,7 @@ export function useAccountTypeSwitch() {
     } catch (e) {
       toast.error(e instanceof RoleSwitchError ? e.message : errorMessage(e, 'Could not switch account type right now.'));
     } finally {
+      busyRef.current = false;
       setBusy(null);
     }
   };

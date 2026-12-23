@@ -20,6 +20,8 @@ import {
   type EnquiryThreadMessage,
 } from '@/lib/api/buyer';
 import { errorMessage } from '@/lib/api/client';
+import { PostedAsBadge } from '@/components/property/PostedAsBadge';
+import { contactRoleLabel } from '@/lib/propertyClassification';
 import { loginHref } from '@/lib/api/session';
 import { toast } from '@/lib/notify';
 import {
@@ -331,13 +333,16 @@ function CallEntryRow({ entry }: { entry: ActivityEntry }) {
       </Link>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <Link href={`/properties/${property.id}`} className="truncate text-sm font-semibold text-slate-900 hover:text-[#087ed9] transition">
-            {property.name}
-          </Link>
+          <div className="flex min-w-0 items-center gap-2">
+            <Link href={`/properties/${property.id}`} className="truncate text-sm font-semibold text-slate-900 hover:text-[#087ed9] transition">
+              {property.name}
+            </Link>
+            {property.postedAs && <PostedAsBadge postedAs={property.postedAs} />}
+          </div>
           <span className="shrink-0 text-xs text-slate-400">{formatTime(entry.at)}</span>
         </div>
         <p className="mt-0.5 truncate text-xs text-slate-500">
-          {[property.price, property.locality, property.city].filter(Boolean).join(' · ') || 'Owner call tapped'}
+          {[property.price, property.locality, property.city].filter(Boolean).join(' · ') || `${contactRoleLabel(property.postedAs)} call tapped`}
         </p>
       </div>
     </article>
@@ -403,13 +408,16 @@ function MessageEntryRow({ entry, onReplied }: { entry: ActivityEntry; onReplied
 
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-3">
-            <Link href={`/properties/${property.id}`} className="truncate text-sm font-semibold text-slate-900 hover:text-[#087ed9] transition">
-              {property.name}
-            </Link>
+            <div className="flex min-w-0 items-center gap-2">
+              <Link href={`/properties/${property.id}`} className="truncate text-sm font-semibold text-slate-900 hover:text-[#087ed9] transition">
+                {property.name}
+              </Link>
+              {property.postedAs && <PostedAsBadge postedAs={property.postedAs} />}
+            </div>
             <span className="shrink-0 text-xs text-slate-400">{formatTime(entry.at)}</span>
           </div>
           <p className="mt-0.5 truncate text-xs text-slate-500">
-            Enquiry to Owner
+            Enquiry to {contactRoleLabel(property.postedAs)}
             {entry.details?.messageCount ? ` · ${entry.details.messageCount} ${entry.details.messageCount === 1 ? 'message' : 'messages'}` : ''}
           </p>
           {entry.details?.message && (
@@ -510,8 +518,13 @@ function VisitCard({
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
+            {visit.property.postedAs && (
+              <div className="mb-1.5">
+                <PostedAsBadge postedAs={visit.property.postedAs} />
+              </div>
+            )}
             <p className="text-xs font-semibold text-slate-400">
-              {visit.initiator === 'OWNER' ? 'Proposed by Owner' : 'Requested Visit'} · {visit.ownerName}
+              {visit.initiator === 'OWNER' ? `Proposed by ${contactRoleLabel(visit.property.postedAs)}` : 'Requested Visit'} · {visit.ownerName}
             </p>
             <Link href={`/properties/${visit.propertyId}`} className="mt-0.5 block font-bold text-slate-900 hover:text-[#087ed9] truncate">
               {visit.property.name}
@@ -587,7 +600,7 @@ function VisitCard({
             onClick={() => setMsgOpen((o) => !o)}
             className="rounded-lg border border-sky-200 px-3 py-2 text-xs font-semibold text-[#087ed9] hover:bg-sky-50 transition cursor-pointer"
           >
-            Message Owner
+            Message {contactRoleLabel(visit.property.postedAs)}
           </button>
         </div>
 

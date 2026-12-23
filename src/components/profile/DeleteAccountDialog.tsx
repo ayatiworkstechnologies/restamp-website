@@ -200,7 +200,7 @@ export default function DeleteAccountDialog({ open, hasEmail, onClose, onComplet
               <TriangleAlert size={16} className="text-red-600 shrink-0 mt-0.5" />
               <p>
                 Deleting your account permanently removes your profile, login identities, push tokens, saved listings,
-                drafts, and active subscriptions/Dealer area access.
+                drafts, and active subscriptions or access entitlements.
               </p>
             </div>
 

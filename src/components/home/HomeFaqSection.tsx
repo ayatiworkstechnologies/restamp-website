@@ -1,12 +1,11 @@
 import Link from 'next/link';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 
-// Homepage FAQ. Answers mirror the Help Center (/help) so both pages stay consistent;
-// update them together.
+// Homepage FAQ (Buyer & Owner focused). Keep in sync with Help Center (/help).
 const FAQS: { q: string; a: string }[] = [
   {
     q: 'What does Restamp do?',
-    a: 'Restamp provides property information, property listing and lead-generation services. We help you discover properties and connect with property owners and advertisers. We do not directly buy, sell, rent or lease properties.',
+    a: 'Restamp provides property information, property listing and lead-generation services. We help buyers discover properties across India and connect directly with property owners. We do not directly buy, sell, rent or lease properties.',
   },
   {
     q: 'How do I contact a property owner?',
@@ -18,11 +17,11 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: 'How do I post my property?',
-    a: 'Choose "List Your Property", log in with your mobile number, pick a plan and follow the step-by-step form. Your listing goes live after a quick review.',
+    a: 'Choose "List Your Property", log in with your mobile number or email, pick a plan and follow the step-by-step form. Your listing goes live after a quick review.',
   },
   {
-    q: 'Can dealers post properties?',
-    a: 'No. Only owners post properties on Restamp. Dealers can view owner properties in their subscribed locations and work with buyer leads.',
+    q: 'What does Posted by Owner vs Posted by Mediator mean?',
+    a: 'Every listing shows whether it was posted directly by the property owner or by a mediator on the owner’s behalf, so buyers always have clear transparency before enquiring.',
   },
   {
     q: 'How do I save a property?',

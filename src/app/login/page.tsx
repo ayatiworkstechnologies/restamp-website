@@ -1,18 +1,22 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   asRole,
+  clearPendingRegistration,
+  completeEmailRegistration,
   completeRegistration,
   fetchMe,
+  getPendingRegistration,
   logoutSession,
   normalizeRoles,
   requestEmailOtp,
+  savePendingRegistration,
   verifyEmailOtp,
   type MeOut,
+  type PendingRegistration,
 } from '@/lib/api/auth';
 import { errorMessage, isApiError } from '@/lib/api/client';
 import {
@@ -22,26 +26,13 @@ import {
 } from '@/lib/roleSwitch';
 import { getSession, type BackendRole } from '@/lib/api/session';
 import RoleSelector from '@/components/auth/RoleSelector';
-import { ArrowLeft, ArrowRight, Mail, ShieldCheck, Smartphone, UserRound } from 'lucide-react';
+import { DEALER_ENABLED, DEALER_UNAVAILABLE_MESSAGE } from '@/lib/features';
+import { ArrowLeft, ArrowRight, Mail, Smartphone, UserRound } from 'lucide-react';
 
 const OTP_LENGTH = 6;
 const DEFAULT_RESEND_COOLDOWN_SEC = 60;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const INDIAN_MOBILE_RE = /^\+91[6-9]\d{9}$/;
-
-type LoginRole = 'buyer' | 'owner' | 'dealer';
-
-const ROLE_TABS: { key: LoginRole; backend: BackendRole; label: string }[] = [
-  { key: 'buyer', backend: 'BUYER', label: 'Buyer' },
-  { key: 'owner', backend: 'OWNER', label: 'Owner' },
-  { key: 'dealer', backend: 'BROKER', label: 'Dealer' },
-];
-
-const asLoginRole = (r: string | null): LoginRole =>
-  r === 'owner' || r === 'dealer' ? r : r === 'agent' ? 'dealer' : 'buyer';
-
-const toBackendRole = (r: LoginRole): BackendRole =>
-  r === 'owner' ? 'OWNER' : r === 'dealer' ? 'BROKER' : 'BUYER';
 
 type Step = 'email' | 'otp' | 'details' | 'select-role';
 
@@ -53,9 +44,9 @@ function LoginForm() {
   const nextParam = params.get('next');
   const next = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : null;
 
-  const [regRole, setRegRole] = useState<LoginRole>(() => asLoginRole(roleParam));
   const [step, setStep] = useState<Step>('email');
   const [me, setMe] = useState<MeOut | null>(null);
+  const [pendingReg, setPendingReg] = useState<PendingRegistration | null>(null);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
@@ -72,36 +63,75 @@ function LoginForm() {
   }, [roleParam, router]);
 
   useEffect(() => {
-    if (modeParam !== 'select-role') return;
-    const session = getSession();
-    if (!session) {
-      setStep('email');
-      return;
+    if (modeParam === 'select-role') {
+      const session = getSession();
+      if (!session) {
+        setStep('email');
+        return;
+      }
+      let cancelled = false;
+      setBusy(true);
+      fetchMe()
+        .then((fetched) => {
+          if (cancelled) return;
+          setMe(fetched);
+          setEmail(fetched.email || session.email || '');
+          setName(fetched.display_name || '');
+          if (!fetched.profile_completed) {
+            setStep('details');
+          } else {
+            router.replace(resolveAuthenticatedEntryDestination(fetched));
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setStep('email');
+        })
+        .finally(() => {
+          if (!cancelled) setBusy(false);
+        });
+      return () => {
+        cancelled = true;
+      };
     }
-    let cancelled = false;
-    setBusy(true);
-    fetchMe()
-      .then((fetched) => {
-        if (cancelled) return;
-        setMe(fetched);
-        setEmail(fetched.email || session.email || '');
-        setName(fetched.display_name || '');
-        if (!fetched.profile_completed) {
-          setStep('details');
-        } else {
-          router.replace(resolveAuthenticatedEntryDestination(fetched));
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setStep('email');
-      })
-      .finally(() => {
-        if (!cancelled) setBusy(false);
-      });
-    return () => {
-      cancelled = true;
+
+    // Restore valid temporary email-registration state across refresh (zero DB user exists yet).
+    const saved = getPendingRegistration();
+    if (saved) {
+      setPendingReg(saved);
+      setEmail(saved.verifiedEmail);
+      setName(saved.displayName || '');
+      setMobile(saved.mobile || '');
+      setStep('details');
+    }
+  }, [modeParam, router]);
+
+  useEffect(() => {
+    if (!pendingReg || step !== 'details') return;
+    savePendingRegistration({
+      ...pendingReg,
+      displayName: name,
+      mobile,
+    });
+  }, [pendingReg, step, name, mobile]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const stateStep = (window.history.state && window.history.state.restampAuthStep) as Step | undefined;
+      if (stateStep === 'email') {
+        clearPendingRegistration();
+        setPendingReg(null);
+        setOtp(Array(OTP_LENGTH).fill(''));
+        setError('');
+        setStep('email');
+      } else if (stateStep === 'otp') {
+        setError('');
+        setStep('otp');
+      }
     };
-  }, [modeParam]);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -117,7 +147,11 @@ function LoginForm() {
       normalizeRoles(currentMe.available_roles),
     );
     setMe(updatedMe);
-    if (chosenRole === 'BUYER' && next) {
+    if (
+      next &&
+      !next.startsWith('/login') &&
+      (chosenRole === 'BUYER' || (chosenRole === 'OWNER' && next.startsWith('/owner/dashboard')))
+    ) {
       router.replace(next);
       return;
     }
@@ -153,7 +187,12 @@ function LoginForm() {
     if (busy) return;
     const ok = await requestCode();
     if (ok) {
+      clearPendingRegistration();
+      setPendingReg(null);
       setOtp(Array(OTP_LENGTH).fill(''));
+      if (typeof window !== 'undefined') {
+        window.history.pushState({ restampAuthStep: 'otp' }, '');
+      }
       setStep('otp');
     }
   };
@@ -169,7 +208,24 @@ function LoginForm() {
     setBusy(true);
     setError('');
     try {
-      const verifiedMe = await verifyEmailOtp(email.trim(), code);
+      const result = await verifyEmailOtp(email.trim(), code);
+      if (result.status === 'needs_registration') {
+        // No permanent account or session created yet; hold temporary token until Continue is submitted.
+        setMe(null);
+        setPendingReg(result.pending);
+        setEmail(result.pending.verifiedEmail);
+        setName('');
+        setMobile('');
+        setOtp(Array(OTP_LENGTH).fill(''));
+        if (typeof window !== 'undefined') {
+          window.history.replaceState({ restampAuthStep: 'details' }, '');
+        }
+        setStep('details');
+        return;
+      }
+
+      const verifiedMe = result.me;
+      setPendingReg(null);
       setMe(verifiedMe);
 
       if (!verifiedMe.profile_completed) {
@@ -179,18 +235,30 @@ function LoginForm() {
         return;
       }
 
+      const finishPostAuthNavigation = (_targetMe: MeOut, destination: string) => {
+        router.replace(destination);
+      };
+
       const available = normalizeRoles(verifiedMe.available_roles);
       if (available.length === 0) {
-        router.replace(resolvePendingPaymentPage(verifiedMe.pending_role));
+        finishPostAuthNavigation(verifiedMe, resolvePendingPaymentPage(verifiedMe.pending_role));
         return;
       }
       const activeRole = asRole(verifiedMe.role);
       const targetRole = activeRole && available.includes(activeRole) ? activeRole : available[0];
-      if (targetRole === 'BUYER' && next && !next.startsWith('/login')) {
-        router.replace(next);
+      if (!DEALER_ENABLED && targetRole === 'BROKER') {
+        finishPostAuthNavigation(verifiedMe, '/dealer/dashboard');
         return;
       }
-      router.replace(resolveAuthenticatedEntryDestination(verifiedMe));
+      if (
+        next &&
+        !next.startsWith('/login') &&
+        (targetRole === 'BUYER' || (targetRole === 'OWNER' && next.startsWith('/owner/dashboard')))
+      ) {
+        finishPostAuthNavigation(verifiedMe, next);
+        return;
+      }
+      finishPostAuthNavigation(verifiedMe, resolveAuthenticatedEntryDestination(verifiedMe));
     } catch (err) {
       setError(errorMessage(err, 'Invalid or expired OTP. Please try again.'));
     } finally {
@@ -201,7 +269,7 @@ function LoginForm() {
   const saveDetails = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = name.trim();
-    const trimmedEmail = (me?.email || email).trim();
+    const trimmedEmail = (pendingReg?.verifiedEmail || me?.email || email).trim();
     const digits = mobile.replace(/\D/g, '');
     const fullPhone = `+91${digits}`;
 
@@ -218,22 +286,39 @@ function LoginForm() {
     setBusy(true);
     setError('');
     try {
-      const chosenRole = toBackendRole(regRole);
-      const registeredMe = await completeRegistration({
-        display_name: trimmedName,
-        email: trimmedEmail || null,
-        phone: fullPhone,
-        role: chosenRole,
-      });
+      const registeredMe = pendingReg
+        ? await completeEmailRegistration({
+            registration_token: pendingReg.registrationToken,
+            display_name: trimmedName,
+            phone: fullPhone,
+          })
+        : await completeRegistration({
+            display_name: trimmedName,
+            email: trimmedEmail || null,
+            phone: fullPhone,
+          });
+      setPendingReg(null);
       setMe(registeredMe);
-      if (normalizeRoles(registeredMe.available_roles).length === 0) {
-        router.replace(resolvePendingPaymentPage(registeredMe.pending_role || chosenRole));
-        return;
-      }
-      router.replace(resolveAuthenticatedEntryDestination(registeredMe));
+      // Every new registration receives BUYER + OWNER roles and Free Plans,
+      // defaults to BUYER, and lands on the Buyer Homepage (/).
+      router.replace('/');
     } catch (err) {
-      if (isApiError(err, 'conflict') && err.code === 'PHONE_ALREADY_REGISTERED') {
+      if (
+        isApiError(err, 'login') ||
+        (isApiError(err) && (err.code === 'REGISTRATION_TOKEN_EXPIRED' || err.code === 'REGISTRATION_TOKEN_INVALID'))
+      ) {
+        clearPendingRegistration();
+        setPendingReg(null);
+        setOtp(Array(OTP_LENGTH).fill(''));
+        setStep('email');
+        setError(errorMessage(err, 'Your verification session has expired. Please verify your email again.'));
+      } else if (isApiError(err, 'conflict') && err.code === 'PHONE_ALREADY_REGISTERED') {
         setError(err.detail || 'This mobile number is already registered with another account.');
+      } else if (isApiError(err, 'conflict') && err.code === 'EMAIL_ALREADY_REGISTERED') {
+        clearPendingRegistration();
+        setPendingReg(null);
+        setStep('email');
+        setError(err.detail || 'This email address is already registered. Please log in instead.');
       } else {
         setError(errorMessage(err, 'Could not complete registration. Please check your details.'));
       }
@@ -257,9 +342,13 @@ function LoginForm() {
 
   const handleSwitchEmail = async () => {
     setBusy(true);
+    clearPendingRegistration();
+    setPendingReg(null);
     await logoutSession();
     setMe(null);
     setOtp(Array(OTP_LENGTH).fill(''));
+    setName('');
+    setMobile('');
     setError('');
     setBusy(false);
     setStep('email');
@@ -324,16 +413,8 @@ function LoginForm() {
 
       {/* Right Column: Form */}
       <div className="w-full md:w-[54%] flex flex-col justify-center px-2 sm:px-4 py-2">
-        <div className="mb-5 flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2">
-            <Image src="/restamp-logo.svg" alt="Restamp" width={149} height={40} className="h-10 w-auto" priority />
-          </Link>
-          <Link
-            href="/"
-            className="text-xs font-semibold text-slate-400 hover:text-[#087ed9] transition"
-          >
-            ← Back to home
-          </Link>
+        <div className="mb-5 flex items-center">
+          <Image src="/restamp-logo.svg" alt="Restamp" width={149} height={40} className="h-10 w-auto" priority />
         </div>
 
         {step === 'email' ? (
@@ -431,6 +512,8 @@ function LoginForm() {
                 type="button"
                 disabled={busy}
                 onClick={() => {
+                  clearPendingRegistration();
+                  setPendingReg(null);
                   setStep('email');
                   setError('');
                 }}
@@ -520,33 +603,9 @@ function LoginForm() {
                   id="reg-email"
                   type="email"
                   readOnly
-                  value={me?.email || email.trim()}
+                  value={pendingReg?.verifiedEmail || me?.email || email.trim()}
                   className="w-full bg-transparent text-slate-600 font-medium outline-none"
                 />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">I am a</label>
-              <div role="radiogroup" aria-label="Choose your starting role" className="flex w-full rounded-full bg-slate-100 p-1">
-                {ROLE_TABS.map(({ key, label }) => {
-                  const on = regRole === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      disabled={busy}
-                      onClick={() => setRegRole(key)}
-                      className={`flex-1 rounded-full px-2 py-2 text-[13px] font-semibold transition cursor-pointer ${
-                        on ? 'bg-white text-[#087ed9] shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
               </div>
             </div>
 
@@ -563,10 +622,10 @@ function LoginForm() {
           </form>
         ) : (
           <RoleSelector
-            roles={availableRoles}
+            roles={DEALER_ENABLED ? availableRoles : availableRoles.filter((r) => r !== 'BROKER')}
             currentRole={asRole(me?.role)}
             busy={busy}
-            error={error}
+            error={error || (!DEALER_ENABLED && availableRoles.includes('BROKER') ? DEALER_UNAVAILABLE_MESSAGE : '')}
             subtitle={
               me?.email
                 ? `Signed in as ${me.email}. Choose how you want to continue.`
@@ -577,17 +636,6 @@ function LoginForm() {
             secondaryLabel="Use a different email"
           />
         )}
-
-        {/* Link to Administrator Console */}
-        <div className="mt-8 pt-4 border-t border-slate-100 flex items-center justify-center text-xs text-slate-400">
-          <Link
-            href="/admin-login"
-            className="hover:text-slate-800 hover:underline inline-flex items-center gap-1.5 font-medium transition"
-          >
-            <ShieldCheck size={14} className="text-[#087ed9]" />
-            Administrator Console Login
-          </Link>
-        </div>
       </div>
     </div>
   );

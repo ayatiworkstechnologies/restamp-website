@@ -11,6 +11,15 @@ export type IndianStateOption = {
   code: string;
 };
 
+export type IndiaDistrictOption = {
+  id: number;
+  name: string;
+  city_id?: number | null;
+  city?: string | null;
+  state_id: number;
+  state?: string | null;
+};
+
 export type PlaceSuggestion = {
   place_id: string;
   primary_text: string;
@@ -60,9 +69,44 @@ export function createSessionToken(): string {
   return `sess-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+let cachedStates: IndianStateOption[] | null = null;
+const cachedDistrictsByState = new Map<string, IndiaDistrictOption[]>();
+
 export async function fetchIndianStates(): Promise<IndianStateOption[]> {
+  if (cachedStates) return cachedStates;
   const res = await apiGet<{ items: IndianStateOption[] }>('/locations/states', undefined, false);
-  return Array.isArray(res?.items) ? res.items : [];
+  const items = Array.isArray(res?.items) ? res.items : [];
+  if (items.length > 0) cachedStates = items;
+  return items;
+}
+
+export async function fetchIndiaDistricts(params: {
+  stateId?: number;
+  state?: string;
+  q?: string;
+  limit?: number;
+}): Promise<IndiaDistrictOption[]> {
+  const stKey = params.stateId
+    ? `id:${params.stateId}`
+    : params.state?.trim()
+      ? `name:${params.state.trim().toLowerCase()}`
+      : '';
+  if (!stKey) return [];
+  const qNorm = (params.q || '').trim().toLowerCase();
+  const limit = params.limit ?? 100;
+  if (!qNorm && cachedDistrictsByState.has(stKey)) {
+    return cachedDistrictsByState.get(stKey)!.slice(0, limit);
+  }
+  const query: Record<string, string | number> = { limit: qNorm ? limit : 200 };
+  if (params.stateId) query.state_id = params.stateId;
+  else if (params.state) query.state = params.state.trim();
+  if (qNorm) query.q = params.q!.trim();
+  const res = await apiGet<{ items: IndiaDistrictOption[] }>('/locations/districts', query, false);
+  const items = Array.isArray(res?.items) ? res.items : [];
+  if (!qNorm && items.length > 0) {
+    cachedDistrictsByState.set(stKey, items);
+  }
+  return items.slice(0, limit);
 }
 
 export async function autocompleteIndianStates(q: string, sessionToken: string): Promise<PlaceStateSuggestion[]> {
@@ -236,6 +280,18 @@ export async function reverseGeocodeLocation(latitude: number, longitude: number
   const res = await withRole('OWNER', () =>
     apiGet<PlaceLocationResult>('/owner/places/reverse-geocode', { latitude, longitude }),
   );
+  return { ...res, latitude, longitude };
+}
+
+/** Shared reverse geocoding for any authenticated user (Buyer, Owner, or Dealer). */
+export async function reverseGeocodeLocationShared(
+  latitude: number,
+  longitude: number,
+): Promise<PlaceLocationResult> {
+  const res = await apiGet<PlaceLocationResult>('/locations/places/reverse-geocode', {
+    latitude,
+    longitude,
+  });
   return { ...res, latitude, longitude };
 }
 

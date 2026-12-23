@@ -7,6 +7,8 @@ import { Phone, CheckCircle, ChevronDown, Check, ShieldCheck, Mail, MessageSquar
 import type { Property } from '@/data/properties';
 import { useOwnerContact } from '@/lib/useOwnerContact';
 import { submitEnquiry } from '@/lib/buyerEnquiry';
+import { MediatorDisclosureBanner, PostedAsBadge } from './PostedAsBadge';
+import { contactPartyTitle, contactRoleLabel } from '@/lib/propertyClassification';
 
 interface DealerEnquirySectionProps {
   property: Property;
@@ -19,7 +21,7 @@ export default function DealerEnquirySection({ property }: DealerEnquirySectionP
   const [phoneCopied, setPhoneCopied] = useState(false);
 
   // Form state
-  const [userType, setUserType] = useState<'Individual' | 'Dealer'>('Individual');
+  const [userType, setUserType] = useState<'Individual'>('Individual');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [countryCode, setCountryCode] = useState('IND (+91)');
@@ -29,8 +31,10 @@ export default function DealerEnquirySection({ property }: DealerEnquirySectionP
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Buyers contact the owner directly. Backend owner name when it has a safe one; otherwise a neutral label.
-  const dealerName = contact.ownerName || property.builderName || 'Owner';
+  // Buyers contact the listing's owner or mediator using the listing-specific phone.
+  const partyLabel = contactRoleLabel(property.postedAs);
+  const sectionTitle = contactPartyTitle(property.postedAs);
+  const dealerName = contact.ownerName || property.builderName || partyLabel;
   const dealerAddress = property.address || [property.locality, property.city].filter(Boolean).join(', ');
   const maxChars = 400;
 
@@ -85,9 +89,12 @@ export default function DealerEnquirySection({ property }: DealerEnquirySectionP
           {/* Left Column: Dealer Details */}
           <div className="lg:col-span-5 flex flex-col justify-between">
             <div>
-              <h3 className="text-xl sm:text-2xl font-bold text-slate-900 mb-6 tracking-tight">
-                Dealer Details
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+                <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                  {sectionTitle}
+                </h3>
+                {property.postedAs && <PostedAsBadge postedAs={property.postedAs} size="sm" />}
+              </div>
 
               {/* Logo + Name & Action */}
               <div className="flex items-start gap-4 sm:gap-5">
@@ -122,7 +129,7 @@ export default function DealerEnquirySection({ property }: DealerEnquirySectionP
                       <rect x="45" y="60" width="10" height="10" rx="1" fill="#f97316" stroke="#ffffff" strokeWidth="1.5" />
                     </svg>
                   </div>
-                  <span className="absolute -bottom-1 -right-1 bg-emerald-500 text-white rounded-full p-1 shadow-xs" title="Verified Dealer">
+                  <span className="absolute -bottom-1 -right-1 bg-emerald-500 text-white rounded-full p-1 shadow-xs" title={`Verified ${partyLabel}`}>
                     <ShieldCheck size={13} strokeWidth={2.5} />
                   </span>
                 </div>
@@ -133,7 +140,7 @@ export default function DealerEnquirySection({ property }: DealerEnquirySectionP
                     {dealerName}
                   </h4>
                   <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider mt-0.5">
-                    {dealerName}
+                    {partyLabel}
                   </p>
 
                   <div className="mt-3">
@@ -178,13 +185,15 @@ export default function DealerEnquirySection({ property }: DealerEnquirySectionP
                 </p>
                 )}
               </div>
+
+              <MediatorDisclosureBanner postedAs={property.postedAs} className="mt-5" />
             </div>
           </div>
 
-          {/* Right Column: Send enquiry to Dealer Form */}
+          {/* Right Column: Send enquiry Form */}
           <div className="lg:col-span-7 lg:border-l lg:border-slate-200 lg:pl-10">
             <h3 className="text-xl sm:text-2xl font-bold text-slate-900 mb-5 tracking-tight">
-              Send enquiry to Dealer
+              Send enquiry to {partyLabel}
             </h3>
 
             {submitted ? (
@@ -214,20 +223,6 @@ export default function DealerEnquirySection({ property }: DealerEnquirySectionP
                     />
                     <span className={`text-xs sm:text-[13px] ${userType === 'Individual' ? 'font-bold text-slate-900' : 'text-slate-600'}`}>
                       Individual
-                    </span>
-                  </label>
-
-                  <label className="flex items-center gap-1.5 cursor-pointer select-none">
-                    <input
-                      type="radio"
-                      name="userType"
-                      value="Dealer"
-                      checked={userType === 'Dealer'}
-                      onChange={() => setUserType('Dealer')}
-                      className="accent-[#087ed9] w-4 h-4 cursor-pointer"
-                    />
-                    <span className={`text-xs sm:text-[13px] ${userType === 'Dealer' ? 'font-bold text-slate-900' : 'text-slate-600'}`}>
-                      Dealer
                     </span>
                   </label>
                 </div>

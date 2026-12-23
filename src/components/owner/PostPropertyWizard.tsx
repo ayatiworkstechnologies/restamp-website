@@ -15,19 +15,28 @@ import {
   ChevronRight,
   ImagePlus,
   Loader2,
+  Lock,
   MapPin,
   Minus,
   Pencil,
   Plus,
   Save,
+  ShieldCheck,
   Star,
   Trash2,
   UploadCloud,
+  Users,
   X,
 } from 'lucide-react';
+import {
+  formatPostedByBadge,
+  POSTED_AS_OPTIONS,
+  type PostedAs,
+} from '@/lib/propertyClassification';
 import { fetchMe } from '@/lib/api/auth';
 import { errorMessage, isApiError } from '@/lib/api/client';
 import { getOwnerListing } from '@/lib/api/owner';
+import { syncOwnerSubscription } from '@/lib/ownerPlan';
 import {
   autocompleteIndianDistricts,
   autocompleteIndianStates,
@@ -88,7 +97,7 @@ import {
   toEditForm,
   validateAddPropertyStep,
   validateAllAddPropertySteps,
-  validatePhotoFile,
+  validatePhotoFileSignature,
   visibleSuggestions,
   type AddPropertyErrors,
   type AddPropertyPhotoItem,
@@ -300,6 +309,8 @@ export function PostPropertyWizard({
     listingId: null,
     uploadedKeys: [],
     uploadedPhotoIds: [],
+    uploadedMediaByKey: {},
+    replacedRemoteIds: [],
   });
   const [submitting, setSubmitting] = useState(false);
   const [uploadStatusText, setUploadStatusText] = useState<string | null>(null);
@@ -607,7 +618,7 @@ export function PostPropertyWizard({
         toast.error(err instanceof Error ? err.message : `${rawFile.name}: Could not process image.`);
         continue;
       }
-      const fileErr = validatePhotoFile(compressed.file);
+      const fileErr = await validatePhotoFileSignature(compressed.file);
       if (fileErr) {
         toast.error(fileErr);
         continue;
@@ -623,6 +634,7 @@ export function PostPropertyWizard({
         isCover: form.photos.length === 0 && added.length === 0,
         filename: compressed.filename,
         mimeType: compressed.mimeType,
+        fileSize: compressed.finalBytes,
         createdAt: Date.now(),
       });
     }
@@ -854,7 +866,10 @@ export function PostPropertyWizard({
 
       if (result.stage === 'photos') {
         setFailedPhotoCount(result.failed);
-        const msg = `${result.failed} photo${result.failed > 1 ? 's' : ''} failed to upload. Tap Retry Upload to finish.`;
+        const detail = errorMessage(result.error, '');
+        const msg = detail
+          ? `${result.failed} photo${result.failed > 1 ? 's' : ''} failed to upload: ${detail} Tap Retry Upload to finish.`
+          : `${result.failed} photo${result.failed > 1 ? 's' : ''} failed to upload. Tap Retry Upload to finish.`;
         setPublishError(msg);
         toast.error(msg);
         return;
@@ -870,7 +885,11 @@ export function PostPropertyWizard({
       discardWizardDraft(draftId).catch(() => {});
       setDraftId(null);
     }
+    setRemovedRemotePhotoIds([]);
     setDirty(false);
+    if (!isEditing) {
+      void syncOwnerSubscription().catch(() => undefined);
+    }
     setCompletedResult({
       listingId: result.listingId,
       verificationStatus: result.verificationStatus,
@@ -886,7 +905,7 @@ export function PostPropertyWizard({
     setPublishError(null);
     setFailedPhotoCount(0);
     setCompletedResult(null);
-    publishProgressRef.current = { listingId: null, uploadedKeys: [], uploadedPhotoIds: [] };
+    publishProgressRef.current = { listingId: null, uploadedKeys: [], uploadedPhotoIds: [], uploadedMediaByKey: {}, replacedRemoteIds: [] };
     fileByPhotoIdRef.current.clear();
   };
 
@@ -1122,6 +1141,82 @@ export function PostPropertyWizard({
           <div className="space-y-6" data-testid="wizard-step-1">
             <div>
               <label className="block text-sm font-semibold text-slate-900 mb-2.5">
+                Who are you posting this property as? {!isEditing && <span className="text-rose-500">*</span>}
+              </label>
+              {isEditing ? (
+                <div
+                  data-testid="posted-as-locked"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3"
+                >
+                  <div className="flex items-center gap-2.5">
+                    {form.postedAs === 'MEDIATOR' ? (
+                      <Users size={16} className="text-amber-700" />
+                    ) : (
+                      <ShieldCheck size={16} className="text-emerald-700" />
+                    )}
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+                      {formatPostedByBadge(form.postedAs || 'OWNER')}
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                    <Lock size={13} /> Locked after creation
+                  </span>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Who are you posting this property as">
+                  {POSTED_AS_OPTIONS.map((opt) => {
+                    const selected = form.postedAs === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        data-testid={`posted-as-${opt.value.toLowerCase()}`}
+                        onClick={() => {
+                          patchForm((prev) => ({
+                            ...prev,
+                            postedAs: opt.value as PostedAs,
+                          }));
+                          clearError('postedAs');
+                        }}
+                        className={`flex items-start gap-3 rounded-xl border p-4 text-left transition cursor-pointer ${
+                          selected
+                            ? 'border-[#087ed9] bg-sky-50/70 ring-1 ring-[#087ed9]'
+                            : errors.postedAs
+                              ? 'border-rose-300 bg-rose-50/20 hover:border-slate-300'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                            selected
+                              ? 'bg-[#087ed9] text-white'
+                              : opt.value === 'MEDIATOR'
+                                ? 'bg-amber-50 text-amber-700'
+                                : 'bg-emerald-50 text-emerald-700'
+                          }`}
+                        >
+                          {opt.value === 'MEDIATOR' ? <Users size={18} /> : <ShieldCheck size={18} />}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900">{opt.title}</p>
+                          <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">{opt.description}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {errors.postedAs && (
+                <p data-testid="error-posted-as" className="mt-2 text-xs font-medium text-rose-600">
+                  {errors.postedAs}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-slate-900 mb-2.5">
                 You&apos;re looking to?
               </label>
               <div className="flex flex-wrap gap-2">
@@ -1226,7 +1321,9 @@ export function PostPropertyWizard({
                     className={inputCls(Boolean(errors.contactPhone))}
                   />
                   <p className="mt-1 text-[11px] text-slate-500">
-                    Verified buyers/tenants will reach you on this number.
+                    {form.postedAs === 'MEDIATOR'
+                      ? 'Verified buyers/tenants will reach you on this property contact number.'
+                      : 'Verified buyers/tenants will reach you on this number.'}
                   </p>
                   {errors.contactPhone && (
                     <p className="mt-1 text-xs font-medium text-rose-600">{errors.contactPhone}</p>
@@ -2406,9 +2503,16 @@ export function PostPropertyWizard({
                         </button>
                       </div>
                       <div className="p-3 space-y-2">
-                        {photo.moderationStatus === 'REJECTED' && photo.moderationReason && (
+                          {photo.moderationStatus === 'REJECTED' && photo.moderationReason && (
                           <p className="rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-700">
                             Rejected: {photo.moderationReason}
+                          </p>
+                        )}
+                        {typeof photo.fileSize === 'number' && photo.fileSize > 0 && (
+                          <p className="text-[10px] font-medium text-slate-400">
+                            {photo.fileSize >= 1024 * 1024
+                              ? `${(photo.fileSize / (1024 * 1024)).toFixed(2)} MB`
+                              : `${Math.max(1, Math.round(photo.fileSize / 1024))} KB`}
                           </p>
                         )}
                         <select
@@ -2895,6 +2999,7 @@ export function PostPropertyWizard({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               <div className="rounded-xl border border-slate-200 p-4 space-y-1.5">
                 <h4 className="text-sm font-bold text-slate-900 mb-2">Overview</h4>
+                <p><span className="text-slate-500">Posted as:</span> <strong>{formatPostedByBadge(form.postedAs || 'OWNER')}</strong></p>
                 <p><span className="text-slate-500">Looking to:</span> <strong>{form.lookingTo}</strong></p>
                 <p><span className="text-slate-500">Category / Type:</span> <strong>{form.category} · {form.propertyType || '—'}</strong></p>
                 {form.bhk && <p><span className="text-slate-500">BHK:</span> <strong>{form.bhk}</strong></p>}

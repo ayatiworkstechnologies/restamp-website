@@ -4,16 +4,18 @@ import { completePlanActivation, getMySubscriptions, listPublicPlans, type Publi
 import { getSession } from '@/lib/api/session';
 import type { SubscriptionPlan } from '@/types/subscription';
 import { BILLING_LABEL } from '@/types/subscription';
-import { getPlan as getStorePlan, usePublicPlans } from '@/lib/subscription-store';
+import { getPlan as getStorePlan } from '@/lib/subscription-store';
 import { getProfile } from '@/lib/profile';
 
 export type OwnerPlan = {
   id: string;
   name: string;
+  description?: string;
   highlight?: string;
   price: number;
   /** Original price, shown struck through. */
   mrp?: number;
+  billingCycle?: string;
   priceSub1: string;
   priceSub2: string;
   validityDays: number | null; // null = until deal closed
@@ -55,9 +57,11 @@ function fromBackend(p: PublicPlan): OwnerPlan {
   return {
     id: p.code,
     name: p.name,
+    description: p.description || undefined,
     highlight: p.badge || undefined,
     price: priceRupees,
     mrp: mrpRupees && mrpRupees > priceRupees ? mrpRupees : undefined,
+    billingCycle: BILLING_LABEL[(p.billing_cycle as keyof typeof BILLING_LABEL)] ?? 'One-time',
     priceSub1: `${BILLING_LABEL[(p.billing_cycle as keyof typeof BILLING_LABEL)] ?? 'One-time'} payment · ${p.duration_days ? `${p.duration_days} Days` : 'Until deal closed'}`,
     priceSub2: limit >= 999 ? 'Unlimited property posts' : `${limit} property post${limit === 1 ? '' : 's'}`,
     validityDays: p.duration_days,
@@ -70,37 +74,29 @@ function fromBackend(p: PublicPlan): OwnerPlan {
 let ownerPlanCache: OwnerPlan[] = [];
 
 /**
- * Owner plans. Prefers the backend (GET /subscriptions/plans?role=OWNER); if that
- * endpoint fails or returns nothing (it is not deployed on every backend yet),
- * falls back to the plans managed in Admin → Subscription Plans so the plan
- * sections never get stuck on loading placeholders. Empty while loading.
+ * Owner plans strictly from the backend (`GET /subscriptions/plans?role=OWNER`).
+ * Admin DB is the single source of truth — never falls back to local storage or
+ * hardcoded plan definitions so edits and hides propagate immediately everywhere.
  */
 export function useOwnerPlans(): Record<'Residential' | 'Commercial', OwnerPlan[]> {
-  const [backendPlans, setBackendPlans] = useState<OwnerPlan[] | null | 'failed'>(null);
-  const localPlans = usePublicPlans('owner');
+  const [backendPlans, setBackendPlans] = useState<OwnerPlan[] | null>(null);
   useEffect(() => {
     let cancelled = false;
     listPublicPlans('OWNER')
       .then((items) => {
         if (cancelled) return;
-        if (items.length === 0) return setBackendPlans('failed');
         ownerPlanCache = items.map(fromBackend);
         setBackendPlans(ownerPlanCache);
       })
-      .catch(() => !cancelled && setBackendPlans('failed'));
+      .catch(() => !cancelled && setBackendPlans([]));
     return () => {
       cancelled = true;
     };
   }, []);
   return useMemo(() => {
-    let list: OwnerPlan[] | null = null;
-    if (Array.isArray(backendPlans)) list = backendPlans;
-    else if (backendPlans === 'failed' && localPlans) {
-      list = localPlans.map(toOwnerPlan);
-      ownerPlanCache = list;
-    }
-    return list ? { Residential: list, Commercial: list } : EMPTY_CATALOG;
-  }, [backendPlans, localPlans]);
+    if (!Array.isArray(backendPlans) || backendPlans.length === 0) return EMPTY_CATALOG;
+    return { Residential: backendPlans, Commercial: backendPlans };
+  }, [backendPlans]);
 }
 
 /**
@@ -136,9 +132,25 @@ export function useBackendOwnerPlans(): { plans: OwnerPlan[] | null; failed: boo
  * the existing local copy in step with it (the backend is the source of truth; the
  * copy only lets existing synchronous screens read it). Resolves to the plan or null.
  */
+export const OWNER_PLAN_CHANGE_EVENT = 'restamp-owner-plan-change';
+
+export function notifyOwnerPlanChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(OWNER_PLAN_CHANGE_EVENT));
+  }
+}
+
+export function formatOwnerPostsRemaining(remaining: number | null | undefined): string {
+  if (remaining === null || remaining === undefined) return 'Unlimited Property Posts Remaining';
+  const safe = Math.max(0, Math.floor(remaining));
+  return `${safe} Property Post${safe === 1 ? '' : 's'} Remaining`;
+}
+
 export async function syncOwnerSubscription(): Promise<OwnerSubscription | null> {
   if (!getSession()) return null;
-  return applyOwnerSubscription(await getMySubscriptions());
+  const sub = applyOwnerSubscription(await getMySubscriptions());
+  notifyOwnerPlanChange();
+  return sub;
 }
 
 /** Map a /subscriptions/me answer to the Owner plan and keep the local display copy in step. */
@@ -285,10 +297,13 @@ export function useBackendOwnerSubscription(): BackendOwnerPlanView {
         .catch(() => !cancelled && setView({ state: 'error' }));
     void load();
     const onVisible = () => document.visibilityState === 'visible' && void load();
+    const onPlanChange = () => void load();
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener(OWNER_PLAN_CHANGE_EVENT, onPlanChange);
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener(OWNER_PLAN_CHANGE_EVENT, onPlanChange);
     };
   }, []);
   return view;

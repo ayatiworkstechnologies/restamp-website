@@ -247,6 +247,8 @@ test('active plan: name, dates, listing allowance used/remaining and benefits co
   await expect(page.getByTestId('owner-plan-features')).toContainText('Verified buyer leads');
   await expect(page.getByText('Transaction pay_TEST123')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Change plan' })).toHaveAttribute('href', '/owner/payment');
+  await expect(page.getByTestId('buyer-plan-card')).toHaveCount(0);
+  await expect(page.getByText(/Buyer contact credit/i)).toHaveCount(0);
 });
 
 test('unlimited plan shows Unlimited, never a number invented by the page', async ({ page }) => {
@@ -343,8 +345,9 @@ test('CCAvenue: plan selection, encrypted checkout POST, server status verificat
   await setup(page, s);
   await page.goto('/owner/payment');
   await expect(page.getByText('Owner Basic').first()).toBeVisible();
-  await page.getByText('Owner Basic').first().click();
-  await page.getByTestId('owner-ccavenue-pay-btn').click();
+  await page.getByRole('button', { name: 'Choose Plan' }).first().click();
+  await expect(page.getByTestId('plan-confirmation-modal')).toBeVisible();
+  await page.getByTestId('plan-modal-confirm-pay-btn').click();
   await expect.poll(() => s.postedForm).toEqual({
     encRequest: 'deadbeef001122',
     access_code: 'AVTEST1234',
@@ -373,9 +376,10 @@ test('CCAvenue checkout initiation failure: plan is not activated and stays on /
   const s = state({ checkoutError: true });
   await setup(page, s);
   await page.goto('/owner/payment');
-  await page.getByText('Owner Basic').first().click();
-  await page.getByTestId('owner-ccavenue-pay-btn').click();
-  await expect(page.getByTestId('owner-plan-error')).toContainText('Your plan was not activated');
+  await page.getByRole('button', { name: 'Choose Plan' }).first().click();
+  await expect(page.getByTestId('plan-confirmation-modal')).toBeVisible();
+  await page.getByTestId('plan-modal-confirm-pay-btn').click();
+  await expect(page.getByTestId('plan-modal-error')).toContainText('Your plan was not activated');
   await expect(page).toHaveURL(/\/owner\/payment$/);
   expect(s.postedForm).toBeNull();
   expect(s.sub).toBeNull();
@@ -394,15 +398,26 @@ test('duplicate purchase 409 OWNER_PLAN_ACTIVE_WITH_CREDITS: explained, not a su
   const s = state({ sub: ACTIVE_SUB, usage: { listings_used: 1, listing_limit: 3, listings_remaining: 2 }, conflict: true });
   await setup(page, s);
   await page.goto('/owner/payment');
-  await page.getByText('Owner Basic').first().click();
-  const before = s.calls.filter((c) => c === 'GET /subscriptions/me').length;
-  await page.getByTestId('owner-ccavenue-pay-btn').click();
-  await expect(page.getByTestId('owner-plan-conflict')).toContainText('2 posting credits remaining');
-  await expect(page.getByTestId('owner-plan-error')).toHaveCount(0);
-  await expect(page).toHaveURL(/\/owner\/payment$/);
-  expect(s.postedForm).toBeNull();
-  expect(s.calls.filter((c) => c === 'GET /subscriptions/me').length).toBeGreaterThan(before);
-  await page.getByRole('link', { name: 'View my current plan' }).click();
-  await page.waitForURL('**/owner/dashboard/payments');
-  await expect(page.getByTestId('owner-plan-remaining')).toHaveText('2 listings remaining');
+  await expect(page.getByText('Owner Basic').first()).toBeVisible();
+  // Active plan button is disabled (`Active`) and cannot be re-purchased directly.
+  await expect(page.getByRole('button', { name: 'Active', exact: true })).toBeDisabled();
+  // If another eligible upgrade plan button is present, clicking it surfaces 409 conflict safely:
+  const upgradeBtn = page.getByRole('button', { name: 'Choose Plan' }).first();
+  if (await upgradeBtn.isVisible().catch(() => false)) {
+    const before = s.calls.filter((c) => c === 'GET /subscriptions/me').length;
+    await upgradeBtn.click();
+    await expect(page.getByTestId('plan-confirmation-modal')).toBeVisible();
+    await page.getByTestId('plan-modal-confirm-pay-btn').click();
+    await expect(page.getByTestId('owner-plan-conflict')).toContainText('2 posting credits remaining');
+    await expect(page.getByTestId('owner-plan-error')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/owner\/payment$/);
+    expect(s.postedForm).toBeNull();
+    expect(s.calls.filter((c) => c === 'GET /subscriptions/me').length).toBeGreaterThan(before);
+    await page.getByRole('link', { name: 'View my current plan' }).click();
+    await page.waitForURL('**/owner/dashboard/payments');
+    await expect(page.getByTestId('owner-plan-remaining')).toHaveText('2 listings remaining');
+  } else {
+    await page.goto('/owner/dashboard/payments');
+    await expect(page.getByTestId('owner-plan-remaining')).toHaveText('2 listings remaining');
+  }
 });

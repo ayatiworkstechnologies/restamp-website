@@ -8,6 +8,7 @@ import {
   type BuyerVisit,
 } from '@/lib/api/buyer';
 import { cardToProperty } from '@/lib/api/mappers';
+import { normalizePostedAs } from '@/lib/propertyClassification';
 import { getSession } from '@/lib/api/session';
 import { errorMessage } from '@/lib/api/client';
 import type { Property } from '@/data/properties';
@@ -61,6 +62,7 @@ function enquiryProperty(e: BuyerEnquiryItem): Property {
     image: cleanCover(l.cover_image_url),
     locality: l.locality || undefined,
     city: l.city || undefined,
+    postedAs: normalizePostedAs(l.posted_as, 'OWNER'),
   };
 }
 
@@ -87,6 +89,7 @@ function visitProperty(v: BuyerVisit): Property {
     locality: l.locality || undefined,
     city: l.city || undefined,
     propertyType: l.property_type || undefined,
+    postedAs: normalizePostedAs(l.posted_as, 'OWNER'),
   };
 }
 

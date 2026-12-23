@@ -93,6 +93,7 @@ function fromRow(r: AdminListingRow): Property {
   const cover = http(r.cover_image_url);
   return {
     id: String(r.listing_id),
+    postedAs: String(r.posted_as || "").trim().toUpperCase() === "MEDIATOR" ? "MEDIATOR" : "OWNER",
     title: r.title,
     description: "",
     type: TYPE_LABEL[r.property_type] || ("Apartment" as PropertyType),
@@ -162,6 +163,12 @@ function withDetail(base: Property, d: AdminListingDetail): Property {
   const lastReject = d.verification_history.filter((h) => h.result === "REJECTED").sort((a, b) => b.attempt_no - a.attempt_no)[0];
   return {
     ...base,
+    postedAs:
+      String(l.posted_as || "").trim().toUpperCase() === "MEDIATOR"
+        ? "MEDIATOR"
+        : String(l.posted_as || "").trim().toUpperCase() === "OWNER"
+          ? "OWNER"
+          : base.postedAs,
     title: l.title,
     description: l.description || "",
     status: statusOf(l.verification_status),

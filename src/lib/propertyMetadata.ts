@@ -1,10 +1,10 @@
-import { leaseSafePriceDisplay } from '@/lib/leasePricing';
 import type { Metadata } from 'next';
 import type { ListingDetail } from '@/lib/api/buyer';
+import { leaseSafePriceDisplay } from '@/lib/leasePricing';
 
 export const FALLBACK_PROPERTY_METADATA: Metadata = {
   title: 'Property Details | Restamp',
-  description: 'Verified property details and direct owner contact on Restamp.',
+  description: 'Verified property details, listing classification, and contact options on Restamp.',
 };
 
 const PURPOSE_LABELS: Record<string, string> = {

@@ -3,17 +3,19 @@
 // Plain Node: run with
 //   node scripts/draft-photo-persistence.test.mjs
 import assert from 'node:assert/strict';
-import {
+import { loadTsModule } from './_tsLoader.mjs';
+
+const {
   MAX_COMPRESSED_PHOTO_BYTES,
   compressPhotoForUpload,
-} from '../src/lib/photoCompression.ts';
-import {
+} = loadTsModule('src/lib/photoCompression.ts');
+const {
   DraftPhotoStorageError,
   deleteDraftPhotos,
   loadDraftPhotos,
   saveDraftPhotos,
-} from '../src/lib/draftPhotoStore.ts';
-import { MAX_PHOTO_BYTES, validatePhotoFile } from '../src/lib/ownerAddPropertyCore.ts';
+} = loadTsModule('src/lib/draftPhotoStore.ts');
+const { MAX_PHOTO_BYTES, validatePhotoFile } = loadTsModule('src/lib/ownerAddPropertyCore.ts');
 
 let passed = 0;
 async function check(name, fn) {

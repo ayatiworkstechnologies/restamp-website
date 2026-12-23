@@ -96,7 +96,7 @@ export function useOwnerContact(property: Property) {
       } else {
         toast.error(
           isApiError(e, 'missing')
-            ? 'The owner has not shared a contact number for this listing.'
+            ? 'No valid contact number has been shared for this listing.'
             : errorMessage(e, 'Could not load the number. Please try again.'),
         );
       }

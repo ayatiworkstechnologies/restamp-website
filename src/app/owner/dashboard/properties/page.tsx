@@ -36,6 +36,7 @@ import {
   X,
 } from 'lucide-react';
 import { confirmDialog } from '@/components/common/confirm-dialog';
+import { OWNER_ADD_PROPERTY_HREF } from '@/lib/listPropertyNav';
 import { errorMessage, isApiError } from '@/lib/api/client';
 import {
   archiveOwnerListing,
@@ -49,6 +50,7 @@ import {
 import { discardWizardDraft, listResumableDrafts } from '@/lib/ownerDrafts';
 import { toast } from '@/lib/notify';
 import { card, shortDate } from '../ui';
+import { PostedAsBadge } from '@/components/property/PostedAsBadge';
 
 const TABS = ['All', 'Active', 'Pending', 'Rejected', 'Expired', 'Closed', 'Draft'] as const;
 type Tab = (typeof TABS)[number];
@@ -246,7 +248,7 @@ export default function OwnerPropertiesPage() {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">My Properties</h1>
           <p className="mt-1 text-sm text-slate-500">All the properties you have listed on Restamp.</p>
         </div>
-        <Link href="/owner/dashboard/add-property" className="inline-flex items-center gap-2 rounded-xl bg-[#087ed9] px-4 h-11 text-sm font-semibold text-white hover:bg-sky-600 transition">
+        <Link href={OWNER_ADD_PROPERTY_HREF} className="inline-flex items-center gap-2 rounded-xl bg-[#087ed9] px-4 h-11 text-sm font-semibold text-white hover:bg-sky-600 transition">
           <PlusCircle size={16} /> Add property
         </Link>
       </div>
@@ -301,7 +303,7 @@ export default function OwnerPropertiesPage() {
                 ? 'Start a listing and tap Save Draft to resume it here later.'
                 : `You currently have zero properties under the ${tab} category.`}
           </p>
-          <Link href="/owner/dashboard/add-property" className="mt-3 inline-block text-sm font-semibold text-[#087ed9] hover:underline">
+          <Link href={OWNER_ADD_PROPERTY_HREF} className="mt-3 inline-block text-sm font-semibold text-[#087ed9] hover:underline">
             Add Property
           </Link>
         </div>
@@ -318,6 +320,11 @@ export default function OwnerPropertiesPage() {
                 <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-slate-600">Draft</span>
               </div>
               <div className="p-4">
+                {d.listing.postedAs && (
+                  <div className="mb-2">
+                    <PostedAsBadge postedAs={d.listing.postedAs} />
+                  </div>
+                )}
                 <h3 className="truncate text-sm font-semibold text-slate-800">{d.title || 'Untitled Draft'}</h3>
                 <p className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500">
                   <MapPin size={12} /> {[d.listing.locality, d.listing.city].filter(Boolean).join(', ') || 'Location not added yet'}
@@ -327,7 +334,7 @@ export default function OwnerPropertiesPage() {
                 </p>
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
                   <Link
-                    href={`/owner/dashboard/add-property?draft=${d.draftId}`}
+                    href={`${OWNER_ADD_PROPERTY_HREF}?draft=${d.draftId}`}
                     data-testid={`continue-draft-${d.draftId}`}
                     className="text-xs font-semibold text-[#087ed9] hover:underline"
                   >
@@ -367,6 +374,9 @@ export default function OwnerPropertiesPage() {
                   </span>
                 </button>
                 <div className="p-4">
+                  <div className="mb-2">
+                    <PostedAsBadge postedAs={l.posted_as} />
+                  </div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-lg font-bold text-slate-900">{leaseSafePriceDisplay(l.price_display, l.transaction_type) || '—'}</p>
@@ -430,7 +440,7 @@ export default function OwnerPropertiesPage() {
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                     {bucket === 'Rejected' || (bucket === 'Pending' && l.photo_upload_pending) ? (
                       <Link
-                        href={`/owner/dashboard/add-property?edit=${l.listing_id}&step=5`}
+                        href={`${OWNER_ADD_PROPERTY_HREF}?edit=${l.listing_id}&step=5`}
                         data-testid={`edit-property-${l.listing_id}`}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-[#087ed9] hover:underline"
                       >
@@ -524,7 +534,7 @@ function ListingMenu({
         {bucket !== 'Pending' && (
           <Link
             role="menuitem"
-            href={`/owner/dashboard/add-property?edit=${listing.listing_id}${bucket === 'Rejected' ? '&step=5' : ''}`}
+            href={`${OWNER_ADD_PROPERTY_HREF}?edit=${listing.listing_id}${bucket === 'Rejected' ? '&step=5' : ''}`}
             className={`${item} text-slate-700`}
             onClick={onClose}
           >
@@ -725,6 +735,7 @@ function PropertyPreview({ listingId, onClose }: { listingId: number; onClose: (
                         {DEAL_LABEL[l.listing_status] || (bucket ? BADGE[bucket].label : '')}
                       </span>
                       <span className="rounded-full bg-[#087ed9] px-2.5 py-1 text-[11px] font-semibold text-white">For {purposeOf(l.transaction_type)}</span>
+                      <PostedAsBadge postedAs={l.posted_as} />
                     </div>
                     <h2 className="mt-2 text-xl font-bold text-slate-900">{l.title}</h2>
                     <p className="text-lg font-bold text-slate-900">{leaseSafePriceDisplay(l.price_display, l.transaction_type)}</p>
@@ -817,7 +828,7 @@ function PropertyPreview({ listingId, onClose }: { listingId: number; onClose: (
               </span>
             ) : (
               <Link
-                href={`/owner/dashboard/add-property?edit=${l.listing_id}${bucket === 'Rejected' ? '&step=5' : ''}`}
+                href={`${OWNER_ADD_PROPERTY_HREF}?edit=${l.listing_id}${bucket === 'Rejected' ? '&step=5' : ''}`}
                 data-testid="preview-edit"
                 className="rounded-xl bg-[#087ed9] px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-600"
               >

@@ -323,12 +323,29 @@ export const apiPatch = <T>(path: string, body?: unknown) => apiRequest<T>(path,
 export const apiDelete = <T = void>(path: string) => apiRequest<T>(path, { method: 'DELETE' });
 
 export async function apiDownloadBlob(path: string, fallbackFilename = 'download.pdf'): Promise<{ blob: Blob; filename: string }> {
-  const token = getSessionToken();
-  const headers: Record<string, string> = {};
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  const res = await fetch(buildUrl(path), { method: 'GET', headers });
+  const execute = async (forceRefresh: boolean) => {
+    const existing = getSession();
+    let token = getSessionToken();
+    if (forceRefresh || (existing && isAccessTokenExpired(existing) && existing.refreshToken)) {
+      token = (await refreshAccessToken()) || token;
+    }
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    return fetch(buildUrl(path), { method: 'GET', headers });
+  };
+  let res = await execute(false);
+  if (res.status === 401 && getRefreshToken()) {
+    res = await execute(true);
+  }
   if (!res.ok) {
-    throw new ApiError(kindForStatus(res.status), res.status, `Download failed (${res.status}).`);
+    let detail: string | undefined;
+    try {
+      const payload = (await res.json()) as { detail?: unknown };
+      if (typeof payload?.detail === 'string') detail = payload.detail;
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new ApiError(kindForStatus(res.status), res.status, `Download failed (${res.status}).`, detail);
   }
   const disp = res.headers.get('Content-Disposition') || '';
   const match = /filename="?([^";]+)"?/i.exec(disp);

@@ -6,7 +6,15 @@ import PropertyCard from '@/components/property/PropertyCard';
 import type { Property } from '@/data/properties';
 import { searchListings } from '@/lib/api/buyer';
 import { cardToProperty } from '@/lib/api/mappers';
+import {
+  SESSION_GEO_EVENT,
+  fetchRecommendedListingsWithFallback,
+  getSessionGeoState,
+  type SessionGeoState,
+} from '@/lib/homeRecommendations';
 import { submitEnquiry } from '@/lib/buyerEnquiry';
+import { contactRoleLabel } from '@/lib/propertyClassification';
+import { PostedAsBadge } from '@/components/property/PostedAsBadge';
 
 export default function FeaturedHomesSection() {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -14,16 +22,44 @@ export default function FeaturedHomesSection() {
   const [contactSubmitted, setContactSubmitted] = useState(false);
   const [formData, setFormData] = useState({ name: '', phone: '', email: '', message: '' });
   const [sending, setSending] = useState(false);
-  // Real listings only. The backend has no "featured" endpoint, so this shows
-  // the public search's default (relevance) order; nothing renders if it fails.
+  // Real listings only: prioritises nearby properties via progressive backend
+  // radius expansion (5 -> 10 -> 25 -> 50 -> 100 -> 250 km) when browser
+  // location is allowed, and seamlessly falls back to general India listings
+  // when denied, unavailable, timed out, or insufficient.
   const [properties, setProperties] = useState<Property[]>([]);
+  const [recommendationMode, setRecommendationMode] = useState<'nearby' | 'general'>('general');
+  const [geoState, setGeoState] = useState<SessionGeoState>({ status: 'idle', lat: null, lng: null });
+
+  useEffect(() => {
+    const sync = () => setGeoState(getSessionGeoState());
+    sync();
+    window.addEventListener(SESSION_GEO_EVENT, sync);
+    return () => window.removeEventListener(SESSION_GEO_EVENT, sync);
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
-    searchListings({}, 1, 12, controller.signal)
-      .then((page) => setProperties(page.items.map(cardToProperty)))
+    const coords =
+      geoState.status === 'granted' && geoState.lat != null && geoState.lng != null
+        ? { lat: geoState.lat, lng: geoState.lng }
+        : null;
+
+    fetchRecommendedListingsWithFallback({
+      coords,
+      targetCount: 12,
+      fetchPage: async (params) => {
+        const page = await searchListings(params, 1, 12, controller.signal);
+        return page.items;
+      },
+    })
+      .then(({ items, mode }) => {
+        if (controller.signal.aborted) return;
+        setProperties(items.map(cardToProperty));
+        setRecommendationMode(mode);
+      })
       .catch(() => undefined);
     return () => controller.abort();
-  }, []);
+  }, [geoState.status, geoState.lat, geoState.lng]);
 
   const scroll = (direction: 'left' | 'right') => {
     if (scrollRef.current) {
@@ -66,10 +102,14 @@ export default function FeaturedHomesSection() {
       {/* Section Header */}
       <div className="mb-7 flex items-end justify-between gap-4">
         <div className="max-w-2xl">
-          <p className="eyebrow">Handpicked for you</p>
+          <p className="eyebrow">
+            {recommendationMode === 'nearby' ? 'Recommended near you' : 'Handpicked for you'}
+          </p>
           <h2 className="section-title mt-2">Recommended Projects</h2>
           <p className="text-sm text-slate-600 mt-3 leading-relaxed">
-            Top new projects from trusted developers, chosen for location, amenities and value.
+            {recommendationMode === 'nearby'
+              ? 'Properties prioritised closest to your current location, expanding across nearby areas when needed.'
+              : 'Top properties available across India, chosen for location, amenities and value.'}
           </p>
         </div>
 
@@ -120,12 +160,15 @@ export default function FeaturedHomesSection() {
                 <CheckCircle2 size={48} className="text-emerald-500 mx-auto mb-3" />
                 <h3 className="text-xl font-bold text-slate-900">Enquiry Received!</h3>
                 <p className="text-sm text-slate-500 mt-2">
-                  The developer for <strong className="text-slate-800">{selectedProperty.name}</strong> will contact you shortly.
+                  The {contactRoleLabel(selectedProperty.postedAs).toLowerCase()} for <strong className="text-slate-800">{selectedProperty.name}</strong> will contact you shortly.
                 </p>
               </div>
             ) : (
               <div>
-                <p className="eyebrow text-[#087ed9]">CONNECT WITH DEVELOPER</p>
+                <div className="mb-2">
+                  {selectedProperty.postedAs && <PostedAsBadge postedAs={selectedProperty.postedAs} />}
+                </div>
+                <p className="eyebrow text-[#087ed9]">CONNECT WITH {contactRoleLabel(selectedProperty.postedAs).toUpperCase()}</p>
                 <h3 className="text-xl font-bold text-slate-900 mt-1">
                   Enquire about {selectedProperty.name}
                 </h3>

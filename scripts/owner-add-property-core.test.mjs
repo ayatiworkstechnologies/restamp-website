@@ -3,7 +3,9 @@
 //   node scripts/owner-add-property-core.test.mjs
 // Node 22 strips the module's type-only imports/annotations natively.
 import assert from 'node:assert/strict';
-import {
+import { loadTsModule } from './_tsLoader.mjs';
+
+const {
   COMMERCIAL_TYPES,
   PROPERTY_AGE_OPTIONS,
   RESIDENTIAL_TYPES,
@@ -16,7 +18,7 @@ import {
   parseWholeArea,
   toEditForm,
   validateAddPropertyStep,
-} from '../src/lib/ownerAddPropertyCore.ts';
+} = loadTsModule('src/lib/ownerAddPropertyCore.ts');
 
 const CANONICAL = ['0–1 Year', '1–5 Years', '5–10 Years', '10+ Years'];
 let passed = 0;
@@ -262,7 +264,7 @@ check('BUY/Resale always sends rent_terms: null; RENT/Lease sends populated rent
       negotiable: 'Yes',
     });
     const p = buildAddPropertyPayload(form);
-    assert.equal(p.price_period, 'MONTHLY');
+    assert.equal(p.price_period, lookingTo === 'Rent' ? 'MONTHLY' : 'TOTAL');
     assert.deepEqual(p.rent_terms, {
       security_deposit_rupees: 50000,
       maintenance_rupees: 2000,

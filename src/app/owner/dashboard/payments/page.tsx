@@ -13,38 +13,31 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Check, Crown, RefreshCw, X } from 'lucide-react';
+import { Check, Crown, RefreshCw } from 'lucide-react';
 import { errorMessage } from '@/lib/api/client';
 import {
   getMySubscriptions,
-  getPaymentHistory,
-  getPaymentInvoice,
   type MySubscription,
   type OwnerPlanUsage,
-  type PaymentHistoryItem,
-  type PaymentInvoice,
 } from '@/lib/api/subscriptions';
+import { PaymentHistorySection } from '@/components/subscriptions/PaymentHistorySection';
+import { OWNER_PLAN_CHANGE_EVENT } from '@/lib/ownerPlan';
 import { card, shortDate } from '../ui';
 
 type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: T };
-type PlanData = { subscription: MySubscription | null; usage: OwnerPlanUsage | null };
+type PlanData = {
+  subscription: MySubscription | null;
+  usage: OwnerPlanUsage | null;
+};
 
 // Backend timestamps without a zone are UTC.
 const asUtc = (v: string | null | undefined) => (v ? (/[zZ]|[+-]\d{2}:\d{2}$/.test(v) ? v : `${v}Z`) : null);
-const money = (paise: number, currency = 'INR') =>
-  new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(paise / 100);
 
 function usageOf(raw: Record<string, number | string | null> | undefined): OwnerPlanUsage | null {
   if (!raw || typeof raw.listings_used !== 'number') return null;
   const num = (v: unknown) => (typeof v === 'number' ? v : null);
   return { listings_used: raw.listings_used, listing_limit: num(raw.listing_limit), listings_remaining: num(raw.listings_remaining) };
 }
-
-const statusTone: Record<string, string> = {
-  SUCCESS: 'bg-emerald-50 text-emerald-700',
-  FAILED: 'bg-rose-50 text-rose-700',
-  INITIATED: 'bg-amber-50 text-amber-700',
-};
 
 export default function OwnerPaymentsPage() {
   return (
@@ -57,21 +50,23 @@ export default function OwnerPaymentsPage() {
 function OwnerPaymentsView() {
   const search = useSearchParams();
   const [plan, setPlan] = useState<Load<PlanData>>({ state: 'loading' });
-  const [history, setHistory] = useState<Load<PaymentHistoryItem[]>>({ state: 'loading' });
-  const [selected, setSelected] = useState<PaymentHistoryItem | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const load = useCallback(() => {
     setPlan({ state: 'loading' });
-    setHistory({ state: 'loading' });
+    setRefreshKey((k) => k + 1);
     getMySubscriptions()
       .then((me) => {
         const entry = me.subscriptions?.OWNER;
-        setPlan({ state: 'ready', data: { subscription: entry?.subscription ?? null, usage: usageOf(entry?.usage) } });
+        setPlan({
+          state: 'ready',
+          data: {
+            subscription: entry?.subscription ?? null,
+            usage: usageOf(entry?.usage),
+          },
+        });
       })
       .catch((e) => setPlan({ state: 'error', message: errorMessage(e, 'Could not load your Owner plan.') }));
-    getPaymentHistory()
-      .then((items) => setHistory({ state: 'ready', data: items }))
-      .catch((e) => setHistory({ state: 'error', message: errorMessage(e, 'Could not load your payment history.') }));
   }, []);
 
   useEffect(() => {
@@ -79,8 +74,13 @@ function OwnerPaymentsView() {
     // Listings created/closed in another tab or a plan expiring change usage:
     // re-read the backend when the owner returns to this tab.
     const onVisible = () => document.visibilityState === 'visible' && load();
+    const onPlanChange = () => load();
     document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
+    window.addEventListener(OWNER_PLAN_CHANGE_EVENT, onPlanChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener(OWNER_PLAN_CHANGE_EVENT, onPlanChange);
+    };
   }, [load]);
 
   const sub = plan.state === 'ready' ? plan.data.subscription : null;
@@ -192,116 +192,7 @@ function OwnerPaymentsView() {
         )}
       </section>
 
-      <section className={`${card} overflow-x-auto`} data-testid="payment-history">
-        <h2 className="px-6 pt-5 font-bold text-slate-900">Payment history</h2>
-        <p className="px-6 text-xs text-slate-400">All payments on your account.</p>
-        {history.state === 'loading' ? (
-          <p className="px-6 py-8 text-sm text-slate-400">Loading payments…</p>
-        ) : history.state === 'error' ? (
-          <div role="alert" className="px-6 py-8" data-testid="payment-history-error">
-            <p className="text-sm font-medium text-rose-600">{history.message}</p>
-            <button type="button" onClick={load} className="mt-2 text-sm font-semibold text-[#087ed9] hover:underline cursor-pointer">
-              Retry
-            </button>
-          </div>
-        ) : history.data.length === 0 ? (
-          <p className="px-6 py-8 text-sm text-slate-500" data-testid="payment-history-empty">No payments yet.</p>
-        ) : (
-          <table className="mt-3 w-full min-w-[720px] text-left text-sm">
-            <thead className="border-y border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
-              <tr>
-                <th className="px-6 py-3 font-semibold">Reference</th>
-                <th className="px-6 py-3 font-semibold">Plan</th>
-                <th className="px-6 py-3 font-semibold">Date</th>
-                <th className="px-6 py-3 font-semibold">Status</th>
-                <th className="px-6 py-3 text-right font-semibold">Amount</th>
-                <th className="px-6 py-3 text-right font-semibold">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {history.data.map((p) => (
-                <tr key={p.payment_id} data-testid="payment-row">
-                  <td className="px-6 py-3 font-mono text-xs text-slate-600">{p.provider_payment_id || p.provider_order_id || `#${p.payment_id}`}</td>
-                  <td className="px-6 py-3 font-semibold text-slate-900">{p.plan_name || p.plan_code || '—'}</td>
-                  <td className="px-6 py-3 text-slate-600">{p.paid_at || p.created_at ? shortDate(asUtc(p.paid_at || p.created_at)!) : '—'}</td>
-                  <td className="px-6 py-3">
-                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${statusTone[p.status] || 'bg-slate-100 text-slate-600'}`}>{p.status}</span>
-                  </td>
-                  <td className="px-6 py-3 text-right font-semibold text-slate-900">{money(p.amount_paise, p.currency)}</td>
-                  <td className="px-6 py-3 text-right">
-                    <button type="button" onClick={() => setSelected(p)} className="text-xs font-semibold text-[#087ed9] hover:underline cursor-pointer">
-                      View
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      {selected && <PaymentDetails payment={selected} onClose={() => setSelected(null)} />}
-    </div>
-  );
-}
-
-/** Transaction details from the history row; the backend invoice is loaded for SUCCESS payments only. */
-function PaymentDetails({ payment, onClose }: { payment: PaymentHistoryItem; onClose: () => void }) {
-  const [invoice, setInvoice] = useState<Load<PaymentInvoice> | null>(null);
-  useEffect(() => {
-    if (payment.status !== 'SUCCESS') return;
-    setInvoice({ state: 'loading' });
-    getPaymentInvoice(payment.payment_id)
-      .then((data) => setInvoice({ state: 'ready', data }))
-      .catch((e) => setInvoice({ state: 'error', message: errorMessage(e, 'Could not load the invoice.') }));
-  }, [payment]);
-
-  const rows: [string, string | null][] = [
-    ['Plan', payment.plan_name || payment.plan_code],
-    ['Amount', money(payment.amount_paise, payment.currency)],
-    ['Status', payment.status],
-    ['Provider', payment.provider],
-    ['Payment ID', payment.provider_payment_id],
-    ['Order ID', payment.provider_order_id],
-    ['Created', payment.created_at ? shortDate(asUtc(payment.created_at)!) : null],
-    ['Paid', payment.paid_at ? shortDate(asUtc(payment.paid_at)!) : null],
-  ];
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" data-testid="payment-details" className="w-full max-w-md rounded-[20px] bg-white p-6" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between">
-          <h3 className="text-lg font-bold text-slate-900">Payment details</h3>
-          <button type="button" aria-label="Close" onClick={onClose} className="cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-100">
-            <X size={18} />
-          </button>
-        </div>
-        <dl className="mt-4 space-y-2 text-sm">
-          {rows
-            .filter(([, v]) => v)
-            .map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-4">
-                <dt className="text-slate-500">{k}</dt>
-                <dd className="break-all text-right font-medium text-slate-900">{v}</dd>
-              </div>
-            ))}
-        </dl>
-        {invoice && (
-          <div className="mt-5 border-t border-slate-100 pt-4 text-sm" data-testid="payment-invoice">
-            {invoice.state === 'loading' ? (
-              <p className="text-slate-400">Loading invoice…</p>
-            ) : invoice.state === 'error' ? (
-              <p className="text-rose-600">{invoice.message}</p>
-            ) : (
-              <>
-                <p className="font-semibold text-slate-900">Invoice {invoice.data.invoice_number}</p>
-                <p className="text-xs text-slate-500">Issued {shortDate(asUtc(invoice.data.issued_at)!)} · {invoice.data.seller.name}</p>
-                {invoice.data.note && <p className="mt-2 text-xs text-slate-500">{invoice.data.note}</p>}
-              </>
-            )}
-          </div>
-        )}
-      </div>
+      <PaymentHistorySection role="OWNER" refreshKey={refreshKey} className={card} />
     </div>
   );
 }

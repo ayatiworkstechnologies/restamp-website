@@ -8,6 +8,7 @@ import { toggleWishlist, useWishlist } from '@/lib/wishlist';
 import { searchListings } from '@/lib/api/buyer';
 import { cardToProperty } from '@/lib/api/mappers';
 import { useOwnerContact } from '@/lib/useOwnerContact';
+import { PostedAsBadge } from '@/components/property/PostedAsBadge';
 
 /**
  * Real backend listings for the home sections (GET /buyer/listings, public).
@@ -92,7 +93,12 @@ function RecentCard({ p, liked, verified }: { p: Property; liked: boolean; verif
             <Heart size={18} className={liked ? 'fill-rose-500 text-rose-500' : ''} />
           </button>
         </div>
-        <div className="px-3 pt-5">
+        <div className="px-3 pt-4">
+          {p.postedAs && (
+            <div className="mb-2">
+              <PostedAsBadge postedAs={p.postedAs} />
+            </div>
+          )}
           <h3 className="truncate text-xl font-bold tracking-tight text-slate-900">{title}</h3>
           <p className="mt-1.5 truncate text-sm text-slate-500">
             <span className="font-semibold text-[#087ed9]">{meta[0]}</span>

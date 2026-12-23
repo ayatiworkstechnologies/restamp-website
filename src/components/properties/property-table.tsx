@@ -22,6 +22,7 @@ import { Property, PropertyStatus } from "@/types/property";
 import { usePropertyStore } from "@/context/property-context";
 import { verifyCountdown } from "@/lib/auto-verify";
 import { useNow } from "@/lib/use-now";
+import { PostedAsBadge } from "@/components/property/PostedAsBadge";
 
 interface PropertyTableProps {
   properties: Property[];
@@ -98,6 +99,7 @@ export function PropertyTable({
                 />
               </th>
               <th className="px-4 py-3.5">Property Listing</th>
+              <th className="px-3 py-3.5">Classification</th>
               <th className="px-3 py-3.5">Owner / Contact</th>
               <th className="px-3 py-3.5">Price & Area</th>
               <th className="px-3 py-3.5">Legal / RERA</th>
@@ -182,6 +184,11 @@ export function PropertyTable({
                           </div>
                         </div>
                       </div>
+                    </td>
+
+                    {/* Classification */}
+                    <td className="whitespace-nowrap px-3 py-4">
+                      <PostedAsBadge postedAs={property.postedAs || "OWNER"} />
                     </td>
 
                     {/* Owner Details */}
@@ -335,7 +342,7 @@ export function PropertyTable({
               })
             ) : (
               <tr>
-                <td colSpan={8} className="py-16 text-center text-sm text-[#93a2b7]">
+                <td colSpan={9} className="py-16 text-center text-sm text-[#93a2b7]">
                   No properties found matching your filter criteria.
                 </td>
               </tr>

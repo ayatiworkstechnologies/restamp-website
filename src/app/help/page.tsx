@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Building2, ChevronDown, CreditCard, Headset, KeyRound, Search, UserRound } from 'lucide-react';
+import { Building2, ChevronDown, CreditCard, Headset, KeyRound, Search } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 
 export const metadata: Metadata = {
   title: 'Help Center | Restamp',
-  description: 'Answers to common questions about buying, renting, listing and dealer plans on Restamp.',
+  description: 'Answers to common questions about buying, renting and listing properties on Restamp.',
 };
 
 const groups = [
@@ -25,14 +25,6 @@ const groups = [
     faqs: [
       { q: 'How do I post my property?', a: 'Choose "List Your Property", log in with your mobile number, pick a plan and follow the step-by-step form. Your listing goes live after a quick review.' },
       { q: 'Where do I see enquiries and site visits?', a: 'Open your Owner Dashboard. The Leads and Site Visits pages list every enquiry and visit request for your properties.' },
-    ],
-  },
-  {
-    icon: UserRound,
-    title: 'For dealers',
-    faqs: [
-      { q: 'Can dealers post properties?', a: 'No. Only owners post properties on Restamp. Dealers can view owner properties in their subscribed locations and work with buyer leads.' },
-      { q: 'How do location packages work?', a: 'Choose a package of 5, 10 or 15 locations. You get owner properties and buyer enquiries from those locations for the package validity.' },
     ],
   },
   {

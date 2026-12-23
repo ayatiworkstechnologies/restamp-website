@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import PostPropertyWizard from '@/components/owner/PostPropertyWizard';
 import { asRole, fetchMe, normalizeRoles } from '@/lib/api/auth';
 import { getSession, type BackendRole } from '@/lib/api/session';
+import { DEALER_ENABLED } from '@/lib/features';
 import { ShieldAlert } from 'lucide-react';
 
 export default function PostPropertyScreen() {
@@ -78,7 +79,7 @@ export default function PostPropertyScreen() {
   }
 
   if (accessState === 'forbidden') {
-    const dashboardHref = currentRole === 'BROKER' ? '/dealer/dashboard' : '/';
+    const dashboardHref = DEALER_ENABLED && currentRole === 'BROKER' ? '/dealer/dashboard' : '/';
     return (
       <div className="bg-[#f8fafc] min-h-[70vh] py-16 px-4 flex items-center justify-center">
         <div
@@ -105,7 +106,7 @@ export default function PostPropertyScreen() {
               href={dashboardHref}
               className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 h-11 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
             >
-              {currentRole === 'BROKER' ? 'Go to Dealer Console' : 'Back to Home'}
+              {DEALER_ENABLED && currentRole === 'BROKER' ? 'Go to Dealer Console' : 'Back to Home'}
             </Link>
           </div>
         </div>

@@ -7,8 +7,18 @@
 
 export const MAX_COMPRESSED_PHOTO_BYTES = 1024 * 1024; // 1 MB
 
-const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
-const ALLOWED_EXT_RE = /\.(jpe?g|png|webp)$/i;
+const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const EXT_TO_MIME: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
+
+function getPhotoExt(name: string): string {
+  const m = /\.[a-z0-9]+$/i.exec((name || '').split(/[?#]/)[0].trim());
+  return m ? m[0].toLowerCase() : '';
+}
 
 const MAX_INITIAL_DIMENSION = 2048;
 const SCALE_FACTORS = [1, 0.85, 0.7, 0.55, 0.4, 0.3] as const;
@@ -36,20 +46,21 @@ export interface ImageCompressionAdapter {
 
 export function normalizePhotoMime(file: Pick<File, 'type' | 'name'>): string | null {
   const rawType = (file.type || '').toLowerCase().split(';')[0].trim();
-  if (rawType === 'image/jpg') return 'image/jpeg';
-  if (ALLOWED_MIME_TYPES.has(rawType)) return rawType;
+  const normalizedType = rawType === 'image/jpg' || rawType === 'image/pjpeg' ? 'image/jpeg' : rawType;
+  const ext = getPhotoExt(file.name || '');
+  const extMime = EXT_TO_MIME[ext] || null;
 
-  const name = (file.name || '').toLowerCase();
-  if (/\.jpe?g$/.test(name)) return 'image/jpeg';
-  if (/\.png$/.test(name)) return 'image/png';
-  if (/\.webp$/.test(name)) return 'image/webp';
-  return null;
+  if (ext === '.jfif' || ext === '.heic' || ext === '.heif' || normalizedType === 'image/heic' || normalizedType === 'image/heif') {
+    return null;
+  }
+  if (ext && !extMime) return null;
+  if (normalizedType && !ALLOWED_MIME_TYPES.has(normalizedType)) return null;
+  if (extMime && normalizedType && extMime !== normalizedType) return null;
+  return normalizedType || extMime;
 }
 
 export function isSupportedPhotoFile(file: Pick<File, 'type' | 'name'>): boolean {
-  const typeOk = Boolean(file.type && ALLOWED_MIME_TYPES.has(file.type.toLowerCase().split(';')[0].trim()));
-  const extOk = ALLOWED_EXT_RE.test(file.name || '');
-  return typeOk || extOk;
+  return normalizePhotoMime(file) !== null;
 }
 
 function replaceFileExtension(filename: string, mimeType: string): string {
@@ -157,14 +168,19 @@ export async function compressPhotoForUpload(
   }
 
   if (file.size <= maxBytes) {
+    const outName = file.name || replaceFileExtension('photo', mime);
+    const outFile =
+      file.type !== mime
+        ? new File([file], outName, { type: mime })
+        : file;
     return {
-      file,
-      blob: file,
-      filename: file.name || replaceFileExtension('photo', mime),
+      file: outFile,
+      blob: outFile,
+      filename: outName,
       mimeType: mime,
       compressed: false,
       originalBytes: file.size,
-      finalBytes: file.size,
+      finalBytes: outFile.size,
     };
   }
 
@@ -214,7 +230,7 @@ export async function compressPhotoForUpload(
     }
 
     throw new Error(
-      `${file.name}: Could not compress image below 1 MB. Please choose a smaller image.`,
+      `${file.name}: Each photo must be 1 MB or smaller. Could not compress image below 1 MB — please choose another image.`,
     );
   } finally {
     loaded.dispose?.();

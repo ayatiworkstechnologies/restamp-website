@@ -14,6 +14,7 @@ import {
 import { verifyCountdown } from "@/lib/auto-verify";
 import { useNow } from "@/lib/use-now";
 import { Property, PropertyStatus } from "@/types/property";
+import { PostedAsBadge } from "@/components/property/PostedAsBadge";
 
 interface PropertyGridProps {
   properties: Property[];
@@ -110,6 +111,9 @@ export function PropertyGrid({
                 >
                   {property.title}
                 </h3>
+                <div className="mt-1.5">
+                  <PostedAsBadge postedAs={property.postedAs || "OWNER"} />
+                </div>
                 <div className="mt-1 text-xs text-[#8192a8]">
                   {property.type} {property.bhk > 0 ? `· ${property.bhk} BHK` : ""} ·{" "}
                   {property.carpetAreaSqFt} sq.ft
