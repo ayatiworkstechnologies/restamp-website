@@ -53,8 +53,11 @@ function LoginForm() {
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
   const [resendCooldown, setResendCooldown] = useState(0);
   const [error, setError] = useState('');
+  const [resendNotice, setResendNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const verifyingRef = useRef(false);
+  const resendingRef = useRef(false);
 
   useEffect(() => {
     if (roleParam === 'admin') {
@@ -174,6 +177,13 @@ function LoginForm() {
     } catch (e) {
       if (isApiError(e, 'rate_limit')) {
         setResendCooldown(e.retryAfter ?? DEFAULT_RESEND_COOLDOWN_SEC);
+        const waitMsg =
+          e.detail ||
+          (e.retryAfter
+            ? `Too many OTP requests. Please wait ${e.retryAfter} seconds before requesting another code.`
+            : 'Too many OTP requests. Please wait before trying again.');
+        setError(waitMsg);
+        return false;
       }
       setError(errorMessage(e, 'Could not send OTP to this email.'));
       return false;
@@ -189,6 +199,7 @@ function LoginForm() {
     if (ok) {
       clearPendingRegistration();
       setPendingReg(null);
+      setResendNotice('');
       setOtp(Array(OTP_LENGTH).fill(''));
       if (typeof window !== 'undefined') {
         window.history.pushState({ restampAuthStep: 'otp' }, '');
@@ -199,12 +210,13 @@ function LoginForm() {
 
   const verifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (verifyingRef.current || resendingRef.current || busy) return;
     const code = otp.join('');
     if (code.length < OTP_LENGTH) {
       setError('Enter the 6-digit verification code.');
       return;
     }
-    if (busy) return;
+    verifyingRef.current = true;
     setBusy(true);
     setError('');
     try {
@@ -260,9 +272,36 @@ function LoginForm() {
       }
       finishPostAuthNavigation(verifiedMe, resolveAuthenticatedEntryDestination(verifiedMe));
     } catch (err) {
-      setError(errorMessage(err, 'Invalid or expired OTP. Please try again.'));
+      if (isApiError(err)) {
+        if (err.kind === 'login' || err.status === 401) {
+          setError(errorMessage(err, 'Invalid or expired OTP. Please try again.'));
+        } else {
+          setError(errorMessage(err, 'Could not verify OTP. Please try again.'));
+        }
+      } else if (err instanceof Error && err.message) {
+        setError(err.message);
+      } else {
+        setError('Could not complete verification. Please try again.');
+      }
     } finally {
+      verifyingRef.current = false;
       setBusy(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (busy || resendCooldown > 0 || verifyingRef.current || resendingRef.current) return;
+    resendingRef.current = true;
+    setResendNotice('');
+    try {
+      const ok = await requestCode();
+      if (ok) {
+        setOtp(Array(OTP_LENGTH).fill(''));
+        setResendNotice('New code sent. Please use the latest email; previous codes will no longer work.');
+        setTimeout(() => otpRefs.current[0]?.focus(), 0);
+      }
+    } finally {
+      resendingRef.current = false;
     }
   };
 
@@ -497,6 +536,12 @@ function LoginForm() {
               ))}
             </div>
 
+            {resendNotice && (
+              <p role="status" data-testid="otp-resend-notice" className="text-xs text-teal-700 font-medium">
+                {resendNotice}
+              </p>
+            )}
+
             {error && <p role="alert" data-testid="login-error" className="text-xs text-red-600 font-medium">{error}</p>}
 
             <button
@@ -524,10 +569,7 @@ function LoginForm() {
               <button
                 type="button"
                 disabled={busy || resendCooldown > 0}
-                onClick={async () => {
-                  setOtp(Array(OTP_LENGTH).fill(''));
-                  await requestCode();
-                }}
+                onClick={() => void handleResendOtp()}
                 className="text-[#087ed9] hover:underline cursor-pointer font-semibold disabled:text-slate-400 disabled:no-underline disabled:cursor-not-allowed"
               >
                 {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : 'Resend OTP'}
