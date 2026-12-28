@@ -134,7 +134,7 @@ export default function FeaturedHomesSection() {
             key={property.id}
             className="w-[82%] sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] shrink-0 snap-start"
           >
-            <PropertyCard property={property} onContact={handleContact} />
+            <PropertyCard property={property} />
           </div>
         ))}
       </div>

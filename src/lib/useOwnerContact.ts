@@ -8,8 +8,17 @@ import {
   type ContactEntitlement,
 } from '@/lib/api/buyer';
 import { errorMessage, isApiError } from '@/lib/api/client';
-import { getSession, loginHref } from '@/lib/api/session';
+import { getSession, loginHref, useSession } from '@/lib/api/session';
 import { isBackendProperty } from '@/lib/api/mappers';
+import {
+  blockIfOwnerMode,
+  blockIfOwnProperty,
+  isBuyerModeRequiredError,
+  isOwnPropertyBlockedError,
+  isOwnerModeActive,
+  promptOwnPropertyBlocked,
+  promptSwitchToBuyer,
+} from '@/lib/buyerActionGuard';
 import { snackbar, toast } from '@/lib/notify';
 import type { Property } from '@/data/properties';
 
@@ -25,6 +34,8 @@ export function formatIndianPhone(phone: string): string {
  * are recorded only when initiateCall() is invoked from an actual Call action.
  */
 export function useOwnerContact(property: Property) {
+  const { session } = useSession();
+  const ownerMode = isOwnerModeActive(session);
   const [phone, setPhone] = useState<string | null>(null);
   const [ownerName, setOwnerName] = useState<string | null>(null);
   const [ownListing, setOwnListing] = useState(false);
@@ -41,8 +52,14 @@ export function useOwnerContact(property: Property) {
   }, [property.contactAccessible, property.contactAccessReason]);
 
   useEffect(() => {
-    const session = getSession();
-    if (!session || session.role !== 'BUYER') return;
+    if (!ownerMode) return;
+    setPhone(null);
+    setOwnListing(false);
+  }, [ownerMode]);
+
+  useEffect(() => {
+    const active = session ?? getSession();
+    if (!active || active.role !== 'BUYER') return;
     let cancelled = false;
     getContactCredits()
       .then((res) => {
@@ -52,7 +69,7 @@ export function useOwnerContact(property: Property) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [session?.userId, session?.role]);
 
   const purchaseAreaHref = property.pincode
     ? `/dealer/payment?pincode=${encodeURIComponent(property.pincode)}`
@@ -64,11 +81,13 @@ export function useOwnerContact(property: Property) {
       toast.error('Contact details are not available for this property.');
       return;
     }
-    const session = getSession();
-    if (!session) {
+    const active = getSession();
+    if (!active) {
       window.location.assign(loginHref(window.location.pathname + window.location.search));
       return;
     }
+    if (blockIfOwnProperty(property, 'view_number')) return;
+    if (blockIfOwnerMode('view_number', active)) return;
     setLoading(true);
     try {
       const revealed = await revealContact(property.id);
@@ -76,13 +95,17 @@ export function useOwnerContact(property: Property) {
       setOwnerName(revealed.ownerName);
       setOwnListing(revealed.ownListing);
       setAreaNotPurchased(false);
-      if (session.role === 'BUYER') {
+      if (getSession()?.role === 'BUYER') {
         getContactCredits()
           .then((res) => setCreditSummary(res))
           .catch(() => undefined);
       }
     } catch (e) {
-      if (isDealerAreaNotPurchased(e)) {
+      if (isOwnPropertyBlockedError(e)) {
+        promptOwnPropertyBlocked('view_number');
+      } else if (isBuyerModeRequiredError(e)) {
+        promptSwitchToBuyer('view_number');
+      } else if (isDealerAreaNotPurchased(e)) {
         setAreaNotPurchased(true);
         snackbar('Area Not Purchased. Purchase this PIN area to view the owner number.', {
           actionLabel: 'Purchase This Area',
@@ -106,15 +129,22 @@ export function useOwnerContact(property: Property) {
   };
 
   /** Record a call-button tap only when the user actually taps Call/tel:. */
-  const initiateCall = () => {
-    if (!phone || !isBackendProperty(property) || ownListing || !getSession()) return;
-    recordCall(property.id).catch(() => undefined);
+  const initiateCall = (): boolean => {
+    if (blockIfOwnProperty(property, 'view_number')) return false;
+    if (blockIfOwnerMode('contact')) return false;
+    if (!phone || !isBackendProperty(property) || ownListing || !getSession()) return true;
+    recordCall(property.id).catch((e) => {
+      if (isOwnPropertyBlockedError(e)) promptOwnPropertyBlocked('view_number');
+      else if (isBuyerModeRequiredError(e)) promptSwitchToBuyer('contact');
+    });
+    return true;
   };
 
   return {
-    phone,
+    phone: ownerMode ? null : phone,
     ownerName,
     ownListing,
+    ownerMode,
     loading,
     areaNotPurchased,
     purchaseAreaHref,

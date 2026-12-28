@@ -11,7 +11,7 @@ import { getSession, loginHref } from "@/lib/api/session";
 import { errorMessage } from "@/lib/api/client";
 import { formatIndianPhone } from "@/lib/useOwnerContact";
 import { toast } from "@/lib/notify";
-import { DEALER_ENABLED } from "@/lib/features";
+import { DEALER_ENABLED, REVA_ENABLED } from "@/lib/features";
 import { getProfile } from "@/lib/profile";
 import { RevaLogo, RevaOrb } from "./RevaOrb";
 import {
@@ -95,6 +95,11 @@ function getSpeechCtor(): (new () => SpeechRec) | null {
 }
 
 export function RevaChatbot() {
+  if (!REVA_ENABLED) return null;
+  return <RevaChatbotInner />;
+}
+
+function RevaChatbotInner() {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);

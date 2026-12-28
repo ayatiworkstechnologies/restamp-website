@@ -41,6 +41,7 @@ export default function OwnerPaymentPage() {
   const [ready, setReady] = useState(false);
   const [isReturningOwner, setIsReturningOwner] = useState(false);
   const [currentOwnerPlanCode, setCurrentOwnerPlanCode] = useState<string | null>(null);
+  const [ownerUsage, setOwnerUsage] = useState<{ used: number; limit: number | null; remaining: number | null } | null>(null);
   const [ownerBadge, setOwnerBadge] = useState<
     | { state: 'loading' }
     | { state: 'error' }
@@ -56,7 +57,18 @@ export default function OwnerPaymentPage() {
     if (showLoading) setOwnerBadge({ state: 'loading' });
     try {
       const mine = await getMySubscriptions();
-      const oSub = mine.subscriptions?.OWNER?.subscription ?? null;
+      const oEntry = mine.subscriptions?.OWNER;
+      const oSub = oEntry?.subscription ?? null;
+      const oUsage = oEntry?.usage as Record<string, unknown> | undefined;
+      if (oUsage && typeof oUsage.listings_used === 'number') {
+        setOwnerUsage({
+          used: oUsage.listings_used,
+          limit: typeof oUsage.listing_limit === 'number' ? oUsage.listing_limit : null,
+          remaining: typeof oUsage.listings_remaining === 'number' ? oUsage.listings_remaining : null,
+        });
+      } else {
+        setOwnerUsage(null);
+      }
       if (oSub?.plan?.name) {
         const statusLabel = oSub.status === 'ACTIVE' ? 'Active' : oSub.status;
         setCurrentOwnerPlanCode(oSub.plan.code || null);
@@ -67,7 +79,16 @@ export default function OwnerPaymentPage() {
         });
       } else {
         setCurrentOwnerPlanCode(null);
-        setOwnerBadge({ state: 'ready', label: 'No Active Plan', active: false });
+        const oState = oEntry?.subscription_state;
+        const label =
+          oState === 'EXPIRED'
+            ? 'Expired'
+            : oState === 'CANCELLED'
+            ? 'Cancelled'
+            : oState === 'SUSPENDED'
+            ? 'Suspended'
+            : 'No Active Plan';
+        setOwnerBadge({ state: 'ready', label, active: false });
       }
     } catch {
       setOwnerBadge({ state: 'error' });
@@ -194,10 +215,10 @@ export default function OwnerPaymentPage() {
         mrpRupees: selectedPlan.mrp ?? null,
         isFree: selectedPlan.price === 0,
         billingCycleLabel: selectedPlan.billingCycle ?? null,
-        durationLabel: selectedPlan.validityDays
+        durationLabel: selectedPlan.price === 0
+          ? 'Lifetime (no expiry)'
+          : selectedPlan.validityDays
           ? `${selectedPlan.validityDays} days`
-          : selectedPlan.price === 0
-          ? 'No expiry'
           : 'Until deal closed',
         limitLabel:
           selectedPlan.listingLimit >= 999
@@ -270,6 +291,15 @@ export default function OwnerPaymentPage() {
               </div>
             )}
           </div>
+
+          {ownerUsage && ownerUsage.limit !== null && ownerUsage.remaining === 0 && (
+            <p
+              data-testid="owner-posts-exhausted-banner"
+              className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900"
+            >
+              You have used all {ownerUsage.limit} property listings on your current allowance. Choose a paid Owner plan below to post more properties.
+            </p>
+          )}
 
           {plans.length === 0 ? (
             <div className="rounded-[24px] border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">

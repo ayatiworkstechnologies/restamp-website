@@ -55,7 +55,7 @@ const featuredCitiesAndLocalities = [
     name: 'Mumbai, Maharashtra',
     tag: 'Prime residences & commercial',
     img: '/images/locality-adyar.jpg',
-    href: '/buy?state=Maharashtra&q=Mumbai',
+    href: '/buy?state=Maharashtra&district=Mumbai',
   },
   {
     name: 'Coimbatore, Tamil Nadu',

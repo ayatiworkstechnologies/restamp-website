@@ -4,12 +4,12 @@ import './globals.css';
 import { WishlistLimitNotice } from '@/components/common/wishlist-limit-notice';
 import { AppToaster } from '@/components/common/app-toaster';
 import { ConfirmDialogHost } from '@/components/common/confirm-dialog';
+import { SwitchToBuyerModal } from '@/components/common/SwitchToBuyerModal';
+import { OwnPropertyModal } from '@/components/common/OwnPropertyModal';
+import { REVA_ENABLED } from '@/lib/features';
 import { RevaChatbot } from '@/components/reva/RevaChatbot';
 import { BackToTop } from '@/components/common/BackToTop';
 import { ScrollReveal } from '@/components/common/ScrollReveal';
-
-// Reva AI chatbot is hidden for now. Set to true to bring it back.
-const SHOW_REVA_CHATBOT = false;
 
 const manrope = Manrope({
   subsets: ['latin'],
@@ -42,9 +42,11 @@ export default function RootLayout({
         <WishlistLimitNotice />
         <AppToaster />
         <ConfirmDialogHost />
+        <SwitchToBuyerModal />
+        <OwnPropertyModal />
         <BackToTop />
         <ScrollReveal />
-        {SHOW_REVA_CHATBOT && <RevaChatbot />}
+        {REVA_ENABLED && <RevaChatbot />}
       </body>
     </html>
   );

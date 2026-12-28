@@ -54,7 +54,17 @@ export type OwnerPlanUsage = {
 
 export type MySubscriptions = {
   current_role: BackendRole | null;
-  subscriptions: Record<BackendRole, { subscription: MySubscription | null; usage: Record<string, number | string | null> }>;
+  subscriptions: Record<
+    BackendRole,
+    {
+      subscription: MySubscription | null;
+      usage: Record<string, number | string | null>;
+      has_active_subscription?: boolean;
+      subscription_state?: string;
+      using_fallback_allowance?: boolean;
+      is_paid?: boolean;
+    }
+  >;
 };
 
 export const listPublicPlans = async (role: BackendRole) =>

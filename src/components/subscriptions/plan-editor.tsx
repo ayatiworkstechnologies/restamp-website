@@ -129,8 +129,10 @@ export function PlanEditor({
   const set = <K extends keyof PlanDraft>(k: K, v: PlanDraft[K]) => setD((x) => ({ ...x, [k]: v }));
   const setLimit = (k: keyof PlanLimits, v: number) => setD((x) => ({ ...x, limits: { ...x.limits, [k]: v } }));
 
+  const isCanonicalFree = d.id === "RESTAMP_BUYER_FREE" || d.id === "RESTAMP_OWNER_FREE";
   const toPreview = () => {
-    const e = validateDraft(draft, existingPlans);
+    const normalized = isCanonicalFree ? { ...draft, validityDays: null } : draft;
+    const e = validateDraft(normalized, existingPlans);
     setErrors(e);
     if (Object.keys(e).length === 0) setStep("preview");
   };
@@ -180,8 +182,16 @@ export function PlanEditor({
             <input className={inputCls} value={d.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Standard" />
           </label>
           <label>
-            <Label error={errors.price} hint="Before GST">Price (₹)</Label>
+            <Label error={errors.price} hint="Final checkout price (GST-inclusive)">Price (₹)</Label>
             <input className={inputCls} type="number" min={0} step={1} inputMode="numeric" value={Number.isNaN(d.price) ? "" : d.price} onChange={(e) => set("price", e.target.value === "" ? NaN : Number(e.target.value))} />
+          </label>
+          <label>
+            <Label hint="optional · strikethrough">MRP (₹)</Label>
+            <input className={inputCls} type="number" min={0} step={1} inputMode="numeric" value={d.mrp ?? ""} placeholder="Optional" onChange={(e) => set("mrp", e.target.value === "" ? undefined : Number(e.target.value))} />
+          </label>
+          <label>
+            <Label hint="lower appears first">Sort order</Label>
+            <input className={inputCls} type="number" step={1} inputMode="numeric" value={d.sortOrder ?? 0} onChange={(e) => set("sortOrder", e.target.value === "" ? 0 : Math.floor(Number(e.target.value) || 0))} />
           </label>
           <label>
             <Label>Billing cycle</Label>
@@ -190,7 +200,7 @@ export function PlanEditor({
               value={d.billingCycle}
               onChange={(e) => {
                 const c = e.target.value as BillingCycle;
-                setD((x) => ({ ...x, billingCycle: c, validityDays: x.validityDays === null ? null : DEFAULT_VALIDITY[c] }));
+                setD((x) => ({ ...x, billingCycle: c, validityDays: isCanonicalFree || x.validityDays === null ? null : DEFAULT_VALIDITY[c] }));
               }}
             >
               {CYCLES.map((c) => <option key={c} value={c}>{BILLING_LABEL[c]}</option>)}
@@ -202,29 +212,31 @@ export function PlanEditor({
               className={inputCls}
               type="number"
               min={1}
-              disabled={d.validityDays === null}
-              value={d.validityDays ?? ""}
-              placeholder={d.validityDays === null ? (d.role === "owner" ? "Until deal closed" : "No expiry") : ""}
+              disabled={isCanonicalFree || d.validityDays === null}
+              value={isCanonicalFree ? "" : (d.validityDays ?? "")}
+              placeholder={isCanonicalFree ? "Lifetime (no expiry)" : d.validityDays === null ? (d.role === "owner" ? "Until deal closed" : "No expiry") : ""}
               onChange={(e) => set("validityDays", e.target.value === "" ? NaN : Number(e.target.value))}
             />
             <span className="mt-1.5 block">
-              <Toggle
-                checked={d.validityDays === null}
-                onChange={(v) => set("validityDays", v ? null : DEFAULT_VALIDITY[d.billingCycle])}
-                label={d.role === "owner" ? "Valid until deal closed" : "No expiry"}
-              />
+              {isCanonicalFree ? (
+                <span className="text-[11px] font-semibold text-[#087ed9]">Lifetime validity (no expiry) — fixed for free plans.</span>
+              ) : (
+                <Toggle
+                  checked={d.validityDays === null}
+                  onChange={(v) => set("validityDays", v ? null : DEFAULT_VALIDITY[d.billingCycle])}
+                  label={d.role === "owner" ? "Valid until deal closed" : "No expiry"}
+                />
+              )}
             </span>
           </label>
           <label className="sm:col-span-2">
             <Label>Description</Label>
             <input className={inputCls} value={d.description} onChange={(e) => set("description", e.target.value)} placeholder="One line shown under the plan name" />
           </label>
-          {d.role === "dealer" && (
-            <label>
-              <Label hint="optional">Badge</Label>
-              <input className={inputCls} value={d.badge ?? ""} onChange={(e) => set("badge", e.target.value)} placeholder="e.g. Growth Dealer" />
-            </label>
-          )}
+          <label>
+            <Label hint="optional">Badge</Label>
+            <input className={inputCls} value={d.badge ?? ""} onChange={(e) => set("badge", e.target.value)} placeholder="e.g. Best Value" />
+          </label>
 
           <div className="space-y-3 sm:col-span-2">
             <div className="text-xs font-bold text-[#344560]">Plan limits</div>
@@ -338,7 +350,7 @@ export function PlanEditor({
 }
 
 /** Pricing card as customers see it. Shared by the editor preview and the plans page. */
-export function PlanPreviewCard({ plan }: { plan: Pick<PlanDraft, "role" | "name" | "badge" | "description" | "price" | "billingCycle" | "validityDays" | "recommended" | "limits" | "features"> }) {
+export function PlanPreviewCard({ plan }: { plan: Pick<PlanDraft, "role" | "name" | "badge" | "description" | "price" | "mrp" | "billingCycle" | "validityDays" | "recommended" | "limits" | "features"> }) {
   return (
     <div className={`flex h-full flex-col rounded-3xl border bg-white p-5 text-xs ${plan.recommended ? "border-[#087ed9] ring-1 ring-[#087ed9]" : "border-slate-200"}`}>
       {plan.recommended && <span className="mb-2 self-start rounded-full bg-[#087ed9] px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">Recommended</span>}
@@ -347,7 +359,10 @@ export function PlanPreviewCard({ plan }: { plan: Pick<PlanDraft, "role" | "name
       <div className="mt-1 text-slate-500">{plan.description}</div>
       <div className="mt-3 text-2xl font-extrabold text-slate-900">
         {plan.price === 0 ? "Free" : inr(plan.price)}
-        {plan.price > 0 && <span className="block whitespace-nowrap text-xs font-medium text-slate-500">+ GST · {BILLING_LABEL[plan.billingCycle]}</span>}
+        {plan.price > 0 && plan.mrp && plan.mrp > plan.price && (
+          <span className="ml-2 text-sm font-medium text-slate-400 line-through">{inr(plan.mrp)}</span>
+        )}
+        {plan.price > 0 && <span className="block whitespace-nowrap text-xs font-medium text-slate-500">GST-inclusive · {BILLING_LABEL[plan.billingCycle]}</span>}
       </div>
       <div className="mt-1 text-slate-500">{plan.validityDays ? `${plan.validityDays} days validity` : plan.role === "owner" ? "Until deal closed" : "No expiry"}</div>
       <ul className="mt-3 space-y-1.5">

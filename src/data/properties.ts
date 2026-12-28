@@ -50,6 +50,8 @@ export interface Property {
   pincode?: string;
   contactAccessible?: boolean | null;
   contactAccessReason?: string | null;
+  /** True when the backend confirms the signed-in user owns this listing. */
+  ownListing?: boolean;
   amenities?: { title: string; desc: string; icon: string }[];
   nearby?: { name: string; distance: string; img: string }[];
 }

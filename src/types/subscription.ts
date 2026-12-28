@@ -34,7 +34,7 @@ export interface SubscriptionPlan {
   description: string;
   /** Badge shown on public cards, e.g. "Growth Dealer". */
   badge?: string;
-  /** Base price in the smallest display unit (whole rupees). GST is added at checkout. */
+  /** Final checkout price in whole rupees (GST-inclusive; no extra GST is added at checkout). */
   price: number;
   /** Original price shown struck through next to `price` (offer price). */
   mrp?: number;

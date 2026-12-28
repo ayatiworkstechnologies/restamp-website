@@ -38,9 +38,12 @@ export function toOwnerPlan(p: SubscriptionPlan): OwnerPlan {
     highlight: p.badge,
     price: p.price,
     mrp: p.mrp,
-    priceSub1: `${BILLING_LABEL[p.billingCycle]} payment · ${p.validityDays ? `${p.validityDays} Days` : 'Until deal closed'}`,
+    priceSub1:
+      p.price === 0
+        ? 'No payment required · Lifetime (no expiry)'
+        : `${BILLING_LABEL[p.billingCycle]} payment · ${p.validityDays ? `${p.validityDays} Days` : 'Until deal closed'}`,
     priceSub2: limit >= 999 ? 'Unlimited property posts' : `${limit} property post${limit === 1 ? '' : 's'}`,
-    validityDays: p.validityDays,
+    validityDays: p.price === 0 ? null : p.validityDays,
     listingLimit: limit,
     popular: p.recommended,
     features: p.features,
@@ -62,9 +65,12 @@ function fromBackend(p: PublicPlan): OwnerPlan {
     price: priceRupees,
     mrp: mrpRupees && mrpRupees > priceRupees ? mrpRupees : undefined,
     billingCycle: BILLING_LABEL[(p.billing_cycle as keyof typeof BILLING_LABEL)] ?? 'One-time',
-    priceSub1: `${BILLING_LABEL[(p.billing_cycle as keyof typeof BILLING_LABEL)] ?? 'One-time'} payment · ${p.duration_days ? `${p.duration_days} Days` : 'Until deal closed'}`,
+    priceSub1:
+      priceRupees === 0
+        ? 'No payment required · Lifetime (no expiry)'
+        : `${BILLING_LABEL[(p.billing_cycle as keyof typeof BILLING_LABEL)] ?? 'One-time'} payment · ${p.duration_days ? `${p.duration_days} Days` : 'Until deal closed'}`,
     priceSub2: limit >= 999 ? 'Unlimited property posts' : `${limit} property post${limit === 1 ? '' : 's'}`,
-    validityDays: p.duration_days,
+    validityDays: priceRupees === 0 ? null : p.duration_days,
     listingLimit: limit,
     popular: p.recommended,
     features: p.features || [],
@@ -163,12 +169,14 @@ function applyOwnerSubscription(me: Awaited<ReturnType<typeof getMySubscriptions
       return null;
     }
     const limit = s.plan.listing_limit === null || s.plan.listing_limit < 0 ? 999 : s.plan.listing_limit;
+    const isFree = Boolean(s.plan.is_free || s.plan.code === 'RESTAMP_OWNER_FREE');
     const sub: OwnerSubscription = {
       planId: s.plan.code,
       planName: s.plan.name,
+      isFree,
       listingLimit: limit,
       startedAt: s.start_date ? `${s.start_date}Z`.replace(/ZZ$/, 'Z') : new Date().toISOString(),
-      expiresAt: s.end_date ? `${s.end_date}Z`.replace(/ZZ$/, 'Z') : null,
+      expiresAt: isFree ? null : (s.end_date ? `${s.end_date}Z`.replace(/ZZ$/, 'Z') : null),
       paymentId: String(s.id),
     };
     localStorage.setItem(SUB_KEY, JSON.stringify(sub));
@@ -221,6 +229,7 @@ export type Payment = {
 export type OwnerSubscription = {
   planId: string;
   planName: string;
+  isFree?: boolean;
   listingLimit: number;
   startedAt: string;
   expiresAt: string | null;

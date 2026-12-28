@@ -20,6 +20,13 @@ import {
   type EnquiryThreadMessage,
 } from '@/lib/api/buyer';
 import { errorMessage } from '@/lib/api/client';
+import {
+  blockIfOwnerMode,
+  isBuyerModeRequiredError,
+  isOwnPropertyBlockedError,
+  promptOwnPropertyBlocked,
+  promptSwitchToBuyer,
+} from '@/lib/buyerActionGuard';
 import { PostedAsBadge } from '@/components/property/PostedAsBadge';
 import { contactRoleLabel } from '@/lib/propertyClassification';
 import { loginHref } from '@/lib/api/session';
@@ -146,12 +153,21 @@ function ActivityContent() {
     nextStatus: 'CONFIRMED' | 'REJECTED' | 'DECLINED' | 'CANCELLED',
   ) => {
     if (visitBusyId === visitId) return;
+    if (blockIfOwnerMode('contact')) return;
     setVisitBusyId(visitId);
     try {
       await updateVisitStatus(visitId, nextStatus);
       toast.success(`Site visit ${nextStatus.toLowerCase()}.`);
       activity.reload();
     } catch (e) {
+      if (isOwnPropertyBlockedError(e)) {
+        promptOwnPropertyBlocked('visit');
+        return;
+      }
+      if (isBuyerModeRequiredError(e)) {
+        promptSwitchToBuyer('contact');
+        return;
+      }
       toast.error(errorMessage(e, 'Could not update this site visit.'));
     } finally {
       setVisitBusyId(null);
@@ -378,6 +394,7 @@ function MessageEntryRow({ entry, onReplied }: { entry: ActivityEntry; onReplied
     e.preventDefault();
     const text = reply.trim();
     if (!text || sending) return;
+    if (blockIfOwnerMode('contact')) return;
     setSending(true);
     try {
       await sendEnquiry(property.id, text);
@@ -389,6 +406,14 @@ function MessageEntryRow({ entry, onReplied }: { entry: ActivityEntry; onReplied
       onReplied();
       toast.success('Message sent to owner');
     } catch (err) {
+      if (isOwnPropertyBlockedError(err)) {
+        promptOwnPropertyBlocked('enquire');
+        return;
+      }
+      if (isBuyerModeRequiredError(err)) {
+        promptSwitchToBuyer('contact');
+        return;
+      }
       toast.error(errorMessage(err, 'Could not send message.'));
     } finally {
       setSending(false);
@@ -499,6 +524,7 @@ function VisitCard({
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!noteText.trim() || sending) return;
+    if (blockIfOwnerMode('contact')) return;
     setSending(true);
     try {
       await sendEnquiry(visit.propertyId, noteText.trim());
@@ -507,6 +533,14 @@ function VisitCard({
       onMessageSent();
       toast.success('Message sent to owner');
     } catch (err) {
+      if (isOwnPropertyBlockedError(err)) {
+        promptOwnPropertyBlocked('enquire');
+        return;
+      }
+      if (isBuyerModeRequiredError(err)) {
+        promptSwitchToBuyer('contact');
+        return;
+      }
       toast.error(errorMessage(err, 'Could not send message to owner.'));
     } finally {
       setSending(false);

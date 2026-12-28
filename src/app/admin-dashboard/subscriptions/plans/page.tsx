@@ -46,18 +46,32 @@ export default function SubscriptionPlansPage() {
   const [previewPlan, setPreviewPlan] = useState<SubscriptionPlan | null>(null);
   const [previewPage, setPreviewPage] = useState(false);
   const [freeAllowances, setFreeAllowances] = useState<{ buyer: number; owner: number; dealer: number } | null>(null);
+  const [freeStats, setFreeStats] = useState<Record<string, { consumed: number; accounts: number; atOrAbove: number }>>({});
   const [savingFree, setSavingFree] = useState(false);
   const publicPlans = rolePlansPublic(plans, role);
 
+  const applyFreeStats = (items: { role: string; total_free_consumed?: number; accounts_with_usage?: number; accounts_at_or_above_limit?: number }[]) => {
+    const map: Record<string, { consumed: number; accounts: number; atOrAbove: number }> = {};
+    for (const item of items || []) {
+      map[item.role] = {
+        consumed: Number(item.total_free_consumed ?? 0),
+        accounts: Number(item.accounts_with_usage ?? 0),
+        atOrAbove: Number(item.accounts_at_or_above_limit ?? 0),
+      };
+    }
+    setFreeStats(map);
+  };
+
   useEffect(() => {
     getAdminFreeAllowances()
-      .then((res) =>
+      .then((res) => {
         setFreeAllowances({
           buyer: res.buyer_free_credits,
           owner: res.owner_free_posts,
           dealer: res.dealer_free_pin_slots,
-        }),
-      )
+        });
+        applyFreeStats(res.items || []);
+      })
       .catch(() => {});
   }, []);
 
@@ -76,6 +90,7 @@ export default function SubscriptionPlansPage() {
         owner: updated.owner_free_posts,
         dealer: updated.dealer_free_pin_slots,
       });
+      applyFreeStats(updated.items || []);
       toast.success("Free-plan allowances saved and applied to all existing and new users.");
     } catch (e) {
       toast.error(errorMessage(e, "Could not update free-plan allowances."));
@@ -163,6 +178,11 @@ export default function SubscriptionPlansPage() {
                 value={freeAllowances.buyer}
                 onChange={(e) => setFreeAllowances({ ...freeAllowances, buyer: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
               />
+              {freeStats.BUYER && (
+                <span className="mt-1 block text-[10px] text-[#8896aa]">
+                  Lifetime (no expiry) · {freeStats.BUYER.consumed} consumed · {freeStats.BUYER.accounts} accounts · {freeStats.BUYER.atOrAbove} at/over limit
+                </span>
+              )}
             </label>
             <label className="block">
               <span className="mb-1 block text-xs font-bold text-[#344560]">Owner free property posts</span>
@@ -175,6 +195,11 @@ export default function SubscriptionPlansPage() {
                 value={freeAllowances.owner}
                 onChange={(e) => setFreeAllowances({ ...freeAllowances, owner: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
               />
+              {freeStats.OWNER && (
+                <span className="mt-1 block text-[10px] text-[#8896aa]">
+                  Lifetime (no expiry) · {freeStats.OWNER.consumed} consumed · {freeStats.OWNER.accounts} accounts · {freeStats.OWNER.atOrAbove} at/over limit
+                </span>
+              )}
             </label>
             <label className="block">
               <span className="mb-1 block text-xs font-bold text-[#344560]">Dealer free PIN-group slots</span>
@@ -187,6 +212,11 @@ export default function SubscriptionPlansPage() {
                 value={freeAllowances.dealer}
                 onChange={(e) => setFreeAllowances({ ...freeAllowances, dealer: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
               />
+              {freeStats.BROKER && (
+                <span className="mt-1 block text-[10px] text-[#8896aa]">
+                  {freeStats.BROKER.consumed} consumed · {freeStats.BROKER.accounts} accounts · {freeStats.BROKER.atOrAbove} at/over limit
+                </span>
+              )}
             </label>
           </div>
         </Card>
@@ -219,7 +249,7 @@ export default function SubscriptionPlansPage() {
         </div>
         <p className="mt-3 text-[11px] text-[#8896aa]">
           Configurable limits for {ROLE_LABEL[role].toLowerCase()}s: {ROLE_FEATURES[role].map((f) => `${f.label}${f.enforced ? "" : " (display only)"}`).join(", ")}.
-          Prices exclude 18% GST, which is added at checkout.
+          Displayed plan prices are final checkout amounts charged by the payment gateway (GST-inclusive; no extra GST is added at checkout).
         </p>
       </Card>
 
@@ -317,7 +347,7 @@ export default function SubscriptionPlansPage() {
 
       {previewPage && (
         <Modal open wide xwide={role === "owner"} onClose={() => setPreviewPage(false)} title={role === "owner" ? "Website preview: Owner Assistance Plans" : `${ROLE_LABEL[role]} pricing page preview`}
-          footer={<a href={role === "owner" ? "/owner" : PUBLIC_PATH[role]} target="_blank" rel="noreferrer" className={btnSecondary}>Open live page ↗</a>}>
+          footer={<a href={role === "owner" ? "/owner/payment" : PUBLIC_PATH[role]} target="_blank" rel="noreferrer" className={btnSecondary}>Open live page ↗</a>}>
           {role === "owner" ? (
             <>
               <p className="border-b border-[#eef1f6] px-5 py-3 text-xs text-[#8896aa]">

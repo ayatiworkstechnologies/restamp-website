@@ -111,6 +111,11 @@ export type ParsedUrlSearchState = {
   district: string;
   city: string;
   locality: string;
+  pincode: string;
+  stateId?: number;
+  districtId?: number;
+  cityId?: number;
+  localityId?: number;
   propertyType: string;
   budget: string;
   customMinPrice?: number;
@@ -121,11 +126,19 @@ export type ParsedUrlSearchState = {
   page: number;
 };
 
+function parsePositiveInt(raw: string | null): number | undefined {
+  if (!raw || !/^\d+$/.test(raw.trim())) return undefined;
+  const n = Number(raw.trim());
+  return Number.isSafeInteger(n) && n >= 1 ? n : undefined;
+}
+
 export function parseUrlSearchState(sp: { get: (key: string) => string | null }): ParsedUrlSearchState {
   const purpose = parseBuyerListingPurpose(sp.get('purpose'));
   const state = (sp.get('state') || '').trim();
   const district = (sp.get('district') || '').trim();
   const city = (sp.get('city') || '').trim();
+  const rawPin = (sp.get('pincode') || '').trim();
+  const pincode = /^\d{6}$/.test(rawPin) ? rawPin : '';
   const rawLoc = (sp.get('locality') || '').trim();
   const locality =
     rawLoc && rawLoc !== 'All Chennai' && rawLoc !== 'All localities' && rawLoc !== 'All cities'
@@ -145,6 +158,11 @@ export function parseUrlSearchState(sp: { get: (key: string) => string | null })
     district,
     city,
     locality,
+    pincode,
+    stateId: parsePositiveInt(sp.get('state_id')),
+    districtId: parsePositiveInt(sp.get('district_id')),
+    cityId: parsePositiveInt(sp.get('city_id')),
+    localityId: parsePositiveInt(sp.get('locality_id')),
     propertyType: normalizePropertyTypeUi(sp.get('type')),
     budget: preset,
     customMinPrice: preset === 'any' ? minPrice : undefined,
@@ -163,6 +181,11 @@ export function buildListingSearchFromUi(params: {
   district: string;
   city?: string;
   locality: string;
+  pincode?: string;
+  stateId?: number;
+  districtId?: number;
+  cityId?: number;
+  localityId?: number;
   query: string;
   bedrooms?: number;
   bedroomsMin?: number;
@@ -194,6 +217,7 @@ export function buildListingSearchFromUi(params: {
     params.locality && params.locality !== 'All Chennai' && params.locality !== 'All localities'
       ? params.locality.trim()
       : '';
+  const cleanPin = params.pincode && /^\d{6}$/.test(params.pincode.trim()) ? params.pincode.trim() : undefined;
   return {
     deal: dealMap[params.purpose],
     property_type: BACKEND_TYPE_BY_UI[normalizePropertyTypeUi(params.propertyType)],
@@ -201,6 +225,11 @@ export function buildListingSearchFromUi(params: {
     district: params.district.trim() || undefined,
     city: params.city?.trim() || undefined,
     locality: cleanLoc || undefined,
+    pincode: cleanPin,
+    state_id: params.stateId,
+    district_id: params.districtId,
+    city_id: params.cityId,
+    locality_id: params.localityId,
     q: params.query.trim() || undefined,
     bedrooms: params.bedrooms,
     bedrooms_min: params.bedroomsMin,

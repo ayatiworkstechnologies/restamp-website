@@ -90,7 +90,8 @@ export function PropertyLocationMap({
   onChangeRef.current = onChange;
 
   const [mapReady, setMapReady] = useState(false);
-  const [fallbackMode, setFallbackMode] = useState(() => !hasUsableMapsKey() || mapsAuthFailed);
+  const missingKey = !hasUsableMapsKey();
+  const [fallbackMode, setFallbackMode] = useState(() => missingKey || mapsAuthFailed);
   const hasCoords = isValidCoordinatePair(latitude, longitude);
 
   useEffect(() => {
@@ -199,6 +200,11 @@ export function PropertyLocationMap({
             </p>
           </>
         )}
+        <p className="mt-2.5 text-[11px] text-amber-700 max-w-md">
+          {missingKey
+            ? 'Google Maps is not configured (missing NEXT_PUBLIC_GOOGLE_MAPS_API_KEY).'
+            : 'Google Maps could not be loaded. Check browser API key restrictions and connection.'}
+        </p>
       </div>
     );
   }
