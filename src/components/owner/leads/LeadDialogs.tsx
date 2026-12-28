@@ -20,6 +20,7 @@ import {
 } from '@/lib/api/owner';
 import { CLOSING_OUTCOMES, buyerName, contactErrorMessage, whatsappUrl, type ClosingOutcome } from '@/lib/leadCore';
 import { toast } from '@/lib/notify';
+import { IconTip, iconBtn } from './RowActions';
 
 const btn = 'inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[16px] px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60';
 export const primaryBtn = `${btn} bg-[#087ed9] text-white hover:bg-sky-600`;
@@ -43,8 +44,12 @@ function Modal({ title, onClose, children, testId }: { title: string; onClose: (
   );
 }
 
-/** Reveal-then-contact. `onContacted` fires after a NEW lead was moved to CONTACTED. */
-export function ContactActions({ lead, onContacted, compact = false }: { lead: OwnerLeadOut; onContacted?: (l: OwnerLeadOut) => void; compact?: boolean }) {
+/**
+ * Reveal-then-contact. `onContacted` fires after a NEW lead was moved to CONTACTED.
+ * `iconOnly` (list rows, inside a flex-wrap row): one icon, with the revealed
+ * number or the error on its own line below the icons.
+ */
+export function ContactActions({ lead, onContacted, compact = false, iconOnly = false }: { lead: OwnerLeadOut; onContacted?: (l: OwnerLeadOut) => void; compact?: boolean; iconOnly?: boolean }) {
   const [phone, setPhone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -73,6 +78,39 @@ export function ContactActions({ lead, onContacted, compact = false }: { lead: O
       /* the contact itself succeeded; the status stays NEW and can be set manually */
     }
   };
+
+  if (iconOnly) {
+    const waLink = phone ? whatsappUrl(phone) : null;
+    return (
+      <>
+        {!phone ? (
+          <IconTip label="Get contact">
+            <button type="button" aria-label="Get contact" data-testid={`reveal-contact-${lead.id}`} disabled={busy} onClick={() => void reveal()} className={iconBtn}>
+              {busy ? <Loader2 size={18} className="animate-spin" /> : <Phone size={18} />}
+            </button>
+          </IconTip>
+        ) : waLink ? (
+          <IconTip label="WhatsApp">
+            <a href={waLink} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" onClick={() => void opened()} data-testid={`whatsapp-${lead.id}`} className={iconBtn}>
+              <MessageCircle size={18} />
+            </a>
+          </IconTip>
+        ) : (
+          <span aria-hidden="true" className="h-10 w-10" />
+        )}
+        {phone && (
+          <a href={`tel:${phone}`} onClick={() => void opened()} data-testid={`call-${lead.id}`} className="order-last inline-flex basis-full items-center gap-1.5 whitespace-nowrap py-1 text-sm font-semibold text-[#087ed9] hover:underline md:justify-end">
+            <Phone size={14} /> Call {phone}
+          </a>
+        )}
+        {error && (
+          <p role="alert" data-testid={`contact-error-${lead.id}`} className="order-last basis-full text-xs font-medium text-rose-600 md:text-right">
+            {error}
+          </p>
+        )}
+      </>
+    );
+  }
 
   if (!phone) {
     return (

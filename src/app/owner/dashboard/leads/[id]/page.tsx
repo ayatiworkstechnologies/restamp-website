@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, CalendarClock, Loader2, Send } from 'lucide-react';
+import RoleTag from '@/components/common/RoleTag';
 import { confirmDialog } from '@/components/common/confirm-dialog';
 import { errorMessage, isApiError } from '@/lib/api/client';
 import {
@@ -28,7 +29,7 @@ import {
   type OwnerListingOut,
   type OwnerVisitOut,
 } from '@/lib/api/owner';
-import { buyerName, formatDateTime, isOpenVisit, sourceLabel, visitActions, visitBlockedReason, visitLabel, type VisitAction } from '@/lib/leadCore';
+import { buyerName, formatDateTime, isOpenVisit, visitActions, visitBlockedReason, visitLabel, type VisitAction } from '@/lib/leadCore';
 import { toast } from '@/lib/notify';
 import { CloseLeadDialog, ContactActions, ProposeVisitDialog, primaryBtn, secondaryBtn } from '@/components/owner/leads/LeadDialogs';
 import { card } from '../../ui';
@@ -191,8 +192,8 @@ export default function OwnerLeadDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 data-testid="lead-detail-name" className="text-2xl font-bold tracking-tight text-slate-900">{buyerName(lead)}</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            <span className="mr-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">{sourceLabel(lead.source_role)}</span>
+          <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+            <RoleTag role={lead.source_role} />
             Enquired {formatDateTime(lead.created_at)}
           </p>
         </div>
@@ -238,11 +239,14 @@ export default function OwnerLeadDetailPage() {
             {lead.messages.length === 0 ? (
               <p className="mt-3 text-sm text-slate-500">No messages yet</p>
             ) : (
-              <ul className="mt-3 space-y-2">
+              <ul className="mt-3 space-y-4">
                 {lead.messages.map((m, i) => (
-                  <li key={m.id ?? `m${i}`} className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${m.sender === 'OWNER' ? 'ml-auto bg-[#087ed9] text-white' : 'bg-slate-100 text-slate-800'}`}>
-                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                    <p className={`mt-1 text-[11px] ${m.sender === 'OWNER' ? 'text-sky-100' : 'text-slate-400'}`}>{formatDateTime(m.created_at)}</p>
+                  <li key={m.id ?? `m${i}`} className={`flex flex-col gap-1.5 ${m.sender === 'OWNER' ? 'items-end' : 'items-start'}`}>
+                    <RoleTag role={m.sender === 'OWNER' ? 'OWNER' : lead.source_role} />
+                    <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${m.sender === 'OWNER' ? 'bg-[#087ed9] text-white' : 'bg-slate-100 text-slate-800'}`}>
+                      <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                      <p className={`mt-1 text-[11px] ${m.sender === 'OWNER' ? 'text-sky-100' : 'text-slate-400'}`}>{formatDateTime(m.created_at)}</p>
+                    </div>
                   </li>
                 ))}
               </ul>

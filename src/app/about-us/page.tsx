@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import ListPropertyLink from '@/components/common/ListPropertyLink';
 import FindPropertyLink from '@/components/common/FindPropertyLink';
@@ -23,15 +24,34 @@ export default function AboutUsPage() {
     <>
       <Header />
       <main className="bg-slate-50">
-        <section className="border-b border-slate-100 bg-gradient-to-br from-sky-50 to-white">
-          <div className="container-site py-12 sm:py-16">
-            <p className="eyebrow">About us</p>
-            <h1 className="section-title mt-2">Making property simple for everyone</h1>
-            <p className="mt-4 max-w-2xl text-slate-600">
+        <section className="relative isolate flex min-h-[380px] items-end overflow-hidden bg-[#06294a] sm:min-h-[460px] sm:items-center">
+          <Image
+            src="/images/hero-bg.jpg"
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="-z-20 object-cover object-[70%_50%]"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 bg-gradient-to-t from-[#06294a] via-[#06294a]/80 to-[#06294a]/20 sm:bg-gradient-to-r sm:via-[#06294a]/75 sm:to-transparent"
+          />
+          <div className="container-site w-full py-10 sm:py-16">
+            <p className="text-sm font-semibold text-sky-200">About us</p>
+            <h1 className="mt-2 max-w-xl text-[32px] font-extrabold leading-[1.12] tracking-[-0.03em] text-white sm:text-5xl">
+              Making property simple for everyone
+            </h1>
+            <p className="mt-4 max-w-xl leading-relaxed text-white/90">
               RESTAMP is a real estate marketplace that connects property Owners and Buyers through our website and mobile app.
               We help people find the right property, and help owners reach the right buyers, with less hassle.
             </p>
-            <p className="mt-3 max-w-2xl text-slate-600">
+          </div>
+        </section>
+
+        <section className="border-b border-slate-100 bg-white">
+          <div className="container-site py-8 sm:py-10">
+            <p className="max-w-3xl leading-relaxed text-slate-600">
               Our platform provides property information, property listing and lead-generation services. We help users discover properties and connect with relevant property owners and advertisers. We do not directly engage in buying, selling, renting or leasing properties.
             </p>
           </div>

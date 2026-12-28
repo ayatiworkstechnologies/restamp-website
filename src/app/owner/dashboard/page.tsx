@@ -75,7 +75,7 @@ export default function OwnerDashboardPage() {
           <p className="text-sm font-semibold text-[#087ed9]">RESTAMP Owner Partner</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             {greeting()}
-            {firstName && `, ${firstName}`} 👋
+            {firstName && `, ${firstName}`}
           </h1>
         </div>
         <Link href={OWNER_ADD_PROPERTY_HREF} className="inline-flex h-11 items-center gap-2 rounded-[16px] bg-[#087ed9] px-5 text-sm font-semibold text-white transition hover:bg-sky-600">
@@ -94,10 +94,11 @@ export default function OwnerDashboardPage() {
         {/* Primary listing */}
         <section className={`${card} overflow-hidden xl:col-span-2`}>
           {primary ? (
-            <Link href="/owner/dashboard/properties" className="grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <Link href="/owner/dashboard/properties" className="grid h-full sm:min-h-60 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
               <div className="relative h-52 bg-slate-100 sm:h-full">
                 {primary.photos[0] ? (
-                  <img src={primary.photos[0].src} alt="" className="h-full w-full object-cover" />
+                  // Absolute, so a tall photo fills the card instead of stretching it.
+                  <img src={primary.photos[0].src} alt="" className="absolute inset-0 h-full w-full object-cover" />
                 ) : (
                   <div className="flex h-full items-center justify-center text-xs text-slate-400">No photo</div>
                 )}
@@ -116,7 +117,7 @@ export default function OwnerDashboardPage() {
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
                   <MapPin size={14} /> {[primary.locality, primary.city].filter(Boolean).join(', ') || '—'}
                 </p>
-                <p className="mt-4 text-2xl font-extrabold text-slate-900">
+                <p className="mb-5 mt-4 text-2xl font-extrabold text-slate-900">
                   {primary.price ? rupees(Number(primary.price)) : 'Price on request'}
                   {primary.purpose === 'Rent' && <span className="text-sm font-medium text-slate-500"> /month</span>}
                 </p>

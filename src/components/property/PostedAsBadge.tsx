@@ -1,8 +1,8 @@
 'use client';
 
-import { ShieldCheck, Users } from 'lucide-react';
+import { UserRound, Users } from 'lucide-react';
 import {
-  formatPostedByBadge,
+  contactRoleLabel,
   isMediatorListing,
   MEDIATOR_DISCLOSURE_TEXT,
 } from '@/lib/propertyClassification';
@@ -15,23 +15,30 @@ interface PostedAsBadgeProps {
 
 export function PostedAsBadge({ postedAs, size = 'xs', className = '' }: PostedAsBadgeProps) {
   const mediator = isMediatorListing(postedAs);
-  const label = formatPostedByBadge(postedAs);
-  const sizing =
-    size === 'sm'
-      ? 'px-3 py-1 text-[11px] gap-1.5'
-      : 'px-2.5 py-0.5 text-[10px] gap-1';
+  const Icon = mediator ? Users : UserRound;
+  const large = size === 'sm';
 
   return (
     <span
       data-testid={mediator ? 'posted-as-badge-mediator' : 'posted-as-badge-owner'}
-      className={`inline-flex items-center rounded-full border font-extrabold uppercase tracking-wider ${sizing} ${
-        mediator
-          ? 'border-amber-200 bg-amber-50 text-amber-800'
-          : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+      className={`inline-flex items-center whitespace-nowrap leading-none text-slate-500 ${
+        large ? 'gap-2 text-[13px]' : 'gap-1.5 text-xs'
       } ${className}`}
     >
-      {mediator ? <Users size={size === 'sm' ? 13 : 11} /> : <ShieldCheck size={size === 'sm' ? 13 : 11} />}
-      <span>{label}</span>
+      <span
+        aria-hidden="true"
+        className={`inline-flex shrink-0 items-center justify-center rounded-full text-white ${
+          large ? 'h-6 w-6' : 'h-5 w-5'
+        } ${mediator ? 'bg-amber-600' : 'bg-emerald-600'}`}
+      >
+        <Icon size={large ? 14 : 12} strokeWidth={2.25} />
+      </span>
+      <span>
+        Posted by{' '}
+        <span className={`font-bold ${mediator ? 'text-amber-800' : 'text-emerald-800'}`}>
+          {contactRoleLabel(postedAs)}
+        </span>
+      </span>
     </span>
   );
 }

@@ -40,6 +40,7 @@ import Footer from '@/components/layout/Footer';
 import PropertyCard from '@/components/property/PropertyCard';
 import DualToneIcon, { DualToneIconName } from '@/components/ui/DualToneIcon';
 import DealerEnquirySection from '@/components/property/DealerEnquirySection';
+import VisitDateTimePicker from '@/components/common/VisitDateTimePicker';
 import { MediatorDisclosureBanner, PostedAsBadge } from '@/components/property/PostedAsBadge';
 import { contactPartyTitle, contactRoleLabel } from '@/lib/propertyClassification';
 import { Property } from '@/data/properties';
@@ -1085,7 +1086,12 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
       {/* Site Visit Modal */}
       {visitOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-slate-100">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Schedule a site visit"
+            className={`no-scrollbar bg-white rounded-2xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-6 shadow-2xl relative border border-slate-100 ${visitSubmitted ? 'max-w-md' : 'max-w-md sm:max-w-[640px]'}`}
+          >
             <button
               type="button"
               onClick={() => setVisitOpen(false)}
@@ -1125,20 +1131,14 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
                 <h3 className="font-bold text-lg text-slate-900">Schedule a Site Visit</h3>
                 <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{property.name}</p>
 
-                <form onSubmit={handleVisitSubmit} className="mt-4 space-y-3.5">
-                  <div>
-                    <label htmlFor="visit-datetime" className="block text-xs font-semibold text-slate-700 mb-1">
-                      Preferred Date &amp; Time
-                    </label>
-                    <input
-                      id="visit-datetime"
-                      type="datetime-local"
-                      required
-                      value={visitDateTime}
-                      onChange={(e) => setVisitDateTime(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-hidden focus:border-[#087ed9]"
-                    />
-                  </div>
+                <form onSubmit={handleVisitSubmit} className="mt-5 space-y-4">
+                  <VisitDateTimePicker
+                    value={visitDateTime}
+                    onChange={(v) => {
+                      setVisitDateTime(v);
+                      setVisitError('');
+                    }}
+                  />
 
                   <div>
                     <label htmlFor="visit-note" className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1146,7 +1146,7 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
                     </label>
                     <textarea
                       id="visit-note"
-                      rows={3}
+                      rows={2}
                       maxLength={500}
                       placeholder="Any timing preference or questions for the visit..."
                       value={visitNote}
@@ -1155,9 +1155,12 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
                     />
                   </div>
 
-                  {visitError && <p className="text-xs font-medium text-red-600">{visitError}</p>}
+                  {visitError && <p role="alert" className="text-xs font-medium text-red-600">{visitError}</p>}
 
-                  <div className="pt-2 flex items-center justify-end gap-3">
+                  <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
+                    <p aria-live="polite" data-testid="visit-summary" className="w-full text-sm font-semibold text-slate-900 sm:mr-auto sm:w-auto">
+                      {new Date(visitDateTime).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                    </p>
                     <button
                       type="button"
                       onClick={() => setVisitOpen(false)}

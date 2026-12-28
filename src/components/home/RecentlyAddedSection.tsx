@@ -231,8 +231,8 @@ function VerifiedCard({ p, liked }: { p: Property; liked: boolean }) {
           <div className="flex h-full items-center justify-center text-xs text-slate-400">No photo</div>
         )}
         <span
-          className={`absolute left-3 top-3 rounded-md px-2.5 py-1 text-xs font-semibold ${
-            isRent ? 'bg-indigo-500 text-white' : 'bg-emerald-100 text-emerald-800'
+          className={`absolute left-3 top-3 rounded-md px-2.5 py-1 text-xs font-bold text-white shadow-sm ${
+            isRent ? 'bg-[#0a6ebd]' : 'bg-emerald-700'
           }`}
         >
           {isLease ? 'For Lease' : isRent ? 'For Rent' : 'For Sale'}

@@ -683,7 +683,7 @@ function PropertyPreview({ listingId, onClose }: { listingId: number; onClose: (
             <X size={18} />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto">
+        <div className="no-scrollbar flex-1 overflow-y-auto">
           {state.s === 'loading' ? (
             <p className="p-8 text-center text-sm text-slate-400">Loading property…</p>
           ) : state.s === 'error' ? (

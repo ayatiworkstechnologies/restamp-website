@@ -11,7 +11,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CalendarClock, ChevronRight, Loader2, MessageSquareText, Search, X } from 'lucide-react';
+import { CalendarClock, CircleCheck, Eye, Loader2, MessageSquareText, Search, X } from 'lucide-react';
+import RoleTag from '@/components/common/RoleTag';
 import { errorMessage } from '@/lib/api/client';
 import {
   listAllOwnerLeads,
@@ -21,8 +22,9 @@ import {
   type OwnerListingOut,
   type OwnerVisitOut,
 } from '@/lib/api/owner';
-import { buyerName, formatDateTime, openVisitFor, sourceLabel, visitBlockedReason, visitLabel } from '@/lib/leadCore';
-import { CloseLeadDialog, ContactActions, ProposeVisitDialog, primaryBtn, secondaryBtn } from '@/components/owner/leads/LeadDialogs';
+import { buyerName, formatDateTime, openVisitFor, visitBlockedReason, visitLabel } from '@/lib/leadCore';
+import { CloseLeadDialog, ContactActions, ProposeVisitDialog, secondaryBtn } from '@/components/owner/leads/LeadDialogs';
+import { IconTip, OverflowMenu, iconBtn, iconBtnOff, iconBtnPrimary } from '@/components/owner/leads/RowActions';
 import { card } from '../ui';
 
 type Tab = 'All' | 'New' | 'Contacted' | 'Visit' | 'Closed';
@@ -197,66 +199,91 @@ function OwnerLeadsView() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <ul data-testid="leads-list" className={`${card} divide-y divide-slate-100`}>
           {shown.map((l) => {
             const visit = openVisitFor(l, visits);
             const blocked = visitBlockedReason(l, listingById.get(l.property_listing_id));
             const closed = l.status === 'CLOSED';
+            const visitOff = closed ? 'Lead is closed' : visit ? 'Visit already scheduled' : 'Visit unavailable';
             return (
-              <article key={l.id} data-testid={`lead-card-${l.id}`} className={`${card} flex flex-col p-5`}>
-                <div className="flex items-start gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky-50 font-bold text-[#087ed9]">{buyerName(l).charAt(0)}</span>
+              <li
+                key={l.id}
+                data-testid={`lead-card-${l.id}`}
+                className="grid gap-4 p-4 transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-slate-50/70 sm:p-5 md:grid-cols-[180px_minmax(0,1fr)_172px] xl:grid-cols-[230px_minmax(0,1fr)_172px] xl:gap-6"
+              >
+                {/* Buyer */}
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-50 font-bold text-[#087ed9]">{buyerName(l).charAt(0)}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-slate-900">{buyerName(l)}</p>
-                    <p className="truncate text-xs text-slate-500">
-                      <span className="mr-1 rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">{sourceLabel(l.source_role)}</span>
-                      Enquired {formatDateTime(l.created_at)}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className="min-w-0 break-words font-semibold text-slate-900">{buyerName(l)}</p>
+                      <RoleTag role={l.source_role} />
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">Enquired {formatDateTime(l.created_at)}</p>
+                  </div>
+                </div>
+
+                {/* Property, latest message, visit */}
+                <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 text-sm font-semibold text-slate-900">
+                      {l.listing?.title}
+                      {l.listing?.locality ? `, ${l.listing.locality}` : ''}
+                      {l.listing_removed ? ' · Listing removed' : ''}
                     </p>
+                    <span data-testid={`lead-status-${l.id}`} className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${statusTone[l.status] || 'bg-slate-100 text-slate-600'}`}>
+                      {statusText(l.status)}
+                    </span>
                   </div>
-                  <span data-testid={`lead-status-${l.id}`} className={`rounded-full px-3 py-1 text-xs font-semibold ${statusTone[l.status] || 'bg-slate-100 text-slate-600'}`}>
-                    {statusText(l.status)}
-                  </span>
-                </div>
-                <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  {l.listing?.title}
-                  {l.listing?.locality ? `, ${l.listing.locality}` : ''}
-                  {l.listing_removed ? ' · Listing removed' : ''}
-                </p>
-                <p className="mt-1.5 line-clamp-2 text-sm text-slate-700">{l.last_message || l.message || 'No message provided.'}</p>
-                <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
-                  <MessageSquareText size={13} /> {l.message_count} {l.message_count === 1 ? 'message' : 'messages'}
-                  {l.last_message_at ? ` · last ${formatDateTime(l.last_message_at)}` : ''}
-                </p>
-                {closed && l.closing_reason && <p className="mt-2 text-xs font-semibold text-emerald-700">Closed · {l.closing_reason}</p>}
-                {visit ? (
-                  <p data-testid={`lead-visit-${l.id}`} className="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
-                    <CalendarClock size={14} /> {visitLabel(visit)} · {formatDateTime(visit.scheduled_at)}
+                  <p className="mt-1 line-clamp-2 text-sm text-slate-600">{l.last_message || l.message || 'No message provided.'}</p>
+                  <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
+                    <MessageSquareText size={13} className="shrink-0" /> {l.message_count} {l.message_count === 1 ? 'message' : 'messages'}
+                    {l.last_message_at ? ` · last ${formatDateTime(l.last_message_at)}` : ''}
                   </p>
-                ) : (
-                  blocked && !closed && <p data-testid={`lead-blocked-${l.id}`} className="mt-3 text-xs text-slate-500">{blocked}</p>
-                )}
-                <div className="mt-auto space-y-3 pt-5">
-                  <ContactActions lead={l} onContacted={replaceLead} />
-                  <div className="grid grid-cols-2 gap-3">
-                    {!closed && !visit && !blocked && (
-                      <button type="button" data-testid={`propose-visit-${l.id}`} onClick={() => setProposing(l)} className={primaryBtn}>
-                        <CalendarClock size={16} /> Propose a Visit
-                      </button>
-                    )}
-                    {!closed && (
-                      <button type="button" data-testid={`close-lead-${l.id}`} onClick={() => setClosing(l)} className={secondaryBtn}>
-                        Close Lead
-                      </button>
-                    )}
-                    <Link href={`/owner/dashboard/leads/${l.id}`} data-testid={`lead-open-${l.id}`} className={`${secondaryBtn} col-span-2`}>
-                      View Details <ChevronRight size={16} />
-                    </Link>
-                  </div>
+                  {closed && l.closing_reason && <p className="mt-1.5 text-xs font-semibold text-emerald-700">Closed · {l.closing_reason}</p>}
+                  {visit ? (
+                    <p data-testid={`lead-visit-${l.id}`} className="mt-2 inline-flex items-center gap-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800">
+                      <CalendarClock size={14} className="shrink-0" /> {visitLabel(visit)} · {formatDateTime(visit.scheduled_at)}
+                    </p>
+                  ) : (
+                    blocked && !closed && <p data-testid={`lead-blocked-${l.id}`} className="mt-2 text-xs text-slate-500">{blocked}</p>
+                  )}
                 </div>
-              </article>
+
+                {/* Actions: three icons + "..."; fixed slots keep every row aligned */}
+                <div className="flex flex-wrap content-start items-center gap-1 md:-mt-2 md:justify-end">
+                  <IconTip label="View details">
+                    <Link href={`/owner/dashboard/leads/${l.id}`} aria-label="View details" data-testid={`lead-open-${l.id}`} className={iconBtn}>
+                      <Eye size={18} />
+                    </Link>
+                  </IconTip>
+                  <ContactActions lead={l} onContacted={replaceLead} iconOnly />
+                  {!closed && !visit && !blocked ? (
+                    <IconTip label="Propose a visit">
+                      <button type="button" aria-label="Propose a visit" data-testid={`propose-visit-${l.id}`} onClick={() => setProposing(l)} className={iconBtnPrimary}>
+                        <CalendarClock size={18} />
+                      </button>
+                    </IconTip>
+                  ) : (
+                    <IconTip label={visitOff}>
+                      <button type="button" aria-disabled="true" aria-label={visitOff} data-testid={`visit-off-${l.id}`} className={iconBtnOff}>
+                        <CalendarClock size={18} />
+                      </button>
+                    </IconTip>
+                  )}
+                  {closed ? (
+                    <span aria-hidden="true" className="h-10 w-10" />
+                  ) : (
+                    <OverflowMenu
+                      testId={`lead-more-${l.id}`}
+                      items={[{ label: 'Close lead', icon: <CircleCheck size={16} />, onSelect: () => setClosing(l), testId: `close-lead-${l.id}` }]}
+                    />
+                  )}
+                </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
 
       {state.kind === 'ready' && pages > 1 && (

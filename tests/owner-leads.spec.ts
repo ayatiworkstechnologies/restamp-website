@@ -218,7 +218,7 @@ test('list: real backend data, exact tab counts, no Negotiating/Views, search, s
   await expect(page.getByTestId('lead-card-4')).toContainText('Dealer #204');
   await expect(page.getByTestId('lead-blocked-4')).toContainText("isn't live yet (under review)");
   await expect(page.getByTestId('lead-card-3')).toContainText('Closed · Rented');
-  await expect(page.getByTestId('close-lead-3')).toHaveCount(0);
+  await expect(page.getByTestId('lead-more-3')).toHaveCount(0); // closed: nothing left in the overflow menu
   await expect(page.getByTestId('propose-visit-3')).toHaveCount(0);
 
   await page.getByTestId('leads-tab-visit').click();
@@ -292,13 +292,14 @@ test('close lead: outcome required, server-confirmed, then read-only and no reop
   const s = state();
   await setup(page, s);
   await page.goto('/owner/dashboard/leads');
+  await page.getByTestId('lead-more-2').click();
   await page.getByTestId('close-lead-2').click();
   await expect(page.getByTestId('close-lead-submit')).toBeDisabled();
   await page.getByTestId('close-lead-dialog').getByText('Sold', { exact: true }).click();
   await page.getByTestId('close-lead-submit').click();
   await expect(page.getByTestId('lead-status-2')).toHaveText('Closed');
   expect(s.bodies).toContainEqual({ lead: 2, status: 'CLOSED', closing_reason: 'Sold' });
-  await expect(page.getByTestId('close-lead-2')).toHaveCount(0);
+  await expect(page.getByTestId('lead-more-2')).toHaveCount(0);
   await expect(page.getByTestId('lead-visit-2')).toHaveCount(0); // open visit cancelled by the backend
 
   await page.goto('/owner/dashboard/leads/2');
