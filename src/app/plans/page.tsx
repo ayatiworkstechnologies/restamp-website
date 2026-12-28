@@ -63,6 +63,7 @@ function BuyerPlansContent() {
   const [loadError, setLoadError] = useState('');
   const [current, setCurrent] = useState<BuyerPlanStatus | null>(null);
   const [currentSub, setCurrentSub] = useState<MySubscription | null>(null);
+  const [currentState, setCurrentState] = useState<string | null>(null);
   const [me, setMe] = useState<Profile | null>(null);
   const [selected, setSelected] = useState<BuyerPlanView | null>(null);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigOut | null>(null);
@@ -81,19 +82,23 @@ function BuyerPlansContent() {
         const bSub = bEntry?.subscription ?? null;
         const bUsage = bEntry?.usage as Record<string, unknown> | undefined;
         setCurrentSub(bSub);
+        setCurrentState(typeof bEntry?.subscription_state === 'string' ? bEntry.subscription_state : null);
         const planCode =
           bSub?.plan?.code || (typeof bUsage?.plan_code === 'string' ? bUsage.plan_code : null);
         const planName =
           bSub?.plan?.name || (typeof bUsage?.plan_name === 'string' ? bUsage.plan_name : null);
+        const isFreeSub = Boolean(
+          bSub ? bSub.plan.is_free : bEntry?.subscription_state === 'ACTIVE_FREE' || bUsage?.is_free === true,
+        );
         if (planCode && planName) {
           setCurrent({
             plan_code: planCode,
             plan_name: planName,
-            is_free: Boolean(bSub ? bSub.plan.is_free : false),
+            is_free: isFreeSub,
             lead_limit: typeof bUsage?.lead_limit === 'number' ? bUsage.lead_limit : null,
             leads_used: typeof bUsage?.leads_used === 'number' ? bUsage.leads_used : 0,
             leads_remaining: typeof bUsage?.leads_remaining === 'number' ? bUsage.leads_remaining : null,
-            valid_until: bSub?.end_date ?? null,
+            valid_until: isFreeSub ? null : (bSub?.end_date ?? null),
           });
         } else {
           setCurrent(null);
@@ -102,6 +107,7 @@ function BuyerPlansContent() {
       .catch(() => {
         setCurrent(null);
         setCurrentSub(null);
+        setCurrentState(null);
       });
     getPaymentConfig().then(setPaymentConfig).catch(() => setPaymentConfig(null));
   }, []);
@@ -119,7 +125,7 @@ function BuyerPlansContent() {
             mrp_paise: p.mrp_paise ?? null,
             badge: p.badge ?? null,
             billing_cycle: p.billing_cycle ?? null,
-            duration_days: p.duration_days ?? 0,
+            duration_days: p.is_free ? 0 : (p.duration_days ?? 0),
             lead_limit: p.lead_limit === null || p.lead_limit < 0 ? null : p.lead_limit,
             leads_label: p.description || '',
             is_free: p.is_free,
@@ -224,9 +230,9 @@ function BuyerPlansContent() {
         isFree: selected.is_free,
         billingCycleLabel:
           BILLING_LABEL[(selected.billing_cycle as keyof typeof BILLING_LABEL)] ?? null,
-        durationLabel: selected.duration_days
-          ? `Valid for ${selected.duration_days} days`
-          : 'No expiry',
+        durationLabel: selected.is_free || !selected.duration_days
+          ? 'Lifetime (no expiry)'
+          : `Valid for ${selected.duration_days} days`,
         limitLabel: limitText(selected.lead_limit),
         features: selected.features || [],
         recommended: Boolean(selected.recommended),
@@ -282,15 +288,39 @@ function BuyerPlansContent() {
                     <h2 className="text-xl font-bold text-slate-900" data-testid="buyer-plan-name">
                       {current.plan_name}
                     </h2>
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                      Active
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                        (currentSub?.status === 'ACTIVE' || (!currentSub && (currentState === 'ACTIVE_FREE' || currentState === 'ACTIVE_PAID' || currentState === 'ACTIVE_UNPAID')))
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                          : 'border-amber-200 bg-amber-50 text-amber-800'
+                      }`}
+                    >
+                      {currentSub?.status
+                        ? currentSub.status === 'ACTIVE'
+                          ? 'Active'
+                          : currentSub.status === 'EXPIRED'
+                          ? 'Expired'
+                          : currentSub.status === 'CANCELLED'
+                          ? 'Cancelled'
+                          : currentSub.status === 'SUSPENDED'
+                          ? 'Suspended'
+                          : currentSub.status
+                        : currentState === 'EXPIRED'
+                        ? 'Expired'
+                        : currentState === 'CANCELLED'
+                        ? 'Cancelled'
+                        : currentState === 'SUSPENDED'
+                        ? 'Suspended'
+                        : currentState === 'NEVER_ACTIVATED'
+                        ? 'Not Activated'
+                        : 'Active'}
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-slate-500">
                     {currentSub?.start_date ? `Started ${shortDate(asUtc(currentSub.start_date)!)} · ` : ''}
-                    {current.valid_until
-                      ? `Expires ${shortDate(asUtc(current.valid_until)!)}`
-                      : 'No expiry date'}
+                    {current.is_free || !current.valid_until
+                      ? 'Lifetime validity · No expiry'
+                      : `Expires ${shortDate(asUtc(current.valid_until)!)}`}
                   </p>
                   {currentSub?.transaction_id && (
                     <p className="mt-1 font-mono text-[11px] text-slate-400">
@@ -338,9 +368,35 @@ function BuyerPlansContent() {
                   data-testid="buyer-plans-status-badge"
                 >
                   Buyer Plan: {current.plan_name} –{' '}
-                  {currentSub && currentSub.status !== 'ACTIVE' ? currentSub.status : 'Active'}
+                  {currentSub?.status
+                    ? currentSub.status === 'ACTIVE'
+                      ? 'Active'
+                      : currentSub.status === 'EXPIRED'
+                      ? 'Expired'
+                      : currentSub.status === 'CANCELLED'
+                      ? 'Cancelled'
+                      : currentSub.status === 'SUSPENDED'
+                      ? 'Suspended'
+                      : currentSub.status
+                    : currentState === 'EXPIRED'
+                    ? 'Expired'
+                    : currentState === 'CANCELLED'
+                    ? 'Cancelled'
+                    : currentState === 'SUSPENDED'
+                    ? 'Suspended'
+                    : currentState === 'NEVER_ACTIVATED'
+                    ? 'Not Activated'
+                    : 'Active'}
                 </p>
               </div>
+              {current.lead_limit !== null && current.leads_remaining === 0 && (
+                <p
+                  data-testid="buyer-credits-exhausted-banner"
+                  className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900"
+                >
+                  You have used all {current.lead_limit} contact credits. Upgrade to a paid Buyer plan below to unlock more owner contact numbers.
+                </p>
+              )}
             </section>
           )}
 
@@ -417,7 +473,7 @@ function BuyerPlansContent() {
                       </li>
                       <li className="flex gap-2">
                         <Check size={16} className="mt-0.5 shrink-0 text-[#087ed9]" />
-                        {p.duration_days ? `Valid for ${p.duration_days} days` : 'No expiry'}
+                        {p.is_free || !p.duration_days ? 'Lifetime · No expiry' : `Valid for ${p.duration_days} days`}
                       </li>
                       {(p.features || []).map((feat) => (
                         <li key={feat} className="flex gap-2">

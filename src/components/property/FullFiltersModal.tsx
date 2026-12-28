@@ -35,6 +35,11 @@ export interface FilterValues {
   district: string;
   city?: string;
   locality: string;
+  pincode?: string;
+  stateId?: number;
+  districtId?: number;
+  cityId?: number;
+  localityId?: number;
   propertyType: string;
   bhk: string[];
   budget: string;
@@ -53,6 +58,7 @@ export const initialFilterValues: FilterValues = {
   district: '',
   city: '',
   locality: '',
+  pincode: '',
   propertyType: 'All property types',
   bhk: [],
   budget: 'any',

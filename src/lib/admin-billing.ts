@@ -54,6 +54,7 @@ export type BackendPlan = {
   features: string[];
   visible: boolean;
   recommended: boolean;
+  sort_order?: number;
   badge?: string | null;
   mrp_paise?: number | null;
   status: 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'INACTIVE' | 'ARCHIVED';
@@ -93,7 +94,7 @@ function toPlan(p: BackendPlan): SubscriptionPlan {
     recommended: p.recommended,
     limits,
     features: p.features || [],
-    sortOrder: 0,
+    sortOrder: p.sort_order ?? 0,
     version: p.version,
     createdAt: iso(p.created_at),
     updatedAt: iso(p.updated_at || p.created_at),
@@ -296,6 +297,7 @@ export async function savePlan(draft: PlanDraft, _actor?: Actor): Promise<Subscr
     features: draft.features || [],
     visible: draft.visible,
     recommended: draft.recommended,
+    sort_order: Number.isInteger(draft.sortOrder) ? draft.sortOrder : 0,
     ...limitFields(draft),
   };
   let saved: BackendPlan;

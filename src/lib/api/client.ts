@@ -96,6 +96,12 @@ export function errorMessage(e: unknown, fallback = 'Something went wrong. Pleas
     case 'login':
       return e.detail && e.detail !== 'Unauthorized' ? e.detail : 'Your session has ended. Please log in again.';
     case 'denied':
+      if (e.code === 'OWN_PROPERTY_ACTION_BLOCKED') {
+        return e.message || 'You cannot perform this action on your own property.';
+      }
+      if (e.code === 'BUYER_MODE_REQUIRED' || e.detail === 'BUYER role required') {
+        return e.message || 'To perform this action, please switch to Buyer mode.';
+      }
       return e.detail || "You don't have permission to do that.";
     case 'conflict':
       return e.detail || 'This action conflicts with your account state.';
@@ -284,14 +290,26 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   let code: string | undefined;
   try {
     const data = await response.json();
-    if (data && typeof data.detail === 'string') {
-      detail = data.detail;
-    } else if (data && data.detail && typeof data.detail === 'object') {
-      if (typeof data.detail.code === 'string') code = data.detail.code;
-      if (typeof data.detail.message === 'string') detail = data.detail.message;
-      else if (Array.isArray(data.detail)) {
-        const msgs = data.detail.map((item: { msg?: string }) => item?.msg).filter(Boolean);
-        if (msgs.length) detail = msgs.join('; ');
+    if (data && typeof data === 'object') {
+      if (typeof data.code === 'string') code = data.code;
+      if (typeof data.detail === 'string') {
+        detail = data.detail;
+      } else if (data.detail && typeof data.detail === 'object') {
+        if (typeof data.detail.code === 'string') code = data.detail.code;
+        if (typeof data.detail.message === 'string') detail = data.detail.message;
+        else if (Array.isArray(data.detail)) {
+          const msgs = data.detail.map((item: { msg?: string }) => item?.msg).filter(Boolean);
+          if (msgs.length) detail = msgs.join('; ');
+        }
+      }
+      if (!detail && typeof data.message === 'string') {
+        detail = data.message;
+      }
+      if (data.error && typeof data.error === 'object') {
+        if (!code && typeof data.error.code === 'string') code = data.error.code;
+        if (!detail && typeof data.error.message === 'string') detail = data.error.message;
+      } else if (!detail && typeof data.error === 'string') {
+        detail = data.error;
       }
     }
   } catch {

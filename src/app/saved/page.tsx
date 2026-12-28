@@ -6,13 +6,16 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import PropertyCard from '@/components/property/PropertyCard';
 import { clearWishlist, useSavedListings } from '@/lib/wishlist';
-import { loginHref } from '@/lib/api/session';
+import { loginHref, useSession } from '@/lib/api/session';
+import { isOwnerModeActive, promptSwitchToBuyer } from '@/lib/buyerActionGuard';
 import { Heart, Search } from 'lucide-react';
 
 const filters = ['All', 'Buy', 'Resale', 'Rent', 'Lease'] as const;
 type Filter = (typeof filters)[number];
 
 export default function SavedPage() {
+  const { session } = useSession();
+  const ownerMode = isOwnerModeActive(session);
   // Saved listings come from the backend (GET /buyer/saved), most recent first.
   const { items: saved, state, error, retry } = useSavedListings();
   const [filter, setFilter] = useState<Filter>('All');
@@ -36,7 +39,7 @@ export default function SavedPage() {
               </p>
             </div>
 
-            {saved.length > 0 &&
+            {saved.length > 0 && !ownerMode &&
               (confirmClear ? (
                 <div className="flex items-center gap-2 text-sm">
                   <span className="text-slate-600">Remove all saved homes?</span>
@@ -97,14 +100,28 @@ export default function SavedPage() {
                 'Loading your saved homes…'
               ) : state === 'error' ? (
                 <div className="space-y-3">
-                  <p className="text-red-600 font-medium">{error}</p>
-                  <button
-                    type="button"
-                    onClick={retry}
-                    className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:border-slate-300 transition cursor-pointer"
-                  >
-                    Try again
-                  </button>
+                  <p className={ownerMode ? 'text-slate-700 font-medium' : 'text-red-600 font-medium'}>
+                    {ownerMode
+                      ? 'To save or favourite properties, please switch to Buyer mode.'
+                      : error}
+                  </p>
+                  {ownerMode ? (
+                    <button
+                      type="button"
+                      onClick={() => promptSwitchToBuyer('saved')}
+                      className="rounded-lg bg-[#087ed9] px-4 py-2 text-xs font-semibold text-white hover:bg-sky-600 transition cursor-pointer"
+                    >
+                      Switch to Buyer
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={retry}
+                      className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:border-slate-300 transition cursor-pointer"
+                    >
+                      Try again
+                    </button>
+                  )}
                 </div>
               ) : (
                 <Link href={loginHref('/saved')} className="font-semibold text-[#087ed9] hover:underline">

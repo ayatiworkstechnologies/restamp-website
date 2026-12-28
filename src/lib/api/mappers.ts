@@ -121,6 +121,7 @@ export function cardToProperty(c: ListingCard): Property {
     pincode: c.pincode || undefined,
     contactAccessible: c.contact_accessible ?? null,
     contactAccessReason: c.contact_access_reason ?? null,
+    ownListing: Boolean(c.own_listing),
   };
 }
 

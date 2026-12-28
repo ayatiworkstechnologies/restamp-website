@@ -231,7 +231,7 @@ function fmtVal(field: string, v: unknown): string {
 /** Field-level diff between the stored plan and a draft (used for confirmation and history). */
 export function diffPlan(before: SubscriptionPlan | undefined, after: PlanDraft) {
   const fields: (keyof PlanDraft)[] = [
-    "name", "description", "badge", "price", "billingCycle", "validityDays", "status", "visible", "recommended", "features",
+    "name", "description", "badge", "price", "mrp", "billingCycle", "validityDays", "sortOrder", "status", "visible", "recommended", "features",
   ];
   const changes: { field: string; from: string; to: string }[] = [];
   for (const f of fields) {

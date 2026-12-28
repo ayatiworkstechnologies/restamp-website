@@ -146,7 +146,7 @@ export default function OwnerDashboardPage() {
           </p>
           <div className="mt-4 space-y-3 text-sm">
             <div className="flex justify-between"><span className="text-slate-500">Current Plan</span><span className="font-semibold" data-testid="dashboard-plan-name">{plan.state === 'loading' ? 'Loading…' : plan.state === 'error' ? 'Unavailable' : sub ? sub.planName : 'No active plan'}</span></div>
-            <div className="flex justify-between"><span className="text-slate-500">Validity</span><span className="font-semibold">{!sub ? '—' : sub.expiresAt ? shortDate(sub.expiresAt) : 'Until deal closed'}</span></div>
+            <div className="flex justify-between"><span className="text-slate-500">Validity</span><span className="font-semibold">{!sub ? '—' : sub.isFree || sub.planId === 'RESTAMP_OWNER_FREE' ? 'Lifetime (No expiry)' : sub.expiresAt ? shortDate(sub.expiresAt) : 'Until deal closed'}</span></div>
             <div>
               <div className="flex justify-between"><span className="text-slate-500">Listing Quota</span><span className="font-semibold">{sub ? `${used} of ${limit === null || limit >= 999 ? '∞' : limit} used` : plan.state === 'ready' ? 'Plan required' : '—'}</span></div>
               {sub && (

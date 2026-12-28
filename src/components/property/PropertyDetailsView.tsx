@@ -5,6 +5,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { parseBuyerListingPurpose } from '@/lib/buyerListingPurpose';
 import {
+  blockIfOwnerMode,
+  blockIfOwnProperty,
+  isBuyerModeRequiredError,
+  isOwnPropertyBlockedError,
+  promptOwnPropertyBlocked,
+  promptSwitchToBuyer,
+} from '@/lib/buyerActionGuard';
+import {
   Search,
   MapPin,
   Heart,
@@ -47,7 +55,7 @@ import { toggleWishlist, useWishlist } from '@/lib/wishlist';
 import { useOwnerContact } from '@/lib/useOwnerContact';
 import { submitEnquiry } from '@/lib/buyerEnquiry';
 import { toast } from '@/lib/notify';
-import { scheduleVisit } from '@/lib/api/buyer';
+import { getListing, scheduleVisit } from '@/lib/api/buyer';
 import { errorMessage } from '@/lib/api/client';
 import { getSession, loginHref } from '@/lib/api/session';
 import { isBackendProperty } from '@/lib/api/mappers';
@@ -66,8 +74,27 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
   const purpose = parseBuyerListingPurpose(property.purpose);
   const categoryHref = purpose === 'Buy' ? '/buy' : `/buy?${new URLSearchParams({ purpose })}`;
   const [activeTab, setActiveTab] = useState('overview');
+  const [ownListing, setOwnListing] = useState(Boolean(property.ownListing));
+  useEffect(() => {
+    setOwnListing(Boolean(property.ownListing));
+  }, [property.id, property.ownListing]);
+  useEffect(() => {
+    if (!isBackendProperty(property) || !getSession()) return;
+    let cancelled = false;
+    getListing(property.id)
+      .then((detail) => {
+        if (!cancelled) setOwnListing(Boolean(detail.own_listing));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [property.id, property.source]);
+  const effectiveProperty: Property = ownListing === Boolean(property.ownListing)
+    ? property
+    : { ...property, ownListing };
   // "View Number" reveals the owner's real phone via the backend.
-  const contact = useOwnerContact(property);
+  const contact = useOwnerContact(effectiveProperty);
   const [hideNumber, setHideNumber] = useState(false);
   const shownNumber = !hideNumber ? contact.phone : null;
   const isLiked = useWishlist().includes(property.id);
@@ -200,8 +227,10 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
 
   const handleAskQuestion = async (q: string) => {
     if (sending) return;
+    if (blockIfOwnProperty(effectiveProperty, 'enquire')) return;
+    if (blockIfOwnerMode('contact')) return;
     setSending(true);
-    const ok = await submitEnquiry(property, q);
+    const ok = await submitEnquiry(effectiveProperty, q);
     setSending(false);
     if (ok) setAnsweredQuestion({ q, a: QUESTION_SENT });
   };
@@ -209,8 +238,10 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (sending) return;
+    if (blockIfOwnProperty(effectiveProperty, 'enquire')) return;
+    if (blockIfOwnerMode('contact')) return;
     setSending(true);
-    const ok = await submitEnquiry(property, formData.message);
+    const ok = await submitEnquiry(effectiveProperty, formData.message);
     setSending(false);
     if (!ok) return;
     setContactSubmitted(true);
@@ -221,6 +252,8 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
   };
 
   const openContactModal = () => {
+    if (blockIfOwnProperty(effectiveProperty, 'enquire')) return;
+    if (blockIfOwnerMode('contact')) return;
     setContactOpen(true);
     setContactSubmitted(false);
     setFormData({
@@ -232,10 +265,13 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
   };
 
   const openVisitModal = () => {
-    if (!getSession()) {
+    const active = getSession();
+    if (!active) {
       window.location.assign(loginHref(window.location.pathname + window.location.search));
       return;
     }
+    if (blockIfOwnProperty(effectiveProperty, 'visit')) return;
+    if (blockIfOwnerMode('contact', active)) return;
     const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
     tomorrow.setHours(11, 0, 0, 0);
     const localIso = new Date(tomorrow.getTime() - tomorrow.getTimezoneOffset() * 60000)
@@ -251,6 +287,8 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
   const handleVisitSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (visitBusy) return;
+    if (blockIfOwnProperty(effectiveProperty, 'visit')) return;
+    if (blockIfOwnerMode('contact')) return;
     if (!isBackendProperty(property)) {
       setVisitError('Site visits are unavailable for this property.');
       return;
@@ -267,6 +305,16 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
       setVisitSubmitted(true);
       toast.success('Site visit requested');
     } catch (err) {
+      if (isOwnPropertyBlockedError(err)) {
+        setVisitOpen(false);
+        promptOwnPropertyBlocked('visit');
+        return;
+      }
+      if (isBuyerModeRequiredError(err)) {
+        setVisitOpen(false);
+        promptSwitchToBuyer('contact');
+        return;
+      }
       setVisitError(errorMessage(err, 'Could not schedule this site visit.'));
     } finally {
       setVisitBusy(false);
@@ -467,10 +515,11 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  void toggleWishlist(property);
+                  void toggleWishlist(effectiveProperty);
                 }}
                 aria-label="Save property"
-                className="absolute top-4 right-4 p-2 rounded-full bg-white/90 shadow-md hover:scale-110 active:scale-95 transition"
+                aria-disabled={contact.ownerMode}
+                className={`absolute top-4 right-4 p-2 rounded-full bg-white/90 shadow-md hover:scale-110 active:scale-95 transition ${contact.ownerMode ? 'opacity-45' : ''}`}
               >
                 <Heart
                   size={19}
@@ -562,7 +611,9 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
                   <a
                     data-testid="details-call-owner"
                     href={`tel:${contact.phone.replace(/\s+/g, '')}`}
-                    onClick={() => contact.initiateCall()}
+                    onClick={(e) => {
+                      if (!contact.initiateCall()) e.preventDefault();
+                    }}
                     className="px-6 h-11 bg-[#087ed9] hover:bg-sky-600 text-white font-semibold text-xs sm:text-sm rounded-[100px] transition text-center shadow-xs cursor-pointer flex items-center gap-1.5"
                   >
                     <Phone size={14} />
@@ -887,7 +938,6 @@ export default function PropertyDetailsView({ property, similar = [] }: Property
                 <div key={p.id} className="h-full">
                   <PropertyCard
                     property={p}
-                    onContact={openContactModal}
                     showExplore={true}
                   />
                 </div>

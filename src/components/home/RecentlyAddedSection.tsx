@@ -8,6 +8,8 @@ import { toggleWishlist, useWishlist } from '@/lib/wishlist';
 import { searchListings } from '@/lib/api/buyer';
 import { cardToProperty } from '@/lib/api/mappers';
 import { useOwnerContact } from '@/lib/useOwnerContact';
+import { useSession } from '@/lib/api/session';
+import { isOwnerModeActive } from '@/lib/buyerActionGuard';
 import { PostedAsBadge } from '@/components/property/PostedAsBadge';
 
 /**
@@ -84,11 +86,12 @@ function RecentCard({ p, liked, verified }: { p: Property; liked: boolean; verif
           <button
             type="button"
             aria-label={liked ? 'Remove from saved' : 'Save property'}
+            aria-disabled={contact.ownerMode}
             onClick={(e) => {
               e.preventDefault();
               void toggleWishlist(p);
             }}
-            className="absolute right-3 top-3 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-sm backdrop-blur transition hover:scale-110"
+            className={`absolute right-3 top-3 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-sm backdrop-blur transition hover:scale-110 ${contact.ownerMode ? 'opacity-45' : ''}`}
           >
             <Heart size={18} className={liked ? 'fill-rose-500 text-rose-500' : ''} />
           </button>
@@ -119,7 +122,9 @@ function RecentCard({ p, liked, verified }: { p: Property; liked: boolean; verif
         {contact.phone ? (
           <a
             href={`tel:${contact.phone.replace(/\s+/g, '')}`}
-            onClick={() => contact.initiateCall()}
+            onClick={(e) => {
+              if (!contact.initiateCall()) e.preventDefault();
+            }}
             className="inline-flex w-full h-11 cursor-pointer items-center justify-center gap-2 rounded-[100px] bg-slate-100 px-5 text-sm font-semibold text-slate-900 transition hover:bg-slate-200"
           >
             <Phone size={16} />
@@ -210,6 +215,7 @@ export default function RecentlyAddedSection() {
 }
 
 function VerifiedCard({ p, liked }: { p: Property; liked: boolean }) {
+  const { session: verifiedSession } = useSession();
   const isLease = p.purpose === 'Lease';
   const isRent = isLease || p.purpose === 'Rent' || /\/\s*mo/i.test(p.price);
   const location = p.address || [p.locality || p.area, p.city].filter(Boolean).join(', ');
@@ -249,11 +255,12 @@ function VerifiedCard({ p, liked }: { p: Property; liked: boolean }) {
           <button
             type="button"
             aria-label={liked ? 'Remove from saved' : 'Save property'}
+            aria-disabled={isOwnerModeActive(verifiedSession)}
             onClick={(e) => {
               e.preventDefault();
               void toggleWishlist(p);
             }}
-            className="shrink-0 cursor-pointer text-slate-500 transition hover:scale-110 hover:text-rose-500"
+            className={`shrink-0 cursor-pointer text-slate-500 transition hover:scale-110 hover:text-rose-500 ${isOwnerModeActive(verifiedSession) ? 'opacity-45' : ''}`}
           >
             <Heart size={20} className={liked ? 'fill-rose-500 text-rose-500' : ''} />
           </button>

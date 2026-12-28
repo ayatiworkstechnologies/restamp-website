@@ -27,7 +27,13 @@ export function emitCreditsChanged() {
  */
 function refuseOwnerAsBuyer(): void {
   if (getSession()?.role === 'OWNER') {
-    throw new ApiError('denied', 403, 'Switch to Buyer from your Profile to use this feature.', 'BUYER role required');
+    throw new ApiError(
+      'denied',
+      403,
+      'To contact the property owner, view their number, request a site visit or send an enquiry, please switch to Buyer mode.',
+      'BUYER role required',
+      'BUYER_MODE_REQUIRED',
+    );
   }
 }
 
@@ -37,6 +43,7 @@ async function withBuyerCapableRole<T>(request: () => Promise<T>): Promise<T> {
     return await request();
   } catch (e) {
     if (!isApiError(e, 'denied')) throw e;
+    if (e.code === 'BUYER_MODE_REQUIRED') throw e;
   }
   return withRole('BUYER', request);
 }
@@ -72,6 +79,7 @@ export type ListingCard = {
   distance_km?: number | null;
   contact_accessible?: boolean | null;
   contact_access_reason?: string | null;
+  own_listing?: boolean;
 };
 
 export type ListingDetail = ListingCard & {
@@ -103,6 +111,10 @@ export type ListingSearch = {
   locality?: string;
   city?: string;
   pincode?: string;
+  state_id?: number;
+  district_id?: number;
+  city_id?: number;
+  locality_id?: number;
   bedrooms?: number;
   bedrooms_min?: number;
   min_price_paise?: number;
@@ -144,10 +156,14 @@ export type BuyerEnquiry = {
 
 // --- public browsing --------------------------------------------------------
 
+function hasClientSession(): boolean {
+  return typeof window !== 'undefined' && Boolean(getSession());
+}
+
 export function searchListings(filters: ListingSearch, page = 1, pageSize = 20, signal?: AbortSignal) {
   return apiRequest<Page<ListingCard>>('/buyer/listings', {
     query: { ...filters, page, page_size: pageSize },
-    auth: false,
+    auth: hasClientSession(),
     signal,
   });
 }
@@ -169,10 +185,11 @@ export function getSearchSuggestions(
   });
 }
 
-export const getListing = (id: number) => apiGet<ListingDetail>(`/buyer/listings/${id}`, undefined, false);
+export const getListing = (id: number) =>
+  apiGet<ListingDetail>(`/buyer/listings/${id}`, undefined, hasClientSession());
 
 export const getSimilarListings = (id: number, limit = 3) =>
-  apiGet<ListingCard[]>(`/buyer/listings/${id}/similar`, { limit }, false);
+  apiGet<ListingCard[]>(`/buyer/listings/${id}/similar`, { limit }, hasClientSession());
 
 // --- signed-in buyer actions ------------------------------------------------
 

@@ -4,6 +4,14 @@ import { getSession, loginHref } from '@/lib/api/session';
 import { errorMessage } from '@/lib/api/client';
 import { listSaved, saveListing, unsaveListing } from '@/lib/api/buyer';
 import { cardToProperty, isBackendProperty } from '@/lib/api/mappers';
+import {
+  blockIfOwnerMode,
+  blockIfOwnProperty,
+  isBuyerModeRequiredError,
+  isOwnPropertyBlockedError,
+  promptOwnPropertyBlocked,
+  promptSwitchToBuyer,
+} from '@/lib/buyerActionGuard';
 import type { Property } from '@/data/properties';
 
 /**
@@ -88,16 +96,22 @@ export async function toggleWishlist(
     return 'unavailable';
   }
   const id = property.id;
-  if (!getSession()) {
+  const session = getSession();
+  if (!session) {
     goToLogin();
     return 'login';
   }
+  if (blockIfOwnerMode('saved', session)) return 'failed';
   await ensureLoaded();
 
   if (savedIds.includes(id)) {
     try {
       await unsaveListing(id);
     } catch (e) {
+      if (isBuyerModeRequiredError(e)) {
+        promptSwitchToBuyer('saved');
+        return 'failed';
+      }
       toast.error(errorMessage(e, 'Could not remove this property. Please try again.'));
       return 'failed';
     }
@@ -111,9 +125,18 @@ export async function toggleWishlist(
 
   // No frontend saved-property cap: the backend (POST /buyer/saved/{id}) decides
   // whether a property can be saved, and any refusal is shown below.
+  if (blockIfOwnProperty(property, 'saved')) return 'failed';
   try {
     await saveListing(id);
   } catch (e) {
+    if (isOwnPropertyBlockedError(e)) {
+      promptOwnPropertyBlocked('saved');
+      return 'failed';
+    }
+    if (isBuyerModeRequiredError(e)) {
+      promptSwitchToBuyer('saved');
+      return 'failed';
+    }
     toast.error(errorMessage(e, 'Could not save this property. Please try again.'));
     return 'failed';
   }
@@ -127,12 +150,17 @@ export async function toggleWishlist(
 
 /** Unsave everything on the backend. Resolves to the number that could not be removed. */
 export async function clearWishlist(): Promise<number> {
+  if (blockIfOwnerMode('saved')) return savedIds.length;
   let failed = 0;
   for (const id of [...savedIds]) {
     try {
       await unsaveListing(id);
       setIds(savedIds.filter((x) => x !== id));
-    } catch {
+    } catch (e) {
+      if (isBuyerModeRequiredError(e)) {
+        promptSwitchToBuyer('saved');
+        return savedIds.length;
+      }
       failed += 1;
     }
   }

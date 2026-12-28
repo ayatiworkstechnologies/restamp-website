@@ -17,13 +17,11 @@ import { contactRoleLabel } from '@/lib/propertyClassification';
 
 interface PropertyCardProps {
   property: Property;
-  onContact?: (property: Property) => void;
   showExplore?: boolean;
 }
 
 export default function PropertyCard({
   property,
-  onContact,
   showExplore = false,
 }: PropertyCardProps) {
   const router = useRouter();
@@ -78,7 +76,8 @@ export default function PropertyCard({
               void toggleWishlist(property);
             }}
             aria-label={liked ? 'Remove from wishlist' : 'Save property'}
-            className="absolute top-3.5 right-3.5 p-1 text-white hover:scale-110 active:scale-95 transition drop-shadow z-20 cursor-pointer flex items-center justify-center"
+            aria-disabled={contact.ownerMode}
+            className={`absolute top-3.5 right-3.5 p-1 text-white hover:scale-110 active:scale-95 transition drop-shadow z-20 cursor-pointer flex items-center justify-center ${contact.ownerMode ? 'opacity-45' : ''}`}
           >
             <HugeIcon
               icon={FavouriteIcon}
@@ -187,16 +186,16 @@ export default function PropertyCard({
         </div>
       </Link>
 
-      {/* Action Buttons (Separated outside Link) */}
-      <div className="px-5 pb-5 pt-0 flex items-center gap-2.5">
+      {/* Action Button (Separated outside Link) */}
+      <div className="px-5 pb-5 pt-0 flex items-center">
         {contact.phone ? (
           <a
             href={`tel:${contact.phone.replace(/\s+/g, '')}`}
             onClick={(e) => {
               e.stopPropagation();
-              contact.initiateCall();
+              if (!contact.initiateCall()) e.preventDefault();
             }}
-            className="flex-1 h-11 px-3 border border-[#087ed9] text-[#087ed9] hover:bg-sky-50 font-semibold text-xs rounded-[100px] transition text-center truncate flex items-center justify-center gap-1.5 cursor-pointer bg-white"
+            className="w-full h-11 px-4 border border-[#087ed9] text-[#087ed9] hover:bg-sky-50 font-semibold text-xs rounded-[100px] transition text-center truncate flex items-center justify-center gap-1.5 cursor-pointer bg-white"
           >
             <HugeIcon icon={CallIcon} size={14} color="#087ed9" />
             <span>{contact.phone}</span>
@@ -206,7 +205,7 @@ export default function PropertyCard({
             href={contact.purchaseAreaHref}
             onClick={(e) => e.stopPropagation()}
             title="Area Not Purchased"
-            className="flex-1 h-11 px-3 border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 font-semibold text-xs rounded-[100px] transition text-center truncate flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full h-11 px-4 border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 font-semibold text-xs rounded-[100px] transition text-center truncate flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <span className="truncate">Purchase This Area</span>
           </Link>
@@ -218,21 +217,11 @@ export default function PropertyCard({
               e.stopPropagation();
               void contact.reveal();
             }}
-            className="flex-1 h-11 px-3 border border-[#087ed9] text-[#087ed9] hover:bg-sky-50 font-semibold text-xs rounded-[100px] transition text-center truncate flex items-center justify-center gap-1.5 cursor-pointer bg-white disabled:opacity-60"
+            className="w-full h-11 px-4 border border-[#087ed9] text-[#087ed9] hover:bg-sky-50 font-semibold text-xs rounded-[100px] transition text-center truncate flex items-center justify-center gap-1.5 cursor-pointer bg-white disabled:opacity-60"
           >
             <span>{contact.loading ? 'Loading...' : 'View Number'}</span>
           </button>
         )}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onContact?.(property);
-          }}
-          className="inline-flex items-center justify-center flex-1 h-11 px-3 bg-[#087ed9] hover:bg-sky-600 text-white font-semibold text-xs rounded-[100px] transition text-center shadow-xs cursor-pointer"
-        >
-          {contact.areaNotPurchased ? 'Area Not Purchased' : 'Contact'}
-        </button>
       </div>
     </article>
   );

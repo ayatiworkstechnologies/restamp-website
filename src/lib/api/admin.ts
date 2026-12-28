@@ -197,7 +197,18 @@ export const listAdminSubscriptions = (q: Q = {}) => apiGet<Page<AdminSubscripti
 export const listAdminPayments = (q: Q = {}) => apiGet<Page<AdminPayment>>('/admin/payments', { page_size: MAX, ...q });
 
 // Free-plan allowances (Module 2)
-export type FreeAllowanceItem = { role: 'BUYER' | 'OWNER' | 'BROKER'; label: string; allowance_limit: number; unit: string; version: number; updated_at: string | null };
+export type FreeAllowanceItem = {
+  role: 'BUYER' | 'OWNER' | 'BROKER';
+  label: string;
+  allowance_limit: number;
+  unit: string;
+  version: number;
+  updated_at: string | null;
+  accounts_with_usage?: number;
+  total_free_consumed?: number;
+  accounts_at_or_above_limit?: number;
+  accounts_exceeding_limit?: number;
+};
 export type AdminFreeAllowancesOut = {
   items: FreeAllowanceItem[];
   owner_free_posts: number;

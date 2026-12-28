@@ -8,6 +8,13 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { Location01Icon, SearchIcon } from '@hugeicons/core-free-icons';
 import { ChevronDown, X, MapPin, Building2, Briefcase, Home, Loader2, Sparkles } from 'lucide-react';
 import { getSearchSuggestions, type SearchSuggestionItem } from '@/lib/api/buyer';
+import {
+  autocompleteLocations,
+  createLocationSessionToken,
+  formatLocationLevelLabel,
+  resolveLocation,
+  type ResolvedLocation,
+} from '@/lib/api/locationSearch';
 import { leaseSafePriceDisplay } from '@/lib/leasePricing';
 import {
   normalizePropertyTypeUi,
@@ -47,9 +54,11 @@ export default function SearchPanel() {
 
   const [propertyType, setPropertyType] = useState<string>('All property types');
   const [isFocused, setIsFocused] = useState(false);
-  const [suggestions, setSuggestions] = useState<SearchSuggestionItem[]>([]);
+  const [suggestions, setSuggestions] = useState<Array<SearchSuggestionItem & { place_id?: string | null; location_level?: string }>>([]);
   const [suggLoading, setSuggLoading] = useState(false);
   const [activeSuggIdx, setActiveSuggIdx] = useState(-1);
+  const [resolving, setResolving] = useState(false);
+  const sessionTokenRef = useRef<string>(createLocationSessionToken());
   const router = useRouter();
   const containerRef = useRef<HTMLFormElement>(null);
 
@@ -120,21 +129,74 @@ export default function SearchPanel() {
     const controller = new AbortController();
     setSuggLoading(true);
     const timer = window.setTimeout(() => {
-      getSearchSuggestions(
-        {
-          q: trimmed,
-          deal: DEAL_BY_TAB[activeTab],
-          limit: 8,
-        },
-        controller.signal,
-      )
-        .then((res) => {
+      Promise.allSettled([
+        autocompleteLocations(
+          {
+            q: trimmed,
+            sessionToken: sessionTokenRef.current,
+            limit: 6,
+          },
+          controller.signal,
+        ),
+        getSearchSuggestions(
+          {
+            q: trimmed,
+            deal: DEAL_BY_TAB[activeTab],
+            limit: 6,
+          },
+          controller.signal,
+        ),
+      ])
+        .then(([locRes, suggRes]) => {
           if (controller.signal.aborted) return;
-          setSuggestions(Array.isArray(res?.suggestions) ? res.suggestions : []);
+          const merged: Array<SearchSuggestionItem & { place_id?: string | null; location_level?: string }> = [];
+          const seen = new Set<string>();
+          const push = (item: SearchSuggestionItem & { place_id?: string | null; location_level?: string }) => {
+            const key = `${item.kind}:${item.label.trim().toLowerCase()}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            merged.push(item);
+          };
+
+          if (locRes.status === 'fulfilled' && Array.isArray(locRes.value?.items)) {
+            for (const loc of locRes.value.items) {
+              const subtitle = [
+                formatLocationLevelLabel(loc.location_level),
+                loc.secondary_text,
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              push({
+                kind: 'LOCATION',
+                label: loc.primary_text,
+                subtitle,
+                query: loc.primary_text,
+                state: loc.state,
+                district: loc.district,
+                city: loc.city,
+                locality: loc.locality,
+                pincode: loc.pincode,
+                place_id: loc.place_id,
+                location_level: loc.location_level,
+              });
+            }
+          }
+
+          if (suggRes.status === 'fulfilled' && Array.isArray(suggRes.value?.suggestions)) {
+            for (const s of suggRes.value.suggestions) {
+              // Skip duplicate LOCATION rows if Google+DB master already listed it
+              if (s.kind === 'LOCATION') {
+                const softKey = `LOCATION:${(s.locality || s.city || s.district || s.state || s.label).trim().toLowerCase()}`;
+                if ([...seen].some((k) => k === softKey || k.startsWith(`${softKey},`) || k.includes(`(${s.pincode || '__none__'})`))) {
+                  continue;
+                }
+              }
+              push(s);
+            }
+          }
+
+          setSuggestions(merged.slice(0, 10));
           setActiveSuggIdx(-1);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setSuggestions([]);
         })
         .finally(() => {
           if (!controller.signal.aborted) setSuggLoading(false);
@@ -147,7 +209,21 @@ export default function SearchPanel() {
     };
   }, [query, activeTab, isFocused]);
 
-  const navigateWithSearch = (nextQuery: string, nextType = propertyType, extra?: { state?: string; district?: string }) => {
+  const navigateWithSearch = (
+    nextQuery: string,
+    nextType = propertyType,
+    extra?: {
+      state?: string;
+      district?: string;
+      city?: string;
+      locality?: string;
+      pincode?: string;
+      stateId?: number | null;
+      districtId?: number | null;
+      cityId?: number | null;
+      localityId?: number | null;
+    },
+  ) => {
     const params = new URLSearchParams();
     params.set('purpose', activeTab);
     if (nextType && nextType !== 'All property types') {
@@ -159,11 +235,44 @@ export default function SearchPanel() {
     }
     if (extra?.state) params.set('state', extra.state);
     if (extra?.district) params.set('district', extra.district);
+    if (extra?.city) params.set('city', extra.city);
+    if (extra?.locality) params.set('locality', extra.locality);
+    if (extra?.pincode) params.set('pincode', extra.pincode);
+    if (extra?.stateId) params.set('state_id', String(extra.stateId));
+    if (extra?.districtId) params.set('district_id', String(extra.districtId));
+    if (extra?.cityId) params.set('city_id', String(extra.cityId));
+    if (extra?.localityId) params.set('locality_id', String(extra.localityId));
     setIsFocused(false);
     router.push(`/buy?${params.toString()}`);
   };
 
-  const handleSelectSuggestion = (item: SearchSuggestionItem) => {
+  const navigateFromResolved = (resolved: ResolvedLocation, fallbackLabel: string) => {
+    const level = resolved.location_level;
+    const isStateOnly = level === 'STATE';
+    const isDistrictOnly = level === 'DISTRICT';
+    const isPincode = level === 'PINCODE';
+    const nextLocality =
+      !isStateOnly && !isDistrictOnly && !isPincode ? resolved.locality || undefined : undefined;
+    const nextCity = !isStateOnly && !isDistrictOnly ? resolved.city || undefined : undefined;
+    const displayLabel = resolved.label || fallbackLabel;
+    const nextQ = isStateOnly || isDistrictOnly || isPincode || nextLocality ? '' : displayLabel;
+    setQuery(displayLabel);
+    navigateWithSearch(nextQ, propertyType, {
+      state: resolved.state || undefined,
+      district: resolved.district || undefined,
+      city: nextCity,
+      locality: nextLocality,
+      pincode: resolved.pincode || undefined,
+      stateId: resolved.state_id,
+      districtId: resolved.district_id,
+      cityId: resolved.city_id,
+      localityId: resolved.locality_id,
+    });
+  };
+
+  const handleSelectSuggestion = async (
+    item: SearchSuggestionItem & { place_id?: string | null; location_level?: string },
+  ) => {
     if (item.kind === 'LISTING' && item.listing_id) {
       setIsFocused(false);
       router.push(`/properties/${item.listing_id}`);
@@ -176,14 +285,33 @@ export default function SearchPanel() {
       return;
     }
     if (item.kind === 'LOCATION') {
-      if (item.state && !item.locality && !item.city) {
-        navigateWithSearch('', propertyType, { state: item.state, district: item.district || undefined });
-        return;
+      if (resolving) return;
+      setResolving(true);
+      try {
+        const resolved = await resolveLocation({
+          place_id: item.place_id || undefined,
+          session_token: item.place_id ? sessionTokenRef.current : undefined,
+          query: item.query || item.label,
+          state: item.state || undefined,
+          district: item.district || undefined,
+          city: item.city || undefined,
+          locality: item.locality || undefined,
+          pincode: item.pincode || undefined,
+          label: item.label,
+        });
+        sessionTokenRef.current = createLocationSessionToken();
+        navigateFromResolved(resolved, item.label);
+      } catch {
+        navigateWithSearch(item.locality || item.city ? '' : item.query, propertyType, {
+          state: item.state || undefined,
+          district: item.district || undefined,
+          city: item.city || undefined,
+          locality: item.locality || undefined,
+          pincode: item.pincode || undefined,
+        });
+      } finally {
+        setResolving(false);
       }
-      navigateWithSearch(item.query, propertyType, {
-        state: item.state || undefined,
-        district: item.district || undefined,
-      });
       return;
     }
     setQuery(item.query);
@@ -193,7 +321,7 @@ export default function SearchPanel() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (isFocused && activeSuggIdx >= 0 && suggestions[activeSuggIdx]) {
-      handleSelectSuggestion(suggestions[activeSuggIdx]);
+      void handleSelectSuggestion(suggestions[activeSuggIdx]);
       return;
     }
     navigateWithSearch(query, propertyType);

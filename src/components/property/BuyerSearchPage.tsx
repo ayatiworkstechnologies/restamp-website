@@ -20,6 +20,13 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { getSearchSuggestions, searchListings, type SearchSuggestionItem } from '@/lib/api/buyer';
+import {
+  autocompleteLocations,
+  createLocationSessionToken,
+  extractIndianPincode,
+  formatLocationLevelLabel,
+  resolveLocation,
+} from '@/lib/api/locationSearch';
 import { leaseSafePriceDisplay } from '@/lib/leasePricing';
 import { errorMessage } from '@/lib/api/client';
 import { cardToProperty } from '@/lib/api/mappers';
@@ -121,6 +128,11 @@ function parseUrlFilters(sp: { get: (key: string) => string | null }): LocalList
     district: parsed.district,
     city: parsed.city,
     locality: parsed.locality,
+    pincode: parsed.pincode,
+    stateId: parsed.stateId,
+    districtId: parsed.districtId,
+    cityId: parsed.cityId,
+    localityId: parsed.localityId,
     propertyType: parsed.propertyType,
     budget: parsed.budget,
     customMinPrice: parsed.customMinPrice,
@@ -156,6 +168,7 @@ export default function BuyerSearchPage() {
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const [appliedQuery, setAppliedQuery] = useState(initialQuery);
   const [selectedSort, setSelectedSort] = useState<SearchSortValue>(initialParsed.sort);
 
   const selectedPurpose = filterValues.purpose;
@@ -173,9 +186,11 @@ export default function BuyerSearchPage() {
 
   // Autocomplete State
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [suggestions, setSuggestions] = useState<SearchSuggestionItem[]>([]);
+  const [suggestions, setSuggestions] = useState<Array<SearchSuggestionItem & { place_id?: string | null; location_level?: string }>>([]);
   const [suggLoading, setSuggLoading] = useState(false);
   const [activeSuggIdx, setActiveSuggIdx] = useState(-1);
+  const sessionTokenRef = useRef<string>(createLocationSessionToken());
+  const resolvedUrlQueryRef = useRef<string>('');
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -218,10 +233,53 @@ export default function BuyerSearchPage() {
   useEffect(() => {
     const params = new URLSearchParams(filtersQueryKey);
     const parsed = parseUrlSearchState(params);
-    setSearchQuery(params.get('q') || '');
-    setFilterValues(parseUrlFilters(params));
+    const nextQ = params.get('q') || '';
+    const nextFilters = parseUrlFilters(params);
+    setSearchQuery(nextQ || nextFilters.locality || nextFilters.pincode || nextFilters.city || '');
+    setAppliedQuery(nextQ);
+    setFilterValues(nextFilters);
     setSelectedSort(parsed.sort);
     setCurrentPage(parsed.page);
+
+    // Direct URL resolution (e.g. /buy?q=Chennai, /buy?q=Tambaram, /buy?q=600045):
+    // auto-populate State & District without overwriting manual overrides.
+    const trimmedQ = nextQ.trim();
+    if (
+      trimmedQ &&
+      !nextFilters.state &&
+      !nextFilters.district &&
+      !nextFilters.locality &&
+      !nextFilters.pincode &&
+      resolvedUrlQueryRef.current !== trimmedQ.toLowerCase()
+    ) {
+      resolvedUrlQueryRef.current = trimmedQ.toLowerCase();
+      const ctrl = new AbortController();
+      resolveLocation({ query: trimmedQ, use_google_for_query: true }, ctrl.signal)
+        .then((res) => {
+          if (ctrl.signal.aborted || !res.state) return;
+          const isStateOnly = res.location_level === 'STATE';
+          const isDistrictOnly = res.location_level === 'DISTRICT';
+          const isPin = res.location_level === 'PINCODE';
+          const resolvedFilters: LocalListingFilters = {
+            ...nextFilters,
+            state: res.state || '',
+            district: res.district || '',
+            city: !isStateOnly && !isDistrictOnly ? res.city || '' : '',
+            locality: !isStateOnly && !isDistrictOnly && !isPin ? res.locality || '' : '',
+            pincode: res.pincode || '',
+            stateId: res.state_id ?? undefined,
+            districtId: res.district_id ?? undefined,
+            cityId: res.city_id ?? undefined,
+            localityId: res.locality_id ?? undefined,
+          };
+          const resolvedQ = isStateOnly || isDistrictOnly || isPin || resolvedFilters.locality ? '' : trimmedQ;
+          setFilterValues(resolvedFilters);
+          setAppliedQuery(resolvedQ);
+          setSearchQuery(res.label || trimmedQ);
+        })
+        .catch(() => undefined);
+      return () => ctrl.abort();
+    }
   }, [filtersQueryKey]);
 
   useEffect(() => {
@@ -245,23 +303,68 @@ export default function BuyerSearchPage() {
     const controller = new AbortController();
     setSuggLoading(true);
     const timer = window.setTimeout(() => {
-      getSearchSuggestions(
-        {
-          q: trimmed,
-          deal: DEAL_BY_PURPOSE[selectedPurpose],
-          state: filterValues.state || undefined,
-          district: filterValues.district || undefined,
-          limit: 8,
-        },
-        controller.signal,
-      )
-        .then((res) => {
+      Promise.allSettled([
+        autocompleteLocations(
+          {
+            q: trimmed,
+            sessionToken: sessionTokenRef.current,
+            state: filterValues.state || undefined,
+            district: filterValues.district || undefined,
+            limit: 6,
+          },
+          controller.signal,
+        ),
+        getSearchSuggestions(
+          {
+            q: trimmed,
+            deal: DEAL_BY_PURPOSE[selectedPurpose],
+            state: filterValues.state || undefined,
+            district: filterValues.district || undefined,
+            limit: 6,
+          },
+          controller.signal,
+        ),
+      ])
+        .then(([locRes, suggRes]) => {
           if (controller.signal.aborted) return;
-          setSuggestions(Array.isArray(res?.suggestions) ? res.suggestions : []);
+          const merged: Array<SearchSuggestionItem & { place_id?: string | null; location_level?: string }> = [];
+          const seen = new Set<string>();
+          const push = (item: SearchSuggestionItem & { place_id?: string | null; location_level?: string }) => {
+            const key = `${item.kind}:${item.label.trim().toLowerCase()}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            merged.push(item);
+          };
+          if (locRes.status === 'fulfilled' && Array.isArray(locRes.value?.items)) {
+            for (const loc of locRes.value.items) {
+              push({
+                kind: 'LOCATION',
+                label: loc.primary_text,
+                subtitle: [formatLocationLevelLabel(loc.location_level), loc.secondary_text]
+                  .filter(Boolean)
+                  .join(' · '),
+                query: loc.primary_text,
+                state: loc.state,
+                district: loc.district,
+                city: loc.city,
+                locality: loc.locality,
+                pincode: loc.pincode,
+                place_id: loc.place_id,
+                location_level: loc.location_level,
+              });
+            }
+          }
+          if (suggRes.status === 'fulfilled' && Array.isArray(suggRes.value?.suggestions)) {
+            for (const s of suggRes.value.suggestions) {
+              if (s.kind === 'LOCATION') {
+                const softKey = `LOCATION:${(s.locality || s.city || s.district || s.state || s.label).trim().toLowerCase()}`;
+                if ([...seen].some((k) => k === softKey || k.startsWith(`${softKey},`))) continue;
+              }
+              push(s);
+            }
+          }
+          setSuggestions(merged.slice(0, 10));
           setActiveSuggIdx(-1);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setSuggestions([]);
         })
         .finally(() => {
           if (!controller.signal.aborted) setSuggLoading(false);
@@ -298,6 +401,11 @@ export default function BuyerSearchPage() {
     if (nextFilters.district.trim()) params.set('district', nextFilters.district.trim());
     if (nextFilters.city?.trim()) params.set('city', nextFilters.city.trim());
     if (nextFilters.locality.trim()) params.set('locality', nextFilters.locality.trim());
+    if (nextFilters.pincode?.trim()) params.set('pincode', nextFilters.pincode.trim());
+    if (nextFilters.stateId) params.set('state_id', String(nextFilters.stateId));
+    if (nextFilters.districtId) params.set('district_id', String(nextFilters.districtId));
+    if (nextFilters.cityId) params.set('city_id', String(nextFilters.cityId));
+    if (nextFilters.localityId) params.set('locality_id', String(nextFilters.localityId));
     if (nextFilters.propertyType && nextFilters.propertyType !== 'All property types') {
       params.set('type', nextFilters.propertyType);
     }
@@ -332,14 +440,8 @@ export default function BuyerSearchPage() {
     if (nextSort !== 'recommended') params.set('sort', nextSort);
     if (nextPage > 1) params.set('page', String(nextPage));
 
-    const targetPath =
-      nextFilters.purpose === 'Rent'
-        ? '/rent'
-        : nextFilters.purpose === 'Resale'
-          ? '/resale'
-          : '/buy';
     const qs = params.toString();
-    router.replace(qs ? `${targetPath}?${qs}` : targetPath, { scroll: false });
+    router.push(qs ? `/buy?${qs}` : '/buy', { scroll: false });
   };
 
   // Listings query from shared backend endpoint
@@ -353,7 +455,12 @@ export default function BuyerSearchPage() {
         district: filterValues.district,
         city: filterValues.city,
         locality: filterValues.locality,
-        query: searchQuery,
+        pincode: filterValues.pincode,
+        stateId: filterValues.stateId,
+        districtId: filterValues.districtId,
+        cityId: filterValues.cityId,
+        localityId: filterValues.localityId,
+        query: appliedQuery,
         bedrooms: backendBedrooms,
         bedroomsMin: backendBedroomsMin,
         budget: filterValues.budget,
@@ -370,7 +477,12 @@ export default function BuyerSearchPage() {
       filterValues.district,
       filterValues.city,
       filterValues.locality,
-      searchQuery,
+      filterValues.pincode,
+      filterValues.stateId,
+      filterValues.districtId,
+      filterValues.cityId,
+      filterValues.localityId,
+      appliedQuery,
       backendBedrooms,
       backendBedroomsMin,
       filterValues.budget,
@@ -426,20 +538,72 @@ export default function BuyerSearchPage() {
     });
   };
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
+  const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSearchFocused && activeSuggIdx >= 0 && suggestions[activeSuggIdx]) {
-      handleSelectSuggestion(suggestions[activeSuggIdx]);
+      await handleSelectSuggestion(suggestions[activeSuggIdx]);
       return;
     }
     const trimmed = searchQuery.trim();
-    if (trimmed) recordRecent(trimmed);
+    if (!trimmed) {
+      const nextFilters: LocalListingFilters = {
+        ...localFilters,
+        locality: '',
+        city: '',
+        pincode: '',
+        localityId: undefined,
+        cityId: undefined,
+      };
+      setFilterValues(nextFilters);
+      setAppliedQuery('');
+      setIsSearchFocused(false);
+      setCurrentPage(1);
+      syncStateToUrl(nextFilters, bhk, '', selectedSort, 1);
+      return;
+    }
+    const pin = extractIndianPincode(trimmed);
+    recordRecent(trimmed);
     setIsSearchFocused(false);
     setCurrentPage(1);
+    try {
+      const res = await resolveLocation({
+        query: trimmed,
+        pincode: pin || undefined,
+        use_google_for_query: true,
+      });
+      if (res.state || res.district || res.pincode || res.locality) {
+        const isStateOnly = res.location_level === 'STATE';
+        const isDistrictOnly = res.location_level === 'DISTRICT';
+        const isPinOnly = res.location_level === 'PINCODE';
+        const nextFilters: LocalListingFilters = {
+          ...localFilters,
+          state: res.state || localFilters.state,
+          district: res.district || '',
+          city: !isStateOnly && !isDistrictOnly ? res.city || '' : '',
+          locality: !isStateOnly && !isDistrictOnly && !isPinOnly ? res.locality || '' : '',
+          pincode: res.pincode || pin || '',
+          stateId: res.state_id ?? undefined,
+          districtId: res.district_id ?? undefined,
+          cityId: res.city_id ?? undefined,
+          localityId: res.locality_id ?? undefined,
+        };
+        const nextQ = isStateOnly || isDistrictOnly || isPinOnly || nextFilters.locality ? '' : trimmed;
+        setFilterValues(nextFilters);
+        setAppliedQuery(nextQ);
+        setSearchQuery(res.label || trimmed);
+        syncStateToUrl(nextFilters, bhk, nextQ, selectedSort, 1);
+        return;
+      }
+    } catch {
+      // Fallback to free-text search when resolution endpoint is unreachable
+    }
+    setAppliedQuery(trimmed);
     syncStateToUrl(localFilters, bhk, trimmed, selectedSort, 1);
   };
 
-  const handleSelectSuggestion = (item: SearchSuggestionItem) => {
+  const handleSelectSuggestion = async (
+    item: SearchSuggestionItem & { place_id?: string | null; location_level?: string },
+  ) => {
     setIsSearchFocused(false);
     if (item.kind === 'LISTING' && item.listing_id) {
       router.push(`/properties/${item.listing_id}`);
@@ -450,23 +614,62 @@ export default function BuyerSearchPage() {
       const nextFilters = { ...localFilters, propertyType: nextType };
       setFilterValues(nextFilters);
       setSearchQuery('');
+      setAppliedQuery('');
       setCurrentPage(1);
       syncStateToUrl(nextFilters, bhk, '', selectedSort, 1);
       return;
     }
     if (item.kind === 'LOCATION') {
-      const nextFilters: LocalListingFilters = {
-        ...localFilters,
-        state: item.state || localFilters.state,
-        district: item.district || '',
-        city: item.city || '',
-        locality: item.locality || '',
-      };
-      const nextQ = item.locality || item.city ? item.query : '';
-      setFilterValues(nextFilters);
-      setSearchQuery(nextQ);
-      setCurrentPage(1);
-      syncStateToUrl(nextFilters, bhk, nextQ, selectedSort, 1);
+      try {
+        const res = await resolveLocation({
+          place_id: item.place_id || undefined,
+          session_token: item.place_id ? sessionTokenRef.current : undefined,
+          query: item.query || item.label,
+          state: item.state || undefined,
+          district: item.district || undefined,
+          city: item.city || undefined,
+          locality: item.locality || undefined,
+          pincode: item.pincode || undefined,
+          label: item.label,
+        });
+        sessionTokenRef.current = createLocationSessionToken();
+        const isStateOnly = res.location_level === 'STATE';
+        const isDistrictOnly = res.location_level === 'DISTRICT';
+        const isPinOnly = res.location_level === 'PINCODE';
+        const nextFilters: LocalListingFilters = {
+          ...localFilters,
+          state: res.state || '',
+          district: res.district || '',
+          city: !isStateOnly && !isDistrictOnly ? res.city || '' : '',
+          locality: !isStateOnly && !isDistrictOnly && !isPinOnly ? res.locality || '' : '',
+          pincode: res.pincode || '',
+          stateId: res.state_id ?? undefined,
+          districtId: res.district_id ?? undefined,
+          cityId: res.city_id ?? undefined,
+          localityId: res.locality_id ?? undefined,
+        };
+        const nextQ = isStateOnly || isDistrictOnly || isPinOnly || nextFilters.locality ? '' : res.label || item.label;
+        setFilterValues(nextFilters);
+        setSearchQuery(res.label || item.label);
+        setAppliedQuery(nextQ);
+        setCurrentPage(1);
+        syncStateToUrl(nextFilters, bhk, nextQ, selectedSort, 1);
+      } catch {
+        const nextFilters: LocalListingFilters = {
+          ...localFilters,
+          state: item.state || localFilters.state,
+          district: item.district || '',
+          city: item.city || '',
+          locality: item.locality || '',
+          pincode: item.pincode || '',
+        };
+        const nextQ = item.locality || item.city || item.pincode ? '' : item.query;
+        setFilterValues(nextFilters);
+        setSearchQuery(item.label);
+        setAppliedQuery(nextQ);
+        setCurrentPage(1);
+        syncStateToUrl(nextFilters, bhk, nextQ, selectedSort, 1);
+      }
       return;
     }
     const nextType = item.property_type
@@ -475,6 +678,7 @@ export default function BuyerSearchPage() {
     const nextFilters = { ...localFilters, propertyType: nextType };
     setFilterValues(nextFilters);
     setSearchQuery(item.query);
+    setAppliedQuery(item.query);
     recordRecent(item.query);
     setCurrentPage(1);
     syncStateToUrl(nextFilters, bhk, item.query, selectedSort, 1);
@@ -490,7 +694,7 @@ export default function BuyerSearchPage() {
     };
     setFilterValues(nextFilters);
     setCurrentPage(1);
-    syncStateToUrl(nextFilters, bhk, searchQuery, selectedSort, 1);
+    syncStateToUrl(nextFilters, bhk, appliedQuery, selectedSort, 1);
   };
 
   const updateStateFilter = (state: string) => {
@@ -500,32 +704,45 @@ export default function BuyerSearchPage() {
       district: '',
       city: '',
       locality: '',
+      pincode: '',
+      stateId: undefined,
+      districtId: undefined,
+      cityId: undefined,
+      localityId: undefined,
     };
     setFilterValues(nextFilters);
+    setAppliedQuery('');
     setCurrentPage(1);
-    syncStateToUrl(nextFilters, bhk, searchQuery, selectedSort, 1);
+    syncStateToUrl(nextFilters, bhk, '', selectedSort, 1);
   };
 
   const updateDistrictFilter = (district: string) => {
     const nextFilters: LocalListingFilters = {
       ...localFilters,
       district,
+      city: '',
+      locality: '',
+      pincode: '',
+      districtId: undefined,
+      cityId: undefined,
+      localityId: undefined,
     };
     setFilterValues(nextFilters);
+    setAppliedQuery('');
     setCurrentPage(1);
-    syncStateToUrl(nextFilters, bhk, searchQuery, selectedSort, 1);
+    syncStateToUrl(nextFilters, bhk, '', selectedSort, 1);
   };
 
   const updateType = (propertyType: string) => {
     const nextFilters = { ...localFilters, propertyType };
     setFilterValues(nextFilters);
     setCurrentPage(1);
-    syncStateToUrl(nextFilters, bhk, searchQuery, selectedSort, 1);
+    syncStateToUrl(nextFilters, bhk, appliedQuery, selectedSort, 1);
   };
 
   const updateBhkQuery = (selections: string[]) => {
     setCurrentPage(1);
-    syncStateToUrl(localFilters, selections, searchQuery, selectedSort, 1);
+    syncStateToUrl(localFilters, selections, appliedQuery, selectedSort, 1);
   };
 
   const updateBhk = (value: string) => updateBhkQuery(value === 'any' ? [] : [value]);
@@ -539,23 +756,24 @@ export default function BuyerSearchPage() {
     };
     setFilterValues(nextFilters);
     setCurrentPage(1);
-    syncStateToUrl(nextFilters, bhk, searchQuery, selectedSort, 1);
+    syncStateToUrl(nextFilters, bhk, appliedQuery, selectedSort, 1);
   };
 
   const updateSort = (nextSort: SearchSortValue) => {
     setSelectedSort(nextSort);
     setCurrentPage(1);
-    syncStateToUrl(localFilters, bhk, searchQuery, nextSort, 1);
+    syncStateToUrl(localFilters, bhk, appliedQuery, nextSort, 1);
   };
 
   const handlePageChange = (nextPage: number) => {
     setCurrentPage(nextPage);
-    syncStateToUrl(localFilters, bhk, searchQuery, selectedSort, nextPage);
+    syncStateToUrl(localFilters, bhk, appliedQuery, selectedSort, nextPage);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleReset = () => {
     setSearchQuery('');
+    setAppliedQuery('');
     setSelectedSort('recommended');
     setCurrentPage(1);
     const nextFilters: LocalListingFilters = {
@@ -609,7 +827,7 @@ export default function BuyerSearchPage() {
     }
     setFilterValues(nextFilters);
     setCurrentPage(1);
-    syncStateToUrl(nextFilters, bhk, searchQuery, selectedSort, 1);
+    syncStateToUrl(nextFilters, bhk, appliedQuery, selectedSort, 1);
   };
 
   const activeFiltersCount = useMemo(() => countActiveFilters(filterValues), [filterValues]);
@@ -624,14 +842,23 @@ export default function BuyerSearchPage() {
           : buyBudgetOptions;
 
   const filteredProperties = useMemo(() => {
-    const list = filterPropertiesWithValues(backendProperties, filterValues);
+    // Location filters (state, district, city, locality, aliases, sub_locality, pincode,
+    // canonical IDs) are enforced authoritatively by MySQL in GET /buyer/listings.
+    // Avoid re-filtering location fields client-side with legacy Chennai substring rules.
+    const list = filterPropertiesWithValues(backendProperties, {
+      ...filterValues,
+      state: '',
+      district: '',
+      city: '',
+      locality: '',
+    });
     return selectedSort === 'newest' ? [...list].sort((a, b) => b.id - a.id) : list;
   }, [backendProperties, filterValues, selectedSort]);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / SEARCH_PAGE_SIZE));
 
   const locationSummary =
-    [filterValues.locality, filterValues.district, filterValues.state]
+    [filterValues.locality, filterValues.city, filterValues.district, filterValues.state, filterValues.pincode]
       .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
       .join(', ') || 'All India';
 
@@ -776,12 +1003,24 @@ export default function BuyerSearchPage() {
                     className="w-full pl-11 pr-10 py-3 rounded-xl text-sm text-slate-800 placeholder:text-slate-400 focus:outline-hidden"
                   />
 
-                  {searchQuery && (
+                  {(searchQuery || filterValues.locality || filterValues.pincode) && (
                     <button
                       type="button"
                       onClick={() => {
                         setSearchQuery('');
+                        setAppliedQuery('');
                         setSuggestions([]);
+                        const nextFilters: LocalListingFilters = {
+                          ...localFilters,
+                          locality: '',
+                          city: '',
+                          pincode: '',
+                          localityId: undefined,
+                          cityId: undefined,
+                        };
+                        setFilterValues(nextFilters);
+                        setCurrentPage(1);
+                        syncStateToUrl(nextFilters, bhk, '', selectedSort, 1);
                         searchInputRef.current?.focus();
                       }}
                       className="absolute right-3 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
@@ -1316,7 +1555,7 @@ export default function BuyerSearchPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredProperties.map((property) => (
                   <div key={property.id} className="h-full">
-                    <PropertyCard property={property} onContact={handleContact} />
+                    <PropertyCard property={property} />
                   </div>
                 ))}
               </div>
